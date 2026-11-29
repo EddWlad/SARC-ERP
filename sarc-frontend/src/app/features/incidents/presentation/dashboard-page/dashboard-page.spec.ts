@@ -90,7 +90,8 @@ describe('DashboardPage', () => {
     expect(rows[0]).toContain('4.3');
     expect(rows[0]).toContain('3');
     expect(rows[1]).toContain('—');
-    expect(text(fixture)).toContain('Validaciones dentro de la referencia: 66.7 % (n = 3)');
+    // La nota de validaciones dentro de la referencia no se muestra en pantalla.
+    expect(text(fixture)).not.toContain('Validaciones dentro de la referencia');
   });
 
   it('las referencias llevan la leyenda de no SLA, la version y la justificacion de la desviacion', async () => {
@@ -104,16 +105,16 @@ describe('DashboardPage', () => {
     expect(content).toContain('Sin referencia aprobada');
   });
 
-  it('no calcula disponibilidad: remite a Uptime e Intermitencias', async () => {
+  it('no muestra el aviso de disponibilidad ni enlaces a Uptime e Intermitencias', async () => {
     const fixture = setup();
     await load(fixture);
 
     const links = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a'),
     ).map((link) => link.getAttribute('href'));
-    expect(links).toContain('/uptime');
-    expect(links).toContain('/intermitencias');
-    expect(text(fixture)).toContain('Este tablero no calcula disponibilidad');
+    expect(links).not.toContain('/uptime');
+    expect(links).not.toContain('/intermitencias');
+    expect(text(fixture)).not.toContain('Este tablero no calcula disponibilidad');
   });
 
   it('sin episodios dice «Sin datos en el período» y omite los gráficos', async () => {

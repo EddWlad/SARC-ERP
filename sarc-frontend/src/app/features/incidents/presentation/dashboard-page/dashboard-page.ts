@@ -251,15 +251,6 @@ type Dimension = 'type' | 'priority' | 'class' | 'origin' | 'network' | 'equipme
             </tbody>
           </table>
         </div>
-        <p class="dashboard-note">
-          Validaciones dentro de la referencia:
-          @if (summary.validation.percent !== null && summary.validation.percent !== undefined) {
-            <strong>{{ summary.validation.percent | number: '1.1-1' }} %</strong>
-          } @else {
-            <strong>—</strong>
-          }
-          (n = {{ summary.validation.n }}). Un hito sin hora nunca cuenta como cero.
-        </p>
       </section>
 
       <section class="panel" aria-labelledby="references-title">
@@ -410,17 +401,6 @@ type Dimension = 'type' | 'priority' | 'class' | 'origin' | 'network' | 'equipme
           </section>
         </section>
       }
-
-      <section class="panel" aria-labelledby="sources-title">
-        <h2 id="sources-title">Disponibilidad</h2>
-        <p class="dashboard-note">
-          Este tablero no calcula disponibilidad: consulte la
-          <a routerLink="/uptime">disponibilidad oficial validada en Uptime</a> y el
-          <a routerLink="/intermitencias"
-            >tiempo fuera de línea y la disponibilidad estimada de prueba en Intermitencias</a
-          >.
-        </p>
-      </section>
     }
   `,
   styles: `

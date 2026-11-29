@@ -205,8 +205,10 @@ import { TicketStateBadge } from '../ticket-state-badge/ticket-state-badge';
       font: var(--mat-sys-body-medium);
     }
 
+    // Alineado con el texto de la fila anterior: las celdas de la tabla tienen 16 px de relleno horizontal.
     .totals {
       margin: var(--sarc-space-3) 0 0;
+      padding-inline: var(--sarc-space-4);
       color: var(--mat-sys-on-surface);
       font: var(--mat-sys-label-large);
     }
