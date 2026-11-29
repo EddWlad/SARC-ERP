@@ -32,6 +32,6 @@ Datos sintéticos y reloj fijo. Los escenarios del [quickstart](../quickstart.md
 - Backend: `./mvnw.cmd test`, 1.360 pruebas en verde (incluye ArchUnit y `OpenApiContractTest`).
 - Frontend: 824 pruebas, `lint`, `format:check` y `build` en verde (bundle inicial 348 kB).
 
-## Pendiente de la persona (SC-005)
+## Revisión humana (SC-005)
 
-Revisión humana: diez filas con más de cinco pares, desplazamiento horizontal, medir si se identifica la fecha y el cargador de una hora en menos de 5 s sin errores. Anotar aquí el resultado cuando se haga.
+Diez filas con más de cinco pares, desplazamiento horizontal, identificar la fecha y el cargador de una hora en menos de 5 s sin errores. **Confirmada por el responsable el 2026-11-29: cumple.**
