@@ -81,6 +81,15 @@ class WindowRepositoryAdapter implements WindowRepository {
 	}
 
 	@Override
+	public long countInRange(Collection<UUID> equipmentIds, Instant from, Instant to, Instant cutOff,
+			Collection<WindowState> states) {
+		boolean allPoints = equipmentIds == null || equipmentIds.isEmpty();
+		boolean allStates = states == null || states.isEmpty();
+		return windows.countInRange(from, to, cutOff, allPoints, allPoints ? NO_POINTS : equipmentIds, allStates,
+				allStates ? NO_STATES : states);
+	}
+
+	@Override
 	public PageResult<IntermittencyWindow> search(Collection<UUID> equipmentIds, Instant from, Instant to,
 			Collection<WindowState> states, PageQuery page) {
 		boolean allPoints = equipmentIds == null || equipmentIds.isEmpty();

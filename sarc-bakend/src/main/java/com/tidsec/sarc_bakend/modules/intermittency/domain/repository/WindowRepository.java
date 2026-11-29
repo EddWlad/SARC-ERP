@@ -43,6 +43,13 @@ public interface WindowRepository {
 			Collection<WindowState> states);
 
 	/**
+	 * Cuenta las ventanas distintas que {@link #findInRange} devolveria, sin leerlas: es la cifra del tope por informe
+	 * (FR-028), que se comprueba antes de generar o archivar. Una ventana de varios dias cuenta una vez.
+	 */
+	long countInRange(Collection<UUID> equipmentIds, Instant from, Instant to, Instant cutOff,
+			Collection<WindowState> states);
+
+	/**
 	 * Historial paginado, de la mas reciente a la mas antigua. {@code equipmentIds} y {@code states} vacios
 	 * significan todos; {@code from} y {@code to} nulos, sin limite. Una ventana abierta se considera abierta
 	 * hacia adelante.
