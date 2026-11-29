@@ -1,10 +1,10 @@
 # Validación previa a la publicación (Feature 007) — Feature 011
 
-Esta lista la ejecuta el responsable; la feature no se publica sin su aprobación (FR-042). No hay migración nueva.
+Publicada el 2026-11-29 como `2026.11.29-53-8deb205` (Publicar #8, `COMPLETADA`). Esta lista la ejecuta el responsable; la feature no se publica sin su aprobación (FR-042). No hay migración nueva.
 
 ## Antes
-- [ ] Rama de la feature fusionada en `main` por pull request y CI en verde.
-- [ ] Candidato de versión creado automáticamente desde el CI verde de `main`.
+- [x] Rama de la feature fusionada en `main` por pull request y CI en verde.
+- [x] Candidato de versión creado automáticamente desde el CI verde de `main`.
 - [ ] Ensayo sin datos de producción: arrancar el candidato contra una base desechable y recorrer Ventanas y el Tablero con usuarios de cada rol.
 - [ ] Copia cifrada reciente de producción verificada (SHA-256, descifrado y `pg_restore --list`), por si hubiera que volver atrás.
 

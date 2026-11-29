@@ -80,3 +80,12 @@ La versión `2026.11.23-49-a020133` se publicó el 2026-11-23 con la aprobación
 | 1 | *Issue* #19 `ensayo-restauracion` (cambio crítico con migraciones) | Un ensayo de restauración aprobado sobre una copia posterior a V022 (por ejemplo la nocturna del 2026-11-24), con `Ensayar-Restauracion.ps1` | Responsable técnico y Claude | Antes del 2026-11-30 |
 | 2 | Número inicial de tickets en producción | Un Administrador lo configura en `/incidencias/numeracion` (ambiente Producción) con el siguiente número libre de la secuencia externa y confirma el código; el primer ticket real debe recibirlo. Hasta entonces la creación de tickets está bloqueada a propósito | Administrador | Al poner el módulo en uso |
 | 3 | Medición con una persona de SC-001 y SC-007 | Crear un ticket de equipo en menos de 1 minuto con tres datos (al menos cinco veces) y copiar el mensaje de WhatsApp en no más de dos acciones | Responsable del producto | Con el primer uso real |
+
+## Feature 011 (ventanas e informes de intermitencias): publicada el 2026-11-29
+
+La versión `2026.11.29-53-8deb205` (PR #21, sin migración) se publicó el 2026-11-29 con la aprobación del responsable y quedó `COMPLETADA` ([Publicar #8](https://github.com/EddWlad/SARC-ERP/actions/runs/46314246064), 1 min 39 s). El primer intento, [Publicar #7](https://github.com/EddWlad/SARC-ERP/actions/runs/46313843470), terminó con el código 14 (sin copia local verificada de menos de 24 h): producción no cambió. La descarga programada de las 9:03 había terminado cortada; se forzó con la tarea «SARC - Descargar copia de PostgreSQL» y se repitió la solicitud. Como no hubo migraciones, no se abrió ningún *issue* `ensayo-restauracion` nuevo. Lo que sigue abierto:
+
+| # | Control | Condición de cierre | Quién | Cuándo |
+|---|---|---|---|---|
+| 1 | *Issue* #22 `alerta-operativa` (abierto por el intento fallido #7) | Cerrarlo con un comentario que remita a Publicar #8 | Responsable técnico | Ya |
+| 2 | Comprobación posterior en producción (`evidencias/prepublicacion.md`, sección «Después») | Entrar con Administrador o Analista y con Gerente, emitir un PDF y un Excel desde Ventanas, ver el Tablero y descargar un informe de Intermitencias anterior | Responsable del producto | Con el primer uso |
