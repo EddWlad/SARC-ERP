@@ -43,7 +43,7 @@ class IntermittencyPdfRendererTest {
 		String text = text(report);
 
 		assertThat(text).contains("Resumen ejecutivo").contains("Durante el período se registraron 3 cargadores afectados")
-				.contains("en " + official.pointDays() + " días-equipo")
+				.doesNotContainIgnoringCase("días-equipo").doesNotContain(" en 5 ")
 				.contains("con " + official.windows() + " ventanas completas")
 				.contains(IntermittencyLabels.hours(official.minutes()) + " de tiempo fuera de línea confirmado")
 				.contains("El cargador con más tiempo fuera de línea fue QA Punto A");
@@ -57,7 +57,7 @@ class IntermittencyPdfRendererTest {
 		String text = text(IntermittencyReportSamples.report(false));
 
 		assertThat(text).contains("Tiempo confirmado fuera de línea").contains("Cargadores afectados")
-				.contains("Ventanas completas").contains("Días-equipo").contains("Equipos recurrentes (3 o más días)")
+				.contains("Ventanas completas").doesNotContainIgnoringCase("Días-equipo").contains("Equipos recurrentes (3 o más días)")
 				.contains("Promedio por ventana").contains("Tendencia diaria").contains("Tiempo confirmado por día (h:mm)")
 				.contains("Ventanas por día (cantidad)").contains("Top 10 de cargadores por tiempo fuera de línea")
 				.contains("QA Punto A").contains("900001").contains("Tiempo por duración de ventana")

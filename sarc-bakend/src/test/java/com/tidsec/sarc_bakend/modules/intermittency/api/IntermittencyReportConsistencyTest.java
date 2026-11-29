@@ -93,7 +93,6 @@ class IntermittencyReportConsistencyTest extends IntermittencyApiSupport {
 		int minutes = JsonPath.read(summary, "$.official.minutes");
 		int windows = JsonPath.read(summary, "$.official.windows");
 		int points = JsonPath.read(summary, "$.official.affectedPoints");
-		int pointDays = JsonPath.read(summary, "$.official.pointDays");
 		int recurrent = JsonPath.read(summary, "$.official.recurrentPoints");
 		List<String> topNames = JsonPath.read(summary, "$.top[*].name");
 		List<Integer> topMinutes = JsonPath.read(summary, "$.top[*].minutes");
@@ -106,14 +105,13 @@ class IntermittencyReportConsistencyTest extends IntermittencyApiSupport {
 			assertThat(value(resumen, "Tiempo confirmado fuera de línea (minutos)")).isEqualTo(minutes);
 			assertThat(value(resumen, "Ventanas completas")).isEqualTo(windows);
 			assertThat(value(resumen, "Cargadores afectados")).isEqualTo(points);
-			assertThat(value(resumen, "Días-equipo")).isEqualTo(pointDays);
+			assertThat(resumen.stream().map(row -> String.valueOf(row.get(1))).toList()).doesNotContain("Días-equipo");
 			assertThat(value(resumen, "Equipos recurrentes (3 o más días)")).isEqualTo(recurrent);
 			// El detalle suma lo mismo que el resumen: por ventana y por cargador.
 			assertThat(ventanas).hasSize(windows);
 			assertThat(ventanas.stream().mapToDouble(row -> (Double) row.get(6)).sum()).isEqualTo(minutes);
 			assertThat(porCargador).hasSize(points);
 			assertThat(porCargador.stream().mapToDouble(row -> (Double) row.get(5)).sum()).isEqualTo(minutes);
-			assertThat(porCargador.stream().mapToDouble(row -> (Double) row.get(2)).sum()).isEqualTo(pointDays);
 			var top = resumen.stream().filter(row -> "Top 10".equals(row.get(0))).toList();
 			assertThat(top).hasSize(topNames.size());
 			for (int index = 0; index < top.size(); index++) {
@@ -125,7 +123,7 @@ class IntermittencyReportConsistencyTest extends IntermittencyApiSupport {
 		String pdf = pdfText(download(analyst(), "PDF", query));
 		assertThat(pdf).contains("Durante el período se registraron")
 				.contains(points + (points == 1 ? " cargador afectado" : " cargadores afectados"))
-				.contains(pointDays + (pointDays == 1 ? " día-equipo" : " días-equipo"))
+				.doesNotContainIgnoringCase("día-equipo").doesNotContainIgnoringCase("días-equipo")
 				.contains(windows + (windows == 1 ? " ventana completa" : " ventanas completas"))
 				.contains(hours(minutes) + " de tiempo fuera de línea confirmado");
 		for (int index = 0; index < topNames.size(); index++) {

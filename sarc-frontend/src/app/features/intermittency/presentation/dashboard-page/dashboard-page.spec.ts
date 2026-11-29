@@ -158,17 +158,28 @@ describe('IntermittencyDashboardPage', () => {
         node.textContent?.replace(/\s+/g, ' ').trim(),
       );
     const values = clean('.kpi-value');
-    expect(values.slice(0, 5)).toEqual(['38:02 h', '2', '5', '4', '1']);
+    expect(values.slice(0, 4)).toEqual(['38:02 h', '2', '5', '1']);
     // El separador decimal depende del idioma de la aplicacion.
-    expect(values[5]).toMatch(/^456[.,]4 min$/);
+    expect(values).toHaveLength(5);
+    expect(values[4]).toMatch(/^456[.,]4 min$/);
     expect(clean('.kpi-label')).toEqual([
       'Tiempo confirmado fuera de línea',
       'Cargadores afectados',
       'Ventanas completas',
-      'Días-equipo',
       'Equipos recurrentes (3 o más días)',
       'Promedio por ventana',
     ]);
+  });
+
+  it('usa la cuadricula legible y mantiene cada cifra junto a su unidad', () => {
+    const { root } = render(summary());
+
+    expect(root.querySelector('.kpi-grid.kpi-grid--readable')).not.toBeNull();
+    const values = Array.from(root.querySelectorAll('.kpi-value'));
+    expect(values).toHaveLength(5);
+    // La unidad vive dentro del mismo elemento que la cifra, asi que no se separan al partir el renglon.
+    expect(values[0].querySelector('.kpi-unit')?.textContent).toBe('h');
+    expect(root.textContent).not.toMatch(/d[ií]as?-equipo/i);
   });
 
   it('rotula el periodo con su rango real y la fecha de calculo', () => {
@@ -243,7 +254,7 @@ describe('IntermittencyDashboardPage', () => {
   it('sin tiempo confirmado dice que no hay intermitencias y no dibuja graficos', () => {
     const { root } = render(
       summary({
-        official: { minutes: 0, affectedPoints: 0, windows: 0, pointDays: 0, recurrentPoints: 0 },
+        official: { minutes: 0, affectedPoints: 0, windows: 0, recurrentPoints: 0 },
         top: [],
         daily: [],
         byDurationBand: [],
@@ -254,7 +265,7 @@ describe('IntermittencyDashboardPage', () => {
     expect(root.querySelector('sarc-chart-view')).toBeNull();
     expect(root.querySelector('sarc-share-chart')).toBeNull();
     // Los indicadores y lo que no es oficial se siguen mostrando.
-    expect(root.querySelectorAll('.kpi-tile')).toHaveLength(6);
+    expect(root.querySelectorAll('.kpi-tile')).toHaveLength(5);
     expect(text(root)).toContain('—');
   });
 

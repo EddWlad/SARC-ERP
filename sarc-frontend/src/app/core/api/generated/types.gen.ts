@@ -1718,6 +1718,18 @@ export type WindowDetailResponse = {
     rowNumber?: number | null;
     pairNumber?: number | null;
     currentPointName?: string | null;
+    dailySlices: Array<WindowDetailSliceResponse>;
+};
+
+export type WindowDetailSliceResponse = {
+    day: string;
+    startTime: string;
+    endTime?: string | null;
+    minutes: number;
+    provisional: boolean;
+    continuesFromPreviousDay: boolean;
+    continuesIntoNextDay: boolean;
+    pendingClose: boolean;
 };
 
 export type WindowRevisionResponse = {
@@ -1732,6 +1744,49 @@ export type WindowRevisionResponse = {
     justification?: string | null;
     actorId: string;
     at: string;
+};
+
+export type WindowCommentResponse = {
+    pair?: number | null;
+    text: string;
+};
+
+export type WindowDayPageResponse = {
+    rows: Array<WindowDayRowResponse>;
+    pairCount: number;
+    page: number;
+    size: number;
+    totalGroups: number;
+    totalPages: number;
+    cutOff: string;
+    from: string;
+    to: string;
+    appliedStates: Array<'OPEN' | 'REVIEW' | 'CONFIRMED' | 'TEST' | 'ANNULLED'>;
+    timeZone: string;
+};
+
+export type WindowDayRowResponse = {
+    day: string;
+    equipmentId: string;
+    code?: string | null;
+    name: string;
+    comments: Array<WindowCommentResponse>;
+    confirmedMinutes: number;
+    confirmedText: string;
+    slices: Array<WindowDaySliceResponse>;
+};
+
+export type WindowDaySliceResponse = {
+    pair: number;
+    windowId: string;
+    state: 'OPEN' | 'REVIEW' | 'CONFIRMED' | 'TEST' | 'ANNULLED';
+    startTime: string;
+    endTime?: string | null;
+    minutes: number;
+    provisional: boolean;
+    continuesFromPreviousDay: boolean;
+    continuesIntoNextDay: boolean;
+    pendingClose: boolean;
 };
 
 export type ConcentrationShare = {
@@ -1769,7 +1824,6 @@ export type OfficialIndicators = {
     minutes: number;
     affectedPoints: number;
     windows: number;
-    pointDays: number;
     recurrentPoints: number;
     averageMinutes?: number | null;
 };
@@ -4537,6 +4591,51 @@ export type Report1Responses = {
 };
 
 export type Report1Response = Report1Responses[keyof Report1Responses];
+
+export type DailyData = {
+    body?: never;
+    path?: never;
+    query?: {
+        from?: string;
+        to?: string;
+        equipmentIds?: Array<string>;
+        states?: Array<'OPEN' | 'REVIEW' | 'CONFIRMED' | 'TEST' | 'ANNULLED'>;
+        page?: number;
+        size?: number;
+    };
+    url: '/api/v1/intermittency/windows/daily';
+};
+
+export type DailyResponses = {
+    /**
+     * OK
+     */
+    200: WindowDayPageResponse;
+};
+
+export type DailyResponse = DailyResponses[keyof DailyResponses];
+
+export type DailyReportData = {
+    body?: never;
+    path?: never;
+    query: {
+        format: 'PDF' | 'XLSX';
+        from?: string;
+        to?: string;
+        equipmentIds?: Array<string>;
+        states?: Array<'OPEN' | 'REVIEW' | 'CONFIRMED' | 'TEST' | 'ANNULLED'>;
+    };
+    url: '/api/v1/intermittency/windows/daily/report';
+};
+
+export type DailyReportResponses = {
+    /**
+     * Informe emitido
+     */
+    200: Blob | File;
+};
+
+export type DailyReportResponse = DailyReportResponses[keyof DailyReportResponses];
 
 export type Summary2Data = {
     body?: never;

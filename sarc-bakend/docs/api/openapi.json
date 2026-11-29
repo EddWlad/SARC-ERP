@@ -5188,6 +5188,170 @@
         }
       }
     },
+    "/api/v1/intermittency/windows/daily" : {
+      "get" : {
+        "tags" : [ "intermittency-window-controller" ],
+        "operationId" : "daily",
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "equipmentIds",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 200,
+            "minItems" : 0
+          }
+        }, {
+          "name" : "states",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "OPEN", "REVIEW", "CONFIRMED", "TEST", "ANNULLED" ]
+            }
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WindowDayPageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/intermittency/windows/daily/report" : {
+      "get" : {
+        "tags" : [ "intermittency-window-controller" ],
+        "operationId" : "dailyReport",
+        "parameters" : [ {
+          "name" : "format",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PDF", "XLSX" ]
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "equipmentIds",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 200,
+            "minItems" : 0
+          }
+        }, {
+          "name" : "states",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "OPEN", "REVIEW", "CONFIRMED", "TEST", "ANNULLED" ]
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Informe emitido",
+            "headers" : {
+              "X-Report-Cut-Off" : {
+                "description" : "Instante del corte",
+                "style" : "simple"
+              },
+              "X-Report-Id" : {
+                "description" : "Id del informe archivado",
+                "style" : "simple"
+              }
+            },
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/intermittency/summary" : {
       "get" : {
         "tags" : [ "intermittency-controller" ],
@@ -12388,9 +12552,47 @@
           },
           "currentPointName" : {
             "type" : [ "string", "null" ]
+          },
+          "dailySlices" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WindowDetailSliceResponse"
+            }
           }
         },
-        "required" : [ "window" ]
+        "required" : [ "dailySlices", "window" ]
+      },
+      "WindowDetailSliceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "startTime" : {
+            "type" : "string"
+          },
+          "endTime" : {
+            "type" : [ "string", "null" ]
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "provisional" : {
+            "type" : "boolean"
+          },
+          "continuesFromPreviousDay" : {
+            "type" : "boolean"
+          },
+          "continuesIntoNextDay" : {
+            "type" : "boolean"
+          },
+          "pendingClose" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "continuesFromPreviousDay", "continuesIntoNextDay", "day", "minutes", "pendingClose", "provisional", "startTime" ]
       },
       "WindowRevisionResponse" : {
         "type" : "object",
@@ -12442,6 +12644,152 @@
           }
         },
         "required" : [ "actorId", "at", "change", "reviewReasons", "revision", "startAt", "state" ]
+      },
+      "WindowCommentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "pair" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "text" ]
+      },
+      "WindowDayPageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WindowDayRowResponse"
+            }
+          },
+          "pairCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalGroups" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cutOff" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "appliedStates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "OPEN", "REVIEW", "CONFIRMED", "TEST", "ANNULLED" ]
+            }
+          },
+          "timeZone" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "appliedStates", "cutOff", "from", "page", "pairCount", "rows", "size", "timeZone", "to", "totalGroups", "totalPages" ]
+      },
+      "WindowDayRowResponse" : {
+        "type" : "object",
+        "properties" : {
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "equipmentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "comments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WindowCommentResponse"
+            }
+          },
+          "confirmedMinutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "confirmedText" : {
+            "type" : "string"
+          },
+          "slices" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WindowDaySliceResponse"
+            }
+          }
+        },
+        "required" : [ "comments", "confirmedMinutes", "confirmedText", "day", "equipmentId", "name", "slices" ]
+      },
+      "WindowDaySliceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "pair" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "windowId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "REVIEW", "CONFIRMED", "TEST", "ANNULLED" ]
+          },
+          "startTime" : {
+            "type" : "string"
+          },
+          "endTime" : {
+            "type" : [ "string", "null" ]
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "provisional" : {
+            "type" : "boolean"
+          },
+          "continuesFromPreviousDay" : {
+            "type" : "boolean"
+          },
+          "continuesIntoNextDay" : {
+            "type" : "boolean"
+          },
+          "pendingClose" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "continuesFromPreviousDay", "continuesIntoNextDay", "minutes", "pair", "pendingClose", "provisional", "startTime", "state", "windowId" ]
       },
       "ConcentrationShare" : {
         "type" : "object",
@@ -12557,10 +12905,6 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "pointDays" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
           "recurrentPoints" : {
             "type" : "integer",
             "format" : "int32"
@@ -12569,7 +12913,7 @@
             "type" : [ "number", "null" ]
           }
         },
-        "required" : [ "affectedPoints", "minutes", "pointDays", "recurrentPoints", "windows" ]
+        "required" : [ "affectedPoints", "minutes", "recurrentPoints", "windows" ]
       },
       "OpenEvents" : {
         "type" : "object",

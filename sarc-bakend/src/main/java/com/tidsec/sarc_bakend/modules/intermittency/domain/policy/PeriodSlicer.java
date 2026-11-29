@@ -18,6 +18,24 @@ public final class PeriodSlicer {
 	public record DaySlice(LocalDate day, long minutes) {
 	}
 
+	/** Minutos de un dia local: America/Guayaquil no tiene horario de verano, asi que todos los dias miden lo mismo. */
+	public static final int MINUTES_PER_DAY = 1_440;
+
+	/**
+	 * Parte de una ventana dentro de un dia local, con sus limites en minutos desde las 00:00 (FR-013 a FR-016).
+	 * {@code endMinute} va de 1 a 1.440 (24:00); en el tramo del dia del corte de una ventana abierta es el minuto del
+	 * corte. {@code continuesFromPreviousDay} indica que la ventana empezo antes de este dia;
+	 * {@code continuesIntoNextDay}, que sigue despues de el; {@code pendingClose}, que es el tramo del dia del corte
+	 * de una ventana abierta, cuyo cierre sigue pendiente.
+	 */
+	public record DayPart(LocalDate day, int startMinute, int endMinute, boolean continuesFromPreviousDay,
+			boolean continuesIntoNextDay, boolean pendingClose) {
+
+		public int minutes() {
+			return endMinute - startMinute;
+		}
+	}
+
 	private final ZoneId zone;
 
 	public PeriodSlicer(ZoneId zone) {
@@ -46,6 +64,36 @@ public final class PeriodSlicer {
 			cursor = sliceEnd;
 		}
 		return slices;
+	}
+
+	/**
+	 * Tramos diarios con limites de la parte de la ventana que cae en {@code [from, to)}: inicio inclusivo y fin
+	 * exclusivo de cada dia local, minutos enteros y ningun tramo vacio (una ventana que termina exactamente a las
+	 * 00:00 no aporta tramo al dia siguiente). Las marcas de continuidad se calculan sobre la ventana completa, no
+	 * sobre el rango pedido: el primer tramo visible de una ventana que empezo antes del rango «viene del dia
+	 * anterior». Una ventana abierta llega hasta el corte.
+	 */
+	public List<DayPart> partsByDay(Instant start, Instant end, Instant from, Instant to, Instant cutOff) {
+		Instant effectiveEnd = effectiveEnd(end, to, cutOff);
+		Instant cursor = start.isAfter(from) ? start : from;
+		Instant limit = effectiveEnd.isBefore(to) ? effectiveEnd : to;
+		LocalDate cutOffDay = dayOf(cutOff);
+		List<DayPart> parts = new ArrayList<>();
+		while (cursor.isBefore(limit)) {
+			LocalDate day = cursor.atZone(zone).toLocalDate();
+			Instant dayStart = startOf(day);
+			Instant nextMidnight = startOf(day.plusDays(1));
+			Instant partEnd = nextMidnight.isBefore(limit) ? nextMidnight : limit;
+			boolean open = end == null;
+			boolean cameFromBefore = start.isBefore(dayStart);
+			boolean continues = open ? day.isBefore(cutOffDay) : end.isAfter(nextMidnight);
+			boolean pending = open && day.equals(cutOffDay);
+			int startMinute = (int) Duration.between(dayStart, cursor).toMinutes();
+			int endMinute = (int) Duration.between(dayStart, partEnd).toMinutes();
+			parts.add(new DayPart(day, startMinute, endMinute, cameFromBefore, continues, pending));
+			cursor = partEnd;
+		}
+		return parts;
 	}
 
 	public LocalDate dayOf(Instant instant) {

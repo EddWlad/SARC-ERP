@@ -23,4 +23,11 @@ class IssuedReportKindsTest {
 		assertThat(IssuedReportKinds.restrictable("DAILY")).isFalse();
 		assertThat(IssuedReportKinds.restrictable(null)).isFalse();
 	}
+
+	@Test
+	void theWindowsReportIsRestrictableAndFitsTheKindColumn() {
+		assertThat(IssuedReportKinds.INTERMITTENCY_WINDOWS).isEqualTo("INTERMITTENCY_WINDOWS");
+		assertThat(IssuedReportKinds.INTERMITTENCY_WINDOWS.length()).isLessThanOrEqualTo(30);
+		assertThat(IssuedReportKinds.restrictable(IssuedReportKinds.INTERMITTENCY_WINDOWS)).isTrue();
+	}
 }

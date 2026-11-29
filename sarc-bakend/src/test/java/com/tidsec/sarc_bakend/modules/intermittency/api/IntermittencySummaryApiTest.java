@@ -38,7 +38,7 @@ class IntermittencySummaryApiTest extends IntermittencyImportSupport {
 					.andExpect(jsonPath("$.official.minutes").value(60))
 					.andExpect(jsonPath("$.official.windows").value(3))
 					.andExpect(jsonPath("$.official.affectedPoints").value(2))
-					.andExpect(jsonPath("$.official.pointDays").value(3))
+					.andExpect(jsonPath("$.official.pointDays").doesNotExist())
 					.andExpect(jsonPath("$.outsideOfficial.review").value(1))
 					.andExpect(jsonPath("$.outsideOfficial.test").value(1))
 					.andExpect(jsonPath("$.outsideOfficial.open.count").value(1))

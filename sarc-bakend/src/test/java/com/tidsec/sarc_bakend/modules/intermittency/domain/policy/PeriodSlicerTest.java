@@ -10,6 +10,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.tidsec.sarc_bakend.modules.intermittency.domain.policy.PeriodSlicer.DayPart;
 import com.tidsec.sarc_bakend.modules.intermittency.domain.policy.PeriodSlicer.DaySlice;
 
 class PeriodSlicerTest {
@@ -118,5 +119,92 @@ class PeriodSlicerTest {
 		// 23:30 en Guayaquil ya es el dia siguiente en UTC.
 		assertThat(slicer.dayOf(at("2026-10-15T23:30"))).isEqualTo(LocalDate.of(2026, 10, 15));
 		assertThat(slicer.startOf(LocalDate.of(2026, 10, 15))).isEqualTo(Instant.parse("2026-10-15T05:00:00Z"));
+	}
+
+	private static final Instant CUT_OFF = at("2026-11-29T09:23");
+
+	private List<DayPart> parts(String start, String end, String from, String to) {
+		return slicer.partsByDay(at(start), end == null ? null : at(end), day(from), day(to), CUT_OFF);
+	}
+
+	@Test
+	void partsOfAMidnightCrossingWindowCarryTheirDayLimits() {
+		List<DayPart> parts = parts("2026-11-25T23:50", "2026-11-26T00:20", "2026-11-25", "2026-11-27");
+
+		assertThat(parts).containsExactly(
+				new DayPart(LocalDate.of(2026, 11, 25), 1_430, 1_440, false, true, false),
+				new DayPart(LocalDate.of(2026, 11, 26), 0, 20, true, false, false));
+		assertThat(parts).extracting(DayPart::minutes).containsExactly(10, 20);
+	}
+
+	@Test
+	void filteringOneDayKeepsOnlyThatDaysPartAndItsContinuityMarks() {
+		assertThat(parts("2026-11-25T23:50", "2026-11-26T00:20", "2026-11-26", "2026-11-27")).containsExactly(
+				new DayPart(LocalDate.of(2026, 11, 26), 0, 20, true, false, false));
+		assertThat(parts("2026-11-25T23:50", "2026-11-26T00:20", "2026-11-25", "2026-11-26")).containsExactly(
+				new DayPart(LocalDate.of(2026, 11, 25), 1_430, 1_440, false, true, false));
+	}
+
+	@Test
+	void aWindowEndingExactlyAtMidnightHasNoPartTheNextDayAndNoContinuesMark() {
+		List<DayPart> parts = parts("2026-11-25T23:00", "2026-11-26T00:00", "2026-11-25", "2026-11-27");
+
+		assertThat(parts).containsExactly(new DayPart(LocalDate.of(2026, 11, 25), 1_380, 1_440, false, false, false));
+	}
+
+	@Test
+	void aWindowStartingExactlyAtMidnightDoesNotComeFromThePreviousDay() {
+		assertThat(parts("2026-11-26T00:00", "2026-11-26T00:15", "2026-11-25", "2026-11-27")).containsExactly(
+				new DayPart(LocalDate.of(2026, 11, 26), 0, 15, false, false, false));
+	}
+
+	@Test
+	void aThreeDayWindowHasFullIntermediateDaysAndTheSumIsItsDuration() {
+		List<DayPart> parts = parts("2026-11-24T22:00", "2026-11-27T02:00", "2026-11-24", "2026-11-28");
+
+		assertThat(parts).extracting(DayPart::minutes).containsExactly(120, 1_440, 1_440, 120);
+		assertThat(parts.get(1)).isEqualTo(new DayPart(LocalDate.of(2026, 11, 25), 0, 1_440, true, true, false));
+		assertThat(parts.stream().mapToInt(DayPart::minutes).sum()).isEqualTo(3_120);
+	}
+
+	@Test
+	void anOpenWindowRunsUpToTheCutOffAndOnlyTheCutOffDayIsPending() {
+		List<DayPart> parts = slicer.partsByDay(at("2026-11-27T18:00"), null, day("2026-11-27"), day("2026-11-30"),
+				CUT_OFF);
+
+		assertThat(parts).containsExactly(
+				new DayPart(LocalDate.of(2026, 11, 27), 1_080, 1_440, false, true, false),
+				new DayPart(LocalDate.of(2026, 11, 28), 0, 1_440, true, true, false),
+				new DayPart(LocalDate.of(2026, 11, 29), 0, 563, true, false, true));
+	}
+
+	@Test
+	void aRangeEndingBeforeTheCutOffDayLeavesTheLastVisiblePartContinuingWithoutPendingClose() {
+		List<DayPart> parts = slicer.partsByDay(at("2026-11-27T18:00"), null, day("2026-11-27"), day("2026-11-29"),
+				CUT_OFF);
+
+		assertThat(parts).hasSize(2);
+		DayPart last = parts.get(1);
+		assertThat(last.day()).isEqualTo(LocalDate.of(2026, 11, 28));
+		assertThat(last.endMinute()).isEqualTo(1_440);
+		assertThat(last.continuesIntoNextDay()).isTrue();
+		assertThat(last.pendingClose()).isFalse();
+	}
+
+	@Test
+	void aRangeStartingAfterTheWindowStartClipsItButKeepsTheComesFromMark() {
+		List<DayPart> parts = slicer.partsByDay(at("2026-11-24T22:00"), at("2026-11-27T02:00"), day("2026-11-26"),
+				day("2026-11-27"), CUT_OFF);
+
+		assertThat(parts).containsExactly(new DayPart(LocalDate.of(2026, 11, 26), 0, 1_440, true, true, false));
+	}
+
+	@Test
+	void partsNeverHaveZeroMinutesAndSumToTheClippedDuration() {
+		List<DayPart> parts = parts("2026-11-25T08:00", "2026-11-25T08:30", "2026-11-25", "2026-11-26");
+
+		assertThat(parts).hasSize(1);
+		assertThat(parts.get(0).minutes()).isEqualTo(30);
+		assertThat(parts("2026-11-25T08:00", "2026-11-25T08:30", "2026-11-26", "2026-11-27")).isEmpty();
 	}
 }

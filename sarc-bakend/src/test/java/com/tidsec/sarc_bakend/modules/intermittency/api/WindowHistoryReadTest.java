@@ -71,4 +71,42 @@ class WindowHistoryReadTest extends IntermittencyApiSupport {
 		get(as(Role.ANALISTA, Role.GERENTE), "/windows").andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalElements").value(4));
 	}
+
+	@Test
+	void theDetailKeepsTheRealStartAndEndAndListsTheDailySlicesOfAMidnightWindow() throws Exception {
+		UUID id = insertWindow(POINT, at("2026-10-25", "23:50"), at("2026-10-26", "00:20"), "CONFIRMED");
+
+		for (Role[] roles : new Role[][] { { Role.ANALISTA }, { Role.GERENTE } }) {
+			get(as(roles), "/windows/" + id).andExpect(status().isOk())
+					.andExpect(jsonPath("$.window.startAt").value("2026-10-26T04:50:00Z"))
+					.andExpect(jsonPath("$.window.endAt").value("2026-10-26T05:20:00Z"))
+					.andExpect(jsonPath("$.window.durationMinutes").value(30))
+					.andExpect(jsonPath("$.dailySlices", hasSize(2)))
+					.andExpect(jsonPath("$.dailySlices[0].day").value("2026-10-25"))
+					.andExpect(jsonPath("$.dailySlices[0].startTime").value("23:50"))
+					.andExpect(jsonPath("$.dailySlices[0].endTime").value("24:00"))
+					.andExpect(jsonPath("$.dailySlices[0].minutes").value(10))
+					.andExpect(jsonPath("$.dailySlices[0].continuesIntoNextDay").value(true))
+					.andExpect(jsonPath("$.dailySlices[1].day").value("2026-10-26"))
+					.andExpect(jsonPath("$.dailySlices[1].minutes").value(20))
+					.andExpect(jsonPath("$.dailySlices[1].continuesFromPreviousDay").value(true));
+		}
+	}
+
+	@Test
+	void theSlicesOfTheDetailMatchTheDailyReadForTheSameWindow() throws Exception {
+		UUID id = insertWindow(POINT, at("2026-10-24", "22:00"), at("2026-10-27", "02:00"), "REVIEW");
+
+		String detail = get(analyst(), "/windows/" + id).andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString();
+		String daily = get(analyst(), "/windows/daily?from=2026-10-24&to=2026-10-28").andReturn().getResponse()
+				.getContentAsString();
+
+		for (int index = 0; index < 4; index++) {
+			assertThat((Integer) JsonPath.read(detail, "$.dailySlices[" + index + "].minutes"))
+					.isEqualTo(JsonPath.read(daily, "$.rows[" + index + "].slices[0].minutes"));
+			assertThat((String) JsonPath.read(detail, "$.dailySlices[" + index + "].startTime"))
+					.isEqualTo(JsonPath.read(daily, "$.rows[" + index + "].slices[0].startTime"));
+		}
+	}
 }

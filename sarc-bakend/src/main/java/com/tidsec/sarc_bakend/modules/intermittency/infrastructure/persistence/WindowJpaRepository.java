@@ -49,6 +49,16 @@ interface WindowJpaRepository extends JpaRepository<IntermittencyWindow, UUID> {
 			@Param("equipmentIds") Collection<UUID> equipmentIds, @Param("allStates") boolean allStates,
 			@Param("states") Collection<WindowState> states);
 
+	@Query("""
+			SELECT count(w) FROM IntermittencyWindow w
+			WHERE w.startAt < :to AND coalesce(w.endAt, :cutOff) > :from
+			  AND (:allPoints = TRUE OR w.equipmentId IN :equipmentIds)
+			  AND (:allStates = TRUE OR w.state IN :states)
+			""")
+	long countInRange(@Param("from") Instant from, @Param("to") Instant to, @Param("cutOff") Instant cutOff,
+			@Param("allPoints") boolean allPoints, @Param("equipmentIds") Collection<UUID> equipmentIds,
+			@Param("allStates") boolean allStates, @Param("states") Collection<WindowState> states);
+
 	@Query(value = """
 			SELECT w FROM IntermittencyWindow w
 			WHERE (:hasTo = FALSE OR w.startAt < :to)

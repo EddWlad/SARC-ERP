@@ -10,10 +10,13 @@ public final class IssuedReportKinds {
 	public static final String INCIDENT_CONTROL = "INCIDENT_CONTROL";
 	public static final String INCIDENT_MANAGEMENT = "INCIDENT_MANAGEMENT";
 
+	/** Informe de Ventanas de intermitencia por dia y punto (Feature 011); restringible: puede llevar ventanas no confirmadas. */
+	public static final String INTERMITTENCY_WINDOWS = "INTERMITTENCY_WINDOWS";
+
 	private IssuedReportKinds() {
 	}
 
 	public static boolean restrictable(String kind) {
-		return "CONSUMPTION".equals(kind) || "INTERMITTENCY".equals(kind);
+		return "CONSUMPTION".equals(kind) || "INTERMITTENCY".equals(kind) || INTERMITTENCY_WINDOWS.equals(kind);
 	}
 }

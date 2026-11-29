@@ -5,11 +5,15 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.IndexedColors;
@@ -56,6 +60,25 @@ public final class CorporateWorkbook {
 	public record Chart(String title, String unit, boolean line, List<String> labels, List<BigDecimal> values) {
 	}
 
+	/**
+	 * Opciones de una hoja. {@code freezeColumns} deja a la vista las primeras columnas al desplazarse (ademas de la fila
+	 * de encabezados). {@code columnFormats} da el formato de numero de Excel de cada columna, por indice; asi una
+	 * hora, una fecha o una duracion se guardan como valores y no como texto. Un {@link LocalDate} se escribe como
+	 * fecha de Excel.
+	 */
+	public record SheetOptions(int freezeColumns, Map<Integer, String> columnFormats) {
+
+		public SheetOptions {
+			columnFormats = Map.copyOf(columnFormats);
+		}
+
+		/** Sin columnas fijas ni formatos: el comportamiento de siempre. */
+		public static SheetOptions none() {
+			return new SheetOptions(0, Map.of());
+		}
+	}
+
+	private final Map<String, CellStyle> formatStyles = new HashMap<>();
 	private final SXSSFWorkbook workbook = new SXSSFWorkbook(ROWS_IN_MEMORY);
 	private final CellStyle titleStyle;
 	private final XSSFCellStyle headerStyle;
@@ -86,7 +109,14 @@ public final class CorporateWorkbook {
 
 	/** Agrega una hoja. Los valores numericos se escriben como numeros para poder sumarlos. */
 	public CorporateWorkbook sheet(String name, String title, List<String> headers, List<List<Object>> rows) {
-		write(name, title, headers, rows, true);
+		write(name, title, headers, rows, true, SheetOptions.none());
+		return this;
+	}
+
+	/** Como {@link #sheet(String, String, List, List)}, con columnas fijas y formatos de celda por columna. */
+	public CorporateWorkbook sheet(String name, String title, List<String> headers, List<List<Object>> rows,
+			SheetOptions options) {
+		write(name, title, headers, rows, true, options);
 		return this;
 	}
 
@@ -113,7 +143,7 @@ public final class CorporateWorkbook {
 			}
 			rows.add(values);
 		}
-		write(name, title, headers, rows, false);
+		write(name, title, headers, rows, false, SheetOptions.none());
 		XSSFDrawing drawing = workbook.getXSSFWorkbook().getSheet(name).createDrawingPatriarch();
 		for (int index = 0; index < charts.size(); index++) {
 			draw(drawing, name, charts.get(index), index, charts.size() * COLUMNS_PER_CHART);
@@ -163,7 +193,8 @@ public final class CorporateWorkbook {
 				.formatAsString();
 	}
 
-	private void write(String name, String title, List<String> headers, List<List<Object>> rows, boolean filter) {
+	private void write(String name, String title, List<String> headers, List<List<Object>> rows, boolean filter,
+			SheetOptions options) {
 		SXSSFSheet sheet = workbook.createSheet(name);
 		Row titleRow = sheet.createRow(0);
 		titleRow.createCell(0).setCellValue(title);
@@ -187,8 +218,16 @@ public final class CorporateWorkbook {
 					continue;
 				}
 				String text = value.toString();
-				if (value instanceof Number number) {
+				if (value instanceof LocalDate date) {
+					row.createCell(column).setCellValue(DateUtil.getExcelDate(date.atStartOfDay()));
+					styled(row, column, options);
+					text = "dd/mm/yyyy";
+				}
+				else if (value instanceof Number number) {
 					row.createCell(column).setCellValue(number.doubleValue());
+					if (styled(row, column, options)) {
+						text = "00:00:00";
+					}
 				}
 				else {
 					row.createCell(column).setCellValue(text);
@@ -198,7 +237,7 @@ public final class CorporateWorkbook {
 				}
 			}
 		}
-		sheet.createFreezePane(0, headerIndex + 1);
+		sheet.createFreezePane(options.freezeColumns(), headerIndex + 1);
 		if (filter && !rows.isEmpty()) {
 			sheet.setAutoFilter(new CellRangeAddress(headerIndex, headerIndex + rows.size(), 0,
 					headers.size() - 1));
@@ -207,6 +246,20 @@ public final class CorporateWorkbook {
 		for (int column = 0; column < widths.length; column++) {
 			sheet.setColumnWidth(column, Math.min(widths[column] + 3, MAX_COLUMN_CHARS) * 256);
 		}
+	}
+
+	/** Aplica el formato de la columna, si lo tiene, a la celda recien creada; devuelve si lo aplico. */
+	private boolean styled(Row row, int column, SheetOptions options) {
+		String format = options.columnFormats().get(column);
+		if (format == null) {
+			return false;
+		}
+		row.getCell(column).setCellStyle(formatStyles.computeIfAbsent(format, key -> {
+			CellStyle style = workbook.createCellStyle();
+			style.setDataFormat(workbook.createDataFormat().getFormat(key));
+			return style;
+		}));
+		return true;
 	}
 
 	public byte[] finish() {
