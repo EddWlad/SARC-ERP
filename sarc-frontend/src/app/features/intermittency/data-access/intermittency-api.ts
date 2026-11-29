@@ -12,6 +12,7 @@ import {
   ReviewedDayMarkResponse,
   ReviewedDayResponse,
   WindowChangeRequest,
+  WindowDayPageResponse,
   WindowDetailResponse,
   WindowPageResponse,
   WindowResponse,
@@ -30,6 +31,27 @@ export interface WindowQuery {
   readonly to?: string;
   readonly page?: number;
   readonly size?: number;
+}
+
+/** Filtros de la lectura por dia y punto; el informe usa los mismos, sin pagina ni tamano. */
+export interface WindowDayQuery {
+  readonly equipmentIds?: readonly string[];
+  readonly states?: readonly WindowState[];
+  readonly from?: string;
+  readonly to?: string;
+  readonly page?: number;
+  readonly size?: number;
+}
+
+function windowDayParams(
+  query: WindowDayQuery,
+): Record<string, string | number | readonly string[]> {
+  const params: Record<string, string | number | readonly string[]> = {};
+  if (query.equipmentIds?.length) params['equipmentIds'] = query.equipmentIds;
+  if (query.states?.length) params['states'] = query.states;
+  if (query.from) params['from'] = query.from;
+  if (query.to) params['to'] = query.to;
+  return params;
 }
 
 /**
@@ -149,5 +171,22 @@ export class IntermittencyApi {
     params['page'] = query.page ?? 0;
     params['size'] = query.size ?? 20;
     return this.http.get<WindowPageResponse>(`${this.baseUrl}/windows`, { params });
+  }
+
+  /** Una fila por fecha y punto con todos sus tramos, paginada por grupos completos (Feature 011). */
+  listWindowDays(query: WindowDayQuery = {}) {
+    const params = windowDayParams(query);
+    params['page'] = query.page ?? 0;
+    params['size'] = query.size ?? 20;
+    return this.http.get<WindowDayPageResponse>(`${this.baseUrl}/windows/daily`, { params });
+  }
+
+  /** PDF o Excel con todo el conjunto autorizado de los filtros; el servidor lo lee, no recorre paginas. */
+  downloadWindowsReport(format: ReportFormat, query: WindowDayQuery) {
+    return this.http.get(`${this.baseUrl}/windows/daily/report`, {
+      params: { ...windowDayParams(query), format },
+      observe: 'response',
+      responseType: 'blob',
+    });
   }
 }

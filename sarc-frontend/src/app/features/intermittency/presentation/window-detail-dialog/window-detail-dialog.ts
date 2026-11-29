@@ -10,7 +10,8 @@ import {
   STATE_BADGES,
   STATE_LABELS,
 } from '../../domain/intermittency-labels';
-import { durationText, formatInstant, present } from '../../domain/intermittency-time';
+import { durationText, formatDay, formatInstant, present } from '../../domain/intermittency-time';
+import { sliceLimit } from '../../domain/window-days';
 
 export interface WindowDetailDialogData {
   readonly detail: WindowDetailResponse;
@@ -72,6 +73,24 @@ export interface WindowDetailDialogData {
         }
       </dl>
 
+      @if (detail.dailySlices.length > 0) {
+        <h3>Tramos por día</h3>
+        <ol class="slices" aria-label="Tramos diarios de la ventana">
+          @for (slice of detail.dailySlices; track slice.day) {
+            <li>
+              <strong>{{ day(slice.day) }}</strong>
+              {{ slice.startTime }} a {{ slice.endTime ?? '—' }} · {{ minutes(slice.minutes) }}
+              @if (slice.provisional) {
+                <span class="muted">provisional</span>
+              }
+              @if (limit(slice); as mark) {
+                <span class="muted block">{{ mark }}</span>
+              }
+            </li>
+          }
+        </ol>
+      }
+
       @if (detail.revisions; as revisions) {
         <h3>Historial</h3>
         <ol class="history" aria-label="Historial de revisiones">
@@ -113,6 +132,15 @@ export interface WindowDetailDialogData {
     :host {
       display: block;
       min-width: min(520px, 75vw);
+    }
+
+    .slices {
+      margin: 0 0 var(--sarc-space-3);
+      padding-inline-start: var(--sarc-space-4);
+    }
+
+    .block {
+      display: block;
     }
 
     .facts {
@@ -189,6 +217,12 @@ export class WindowDetailDialog {
   protected clock(instant: string): string {
     return formatInstant(instant);
   }
+
+  protected day(date: string): string {
+    return formatDay(date);
+  }
+
+  protected limit = sliceLimit;
 
   protected changeLabel(code: string): string {
     return revisionChangeLabel(code);

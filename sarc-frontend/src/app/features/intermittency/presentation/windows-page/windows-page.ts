@@ -6,27 +6,20 @@ import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatTableModule } from '@angular/material/table';
+import { LucideFileSpreadsheet, LucideFileText } from '@lucide/angular';
 
-import { KiaPointResponse, WindowResponse } from '../../../../core/api/generated';
+import { KiaPointResponse } from '../../../../core/api/generated';
 import { SessionStore } from '../../../../core/auth/session-store';
 import { SpanishPaginatorIntl } from '../../../../core/i18n/spanish-paginator-intl';
 import { injectIsHandset } from '../../../../shared/ui/handset';
 import { WindowsFacade } from '../../application/windows-facade';
 import { INTERMITTENCY_EDITORS } from '../../domain/intermittency-permissions';
-import {
-  SOURCE_LABELS,
-  STATE_BADGES,
-  STATE_LABELS,
-  WindowState,
-} from '../../domain/intermittency-labels';
-import {
-  durationText,
-  formatInstant,
-  present,
-  todayInOperatingZone,
-} from '../../domain/intermittency-time';
+import { STATE_LABELS, WindowState } from '../../domain/intermittency-labels';
+import { formatInstant, todayInOperatingZone } from '../../domain/intermittency-time';
+import { ReportFormat } from '../../../../shared/reports/report-format';
 import { PointPicker } from '../point-picker/point-picker';
+import { WindowDayCards } from '../window-day-cards/window-day-cards';
+import { WindowDayTable } from '../window-day-table/window-day-table';
 import {
   WindowDetailDialog,
   WindowDetailDialogData,
@@ -54,9 +47,12 @@ const FILTERABLE_STATES: readonly WindowState[] = [
     MatInputModule,
     MatPaginatorModule,
     MatProgressBarModule,
+    LucideFileSpreadsheet,
+    LucideFileText,
     MatSelectModule,
-    MatTableModule,
     PointPicker,
+    WindowDayCards,
+    WindowDayTable,
   ],
   providers: [WindowsFacade, { provide: MatPaginatorIntl, useClass: SpanishPaginatorIntl }],
   template: `
@@ -64,11 +60,32 @@ const FILTERABLE_STATES: readonly WindowState[] = [
       <div>
         <h1>Ventanas</h1>
         <p>
-          Historial de las ventanas de intermitencia de los puntos KIA.
+          Una fila por fecha y cargador, con sus ventanas en pares de inicio y fin. Las que cruzan
+          la medianoche se reparten entre los días que ocupan. El total suma solo lo confirmado.
           @if (!canEdit) {
             Se muestran solo las ventanas confirmadas.
           }
         </p>
+      </div>
+      <div class="header-actions">
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="facade.downloading() !== undefined || facade.rows().length === 0"
+          (click)="download('PDF')"
+        >
+          <svg lucideFileText [size]="18"></svg>
+          {{ facade.downloading() === 'PDF' ? 'Generando...' : 'Informe PDF' }}
+        </button>
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="facade.downloading() !== undefined || facade.rows().length === 0"
+          (click)="download('XLSX')"
+        >
+          <svg lucideFileSpreadsheet [size]="18"></svg>
+          {{ facade.downloading() === 'XLSX' ? 'Generando...' : 'Excel' }}
+        </button>
       </div>
     </header>
 
@@ -117,6 +134,11 @@ const FILTERABLE_STATES: readonly WindowState[] = [
         <p>{{ facade.detailError() }}</p>
       </div>
     }
+    @if (facade.reportError()) {
+      <div class="form-alert" role="alert">
+        <p>{{ facade.reportError() }}</p>
+      </div>
+    }
 
     <section
       class="results"
@@ -134,72 +156,13 @@ const FILTERABLE_STATES: readonly WindowState[] = [
       } @else if (facade.empty()) {
         <div class="state"><p>No hay ventanas con estos filtros.</p></div>
       } @else if (isHandset()) {
-        <ul class="cards">
-          @for (window of facade.items(); track window.id) {
-            <li class="card">
-              <div class="card-head">
-                <div>
-                  <strong>{{ window.pointLabel }}</strong>
-                  <span class="muted block">{{ range(window) }}</span>
-                </div>
-                <span [class]="badgeOf(window)">{{ stateOf(window) }}</span>
-              </div>
-              <span class="muted">{{ duration(window) }} · {{ sourceOf(window) }}</span>
-              <button
-                matButton="tonal"
-                type="button"
-                [attr.aria-label]="'Ver el detalle de la ventana de ' + window.pointLabel"
-                (click)="open(window)"
-              >
-                Ver detalle
-              </button>
-            </li>
-          }
-        </ul>
+        <sarc-window-day-cards [rows]="facade.rows()" (open)="open($event)" />
       } @else {
-        <table mat-table [dataSource]="facade.items()" class="table">
-          <ng-container matColumnDef="point">
-            <th mat-header-cell *matHeaderCellDef>Punto</th>
-            <td mat-cell *matCellDef="let window">
-              <strong>{{ window.pointLabel }}</strong>
-              @if (window.comment) {
-                <span class="muted block">{{ window.comment }}</span>
-              }
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="range">
-            <th mat-header-cell *matHeaderCellDef>Inicio y fin</th>
-            <td mat-cell *matCellDef="let window">{{ range(window) }}</td>
-          </ng-container>
-          <ng-container matColumnDef="duration">
-            <th mat-header-cell *matHeaderCellDef class="number">Duración</th>
-            <td mat-cell *matCellDef="let window" class="number">{{ duration(window) }}</td>
-          </ng-container>
-          <ng-container matColumnDef="state">
-            <th mat-header-cell *matHeaderCellDef>Estado</th>
-            <td mat-cell *matCellDef="let window">
-              <span [class]="badgeOf(window)">{{ stateOf(window) }}</span>
-              <span class="muted block">{{ sourceOf(window) }}</span>
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef class="actions-cell">
-              <span class="visually-hidden">Acciones</span>
-            </th>
-            <td mat-cell *matCellDef="let window" class="actions-cell">
-              <button
-                matButton
-                type="button"
-                [attr.aria-label]="'Ver el detalle de la ventana de ' + window.pointLabel"
-                (click)="open(window)"
-              >
-                Detalle
-              </button>
-            </td>
-          </ng-container>
-          <tr mat-header-row *matHeaderRowDef="columns"></tr>
-          <tr mat-row *matRowDef="let row; columns: columns"></tr>
-        </table>
+        <sarc-window-day-table
+          [rows]="facade.rows()"
+          [pairCount]="facade.pairCount()"
+          (open)="open($event)"
+        />
       }
       <mat-paginator
         [length]="facade.total()"
@@ -207,9 +170,12 @@ const FILTERABLE_STATES: readonly WindowState[] = [
         [pageSize]="facade.pageSize()"
         [pageSizeOptions]="pageSizeOptions"
         (page)="onPage($event)"
-        aria-label="Paginación de ventanas"
+        aria-label="Paginación de ventanas por fecha y cargador"
       />
     </section>
+    @if (facade.cutOff()) {
+      <p class="muted cut-off">Corte: {{ cutOffText() }} (America/Guayaquil)</p>
+    }
   `,
   styles: `
     @use '../../../../shared/ui/list-page';
@@ -221,20 +187,8 @@ const FILTERABLE_STATES: readonly WindowState[] = [
       --sarc-filter-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
     }
 
-    .number {
-      text-align: end;
-    }
-
-    .actions-cell {
-      width: 96px;
-    }
-
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
+    .cut-off {
+      margin-top: var(--sarc-space-2);
     }
   `,
 })
@@ -246,7 +200,6 @@ export class IntermittencyWindowsPage implements OnInit {
   protected readonly isHandset = injectIsHandset();
   protected readonly today = todayInOperatingZone();
   protected readonly pageSizeOptions = [10, 20, 50];
-  protected readonly columns = ['point', 'range', 'duration', 'state', 'actions'];
   protected readonly filterable = FILTERABLE_STATES;
   protected readonly stateLabels = STATE_LABELS;
 
@@ -254,32 +207,12 @@ export class IntermittencyWindowsPage implements OnInit {
     void this.facade.load();
   }
 
-  protected badgeOf(window: WindowResponse): string {
-    return STATE_BADGES[window.state];
+  protected cutOffText(): string {
+    return formatInstant(this.facade.cutOff());
   }
 
-  protected stateOf(window: WindowResponse): string {
-    return STATE_LABELS[window.state];
-  }
-
-  protected sourceOf(window: WindowResponse): string {
-    return SOURCE_LABELS[window.source];
-  }
-
-  protected range(window: WindowResponse): string {
-    return `${formatInstant(window.startAt)} → ${window.endAt ? formatInstant(window.endAt) : 'abierta'}`;
-  }
-
-  /** Abierta: duracion provisional rotulada como tal; nunca se confunde con lo oficial (FR-012). */
-  protected duration(window: WindowResponse): string {
-    if (window.endAt) {
-      return present(window.durationMinutes)
-        ? `${durationText(window.durationMinutes)} (${window.durationMinutes} min)`
-        : '—';
-    }
-    return present(window.provisionalMinutes)
-      ? `${durationText(window.provisionalMinutes)} provisional`
-      : 'Abierta';
+  protected async download(format: ReportFormat): Promise<void> {
+    await this.facade.downloadReport(format);
   }
 
   protected onPoint(point: KiaPointResponse | null): void {
@@ -298,8 +231,8 @@ export class IntermittencyWindowsPage implements OnInit {
     void this.facade.changePage(event.pageIndex, event.pageSize);
   }
 
-  protected async open(window: WindowResponse): Promise<void> {
-    const detail = await this.facade.openDetail(window.id);
+  protected async open(windowId: string): Promise<void> {
+    const detail = await this.facade.openDetail(windowId);
     if (!detail) return;
     this.dialog.open<WindowDetailDialog, WindowDetailDialogData>(WindowDetailDialog, {
       data: { detail },

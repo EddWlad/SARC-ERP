@@ -7,16 +7,40 @@ import { MatDialog } from '@angular/material/dialog';
 import { Role } from '../../../../core/auth/role';
 import { SessionStore } from '../../../../core/auth/session-store';
 import { WindowsFacade } from '../../application/windows-facade';
-import { windowDetail, windowResponse } from '../../testing/window-fixtures';
+import {
+  sevenPairRow,
+  windowDayRow,
+  windowDaySlice,
+  windowDetail,
+} from '../../testing/window-fixtures';
 import { IntermittencyWindowsPage } from './windows-page';
 
-const OPEN = windowResponse({
-  id: 'w2',
-  state: 'OPEN',
-  endAt: null,
-  durationMinutes: null,
-  provisionalMinutes: 135,
-  source: 'XLSX',
+const MIDNIGHT = windowDayRow({
+  day: '2026-11-26',
+  name: 'Punto Prueba Cuatro',
+  code: '910004',
+  comments: [{ pair: null, text: 'Intermitencia' }],
+  confirmedMinutes: 20,
+  confirmedText: '0:20',
+  slices: [
+    windowDaySlice({
+      windowId: 'w4',
+      startTime: '00:00',
+      endTime: '00:20',
+      minutes: 20,
+      continuesFromPreviousDay: true,
+    }),
+    windowDaySlice({
+      pair: 2,
+      windowId: 'w5',
+      state: 'OPEN',
+      startTime: '09:00',
+      endTime: null,
+      minutes: 23,
+      provisional: true,
+      pendingClose: true,
+    }),
+  ],
 });
 
 describe('IntermittencyWindowsPage', () => {
@@ -27,8 +51,12 @@ describe('IntermittencyWindowsPage', () => {
     states: signal([]),
     pageIndex: signal(0),
     pageSize: signal(20),
-    items: signal([windowResponse(), OPEN]),
+    rows: signal([sevenPairRow(), MIDNIGHT]),
+    pairCount: signal(7),
     total: signal(2),
+    cutOff: signal('2026-11-29T14:23:00Z'),
+    downloading: signal<string | undefined>(undefined),
+    reportError: signal(''),
     loading: signal(false),
     error: signal(''),
     empty: signal(false),
@@ -37,6 +65,7 @@ describe('IntermittencyWindowsPage', () => {
     filter: vi.fn(),
     changePage: vi.fn(),
     openDetail: vi.fn(),
+    downloadReport: vi.fn(),
   };
   const dialog = { open: vi.fn() };
 
@@ -69,30 +98,40 @@ describe('IntermittencyWindowsPage', () => {
     facade.filter.mockReset().mockResolvedValue(undefined);
     facade.openDetail.mockReset();
     dialog.open.mockReset();
-    facade.items.set([windowResponse(), OPEN]);
+    facade.rows.set([sevenPairRow(), MIDNIGHT]);
+    facade.pairCount.set(7);
+    facade.downloadReport.mockReset().mockResolvedValue(undefined);
+    facade.downloading.set(undefined);
+    facade.reportError.set('');
     facade.empty.set(false);
     facade.error.set('');
     facade.detailError.set('');
   });
 
-  it('carga el historial al abrir y lista punto, horario, duracion, estado y origen', () => {
+  it('carga al abrir y muestra una fila por fecha y cargador con todos sus pares', () => {
     const { root } = render(['ANALISTA']);
 
     expect(facade.load).toHaveBeenCalledOnce();
     const text = root.textContent ?? '';
-    expect(text).toContain('Punto A (900001)');
-    expect(text).toContain('2026-10-05 08:00 → 2026-10-05 08:30');
-    expect(text).toContain('0:30 (30 min)');
-    expect(text).toContain('Confirmada');
-    expect(text).toContain('Captura manual');
+    expect(text).toContain('Punto Prueba Uno');
+    expect(text).toContain('Punto Prueba Cuatro');
+    expect(root.querySelectorAll('tr.mat-mdc-row')).toHaveLength(2);
+    for (let pair = 1; pair <= 7; pair++) {
+      expect(text).toContain(`Inicio ${pair}`);
+      expect(text).toContain(`Fin ${pair}`);
+    }
+    expect(text).toContain('1:10');
+    expect(text).toContain('Intermitencia');
   });
 
-  it('una ventana abierta muestra su duracion como provisional', () => {
+  it('marca el limite de dia, el cierre pendiente y el estado como texto', () => {
     const { root } = render(['ANALISTA']);
+    const text = (root.textContent ?? '').replace(/\s+/g, ' ');
 
-    expect(root.textContent).toContain('Abierta');
-    expect(root.textContent).toContain('2:15 provisional');
-    expect(root.textContent).toContain('abierta');
+    expect(text).toContain('Viene del día anterior');
+    expect(text).toContain('Cierre pendiente (provisional 0:23)');
+    expect(text).toContain('Abierta');
+    expect(root.textContent).toContain('Corte:');
   });
 
   it('el editor puede filtrar por estado; el resto solo ve las confirmadas', () => {
@@ -107,7 +146,7 @@ describe('IntermittencyWindowsPage', () => {
 
   it('sin resultados muestra el estado vacio', () => {
     facade.empty.set(true);
-    facade.items.set([]);
+    facade.rows.set([]);
     const { root } = render(['GERENTE']);
 
     expect(root.textContent).toContain('No hay ventanas con estos filtros');
@@ -140,7 +179,7 @@ describe('IntermittencyWindowsPage', () => {
     facade.openDetail.mockResolvedValue(detail);
     const { fixture, root } = render(['ANALISTA']);
 
-    (root.querySelector('td button') as HTMLButtonElement).click();
+    (root.querySelector('td button.time') as HTMLButtonElement).click();
     await fixture.whenStable();
 
     expect(facade.openDetail).toHaveBeenCalledWith('w1');
@@ -152,9 +191,37 @@ describe('IntermittencyWindowsPage', () => {
     facade.openDetail.mockResolvedValue(null);
     const { fixture, root } = render(['GERENTE']);
 
-    (root.querySelector('td button') as HTMLButtonElement).click();
+    (root.querySelector('td button.time') as HTMLButtonElement).click();
     await fixture.whenStable();
 
     expect(dialog.open).not.toHaveBeenCalled();
+  });
+
+  it('ofrece Informe PDF y Excel, que piden el informe completo de los filtros', () => {
+    const { root } = render(['GERENTE']);
+    const buttons = Array.from(root.querySelectorAll('.header-actions button'));
+
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Informe PDF', 'Excel']);
+    (buttons[0] as HTMLButtonElement).click();
+    (buttons[1] as HTMLButtonElement).click();
+    expect(facade.downloadReport.mock.calls).toEqual([['PDF'], ['XLSX']]);
+  });
+
+  it('sin filas deshabilita las acciones de informe', () => {
+    facade.rows.set([]);
+    facade.empty.set(true);
+    const { root } = render(['ANALISTA']);
+
+    const buttons = Array.from(
+      root.querySelectorAll('.header-actions button'),
+    ) as HTMLButtonElement[];
+    expect(buttons.every((button) => button.disabled)).toBe(true);
+  });
+
+  it('muestra el motivo si el servidor rechaza el informe', () => {
+    facade.reportError.set('El informe supera 50000 ventanas');
+    const { root } = render(['ANALISTA']);
+
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('supera 50000');
   });
 });

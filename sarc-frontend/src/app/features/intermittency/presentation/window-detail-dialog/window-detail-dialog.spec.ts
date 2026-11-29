@@ -42,6 +42,52 @@ describe('WindowDetailDialog', () => {
     expect(root.textContent).not.toContain('Historial');
   });
 
+  it('lista los tramos diarios con sus límites de día y el cierre pendiente', () => {
+    const root = render({
+      detail: windowDetail({
+        dailySlices: [
+          {
+            day: '2026-11-25',
+            startTime: '23:50',
+            endTime: '24:00',
+            minutes: 10,
+            provisional: false,
+            continuesFromPreviousDay: false,
+            continuesIntoNextDay: true,
+            pendingClose: false,
+          },
+          {
+            day: '2026-11-26',
+            startTime: '00:00',
+            endTime: null,
+            minutes: 563,
+            provisional: true,
+            continuesFromPreviousDay: true,
+            continuesIntoNextDay: false,
+            pendingClose: true,
+          },
+        ],
+      }),
+    });
+
+    const slices = root.querySelector('[aria-label="Tramos diarios de la ventana"]');
+    expect(slices?.querySelectorAll('li')).toHaveLength(2);
+    const text = (slices?.textContent ?? '').replace(/\s+/g, ' ');
+    expect(text).toContain('23:50 a 24:00 · 0:10 (10 min)');
+    expect(text).toContain('Continúa al día siguiente');
+    expect(text).toContain('00:00 a — · 9:23 (563 min)');
+    expect(text).toContain('provisional');
+    expect(text).toContain('Viene del día anterior; Cierre pendiente (provisional 9:23)');
+    // El inicio y el fin reales siguen mostrándose con fecha completa.
+    expect(root.textContent).toContain('2026-10-05 08:00');
+  });
+
+  it('sin tramos no muestra la sección de tramos', () => {
+    const root = render({ detail: windowDetail({ dailySlices: [] }) });
+
+    expect(root.querySelector('[aria-label="Tramos diarios de la ventana"]')).toBeNull();
+  });
+
   it('una ventana abierta rotula la duracion como provisional y su fin como abierta', () => {
     const root = render({
       detail: windowDetail({

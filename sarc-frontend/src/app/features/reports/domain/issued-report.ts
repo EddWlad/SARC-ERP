@@ -10,6 +10,7 @@ export type ReportKind =
   | 'INVENTORY'
   | 'UPTIME'
   | 'INTERMITTENCY'
+  | 'INTERMITTENCY_WINDOWS'
   | 'INCIDENT_CONTROL'
   | 'INCIDENT_MANAGEMENT';
 
@@ -18,6 +19,7 @@ export const KIND_LABELS: Readonly<Record<ReportKind, string>> = {
   INVENTORY: 'Inventario',
   UPTIME: 'Uptime',
   INTERMITTENCY: 'Intermitencias',
+  INTERMITTENCY_WINDOWS: 'Ventanas de intermitencia',
   INCIDENT_CONTROL: 'Control de tickets',
   INCIDENT_MANAGEMENT: 'Gestión de incidencias',
 };
