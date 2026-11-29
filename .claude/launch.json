@@ -119,6 +119,24 @@
         "../sarc-bakend/target/feature010-browser-proxy.json"
       ],
       "port": 4206
+    },
+    {
+      "name": "sarc-frontend-qa011",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "start",
+        "--prefix",
+        "sarc-frontend",
+        "--",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "4207",
+        "--proxy-config",
+        "../sarc-bakend/target/feature011-browser-proxy.json"
+      ],
+      "port": 4207
     }
   ]
 }
