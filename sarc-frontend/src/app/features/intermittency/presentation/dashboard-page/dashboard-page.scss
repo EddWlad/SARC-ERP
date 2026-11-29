@@ -20,6 +20,23 @@
   margin-bottom: var(--sarc-space-4);
 }
 
+// Cinco indicadores legibles (FR-037): se redistribuyen por el ancho disponible, la cifra va junto a su unidad y
+// la etiqueta se lee completa. Es local de esta pantalla: los demas tableros usan la cuadricula compartida.
+.kpi-grid--readable {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+
+  .kpi-value {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .kpi-label {
+    overflow-wrap: normal;
+    hyphens: manual;
+    text-wrap: balance;
+  }
+}
+
 .excluded {
   margin-bottom: var(--sarc-space-4);
 

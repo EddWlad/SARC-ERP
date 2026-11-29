@@ -14,7 +14,6 @@ export function summary(overrides: Partial<IntermittencySummary> = {}): Intermit
       minutes: 2282,
       affectedPoints: 2,
       windows: 5,
-      pointDays: 4,
       recurrentPoints: 1,
       averageMinutes: 456.4,
     },

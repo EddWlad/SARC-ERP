@@ -58,7 +58,7 @@
   <p class="period" aria-live="polite">{{ periodLabel(summary.period) }}</p>
 
   <section aria-label="Indicadores oficiales" [attr.aria-busy]="facade.loading()">
-    <ul class="kpi-grid">
+    <ul class="kpi-grid kpi-grid--readable">
       <li class="kpi-tile">
         <span class="kpi-value">
           {{ durationText(summary.official.minutes) }}
@@ -73,10 +73,6 @@
       <li class="kpi-tile">
         <span class="kpi-value">{{ quantities.count(summary.official.windows) }}</span>
         <span class="kpi-label">Ventanas completas</span>
-      </li>
-      <li class="kpi-tile">
-        <span class="kpi-value">{{ quantities.count(summary.official.pointDays) }}</span>
-        <span class="kpi-label">Días-equipo</span>
       </li>
       <li class="kpi-tile">
         <span class="kpi-value">{{ quantities.count(summary.official.recurrentPoints) }}</span>
