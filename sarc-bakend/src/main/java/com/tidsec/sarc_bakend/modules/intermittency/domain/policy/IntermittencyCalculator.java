@@ -38,7 +38,7 @@ public final class IntermittencyCalculator {
 	public record PointLabel(String code, String name) {
 	}
 
-	public record Official(long minutes, int affectedPoints, int windows, int pointDays, int recurrentPoints,
+	public record Official(long minutes, int affectedPoints, int windows, int recurrentPoints,
 			BigDecimal averageMinutes) {
 	}
 
@@ -174,21 +174,19 @@ public final class IntermittencyCalculator {
 		Unofficial unofficial = new Unofficial(new OpenFigures(open, provisional), review, test);
 		if (officialWindows == 0) {
 			// Sin tiempo confirmado no hay series: ni dias en cero ni pasteles vacios.
-			return new Figures(new Official(0, 0, 0, 0, 0, null), unofficial, List.of(), false, List.of(), false,
+			return new Figures(new Official(0, 0, 0, 0, null), unofficial, List.of(), false, List.of(), false,
 					List.of(), new Concentration(0, 0), new Recurrence(0, 0), List.of());
 		}
 
-		int pointDays = 0;
 		int recurrentPoints = 0;
 		long recurrentMinutes = 0;
 		for (PointTotals point : points.values()) {
-			pointDays += point.days.size();
 			if (point.recurrent()) {
 				recurrentPoints++;
 				recurrentMinutes += point.minutes;
 			}
 		}
-		Official official = new Official(totalMinutes, points.size(), officialWindows, pointDays, recurrentPoints,
+		Official official = new Official(totalMinutes, points.size(), officialWindows, recurrentPoints,
 				BigDecimal.valueOf(totalMinutes).divide(BigDecimal.valueOf(officialWindows), 1, RoundingMode.HALF_UP));
 
 		List<TopPoint> everyone = ranked(points.values(), labels);

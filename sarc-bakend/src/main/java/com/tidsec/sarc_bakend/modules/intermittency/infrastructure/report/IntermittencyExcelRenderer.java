@@ -84,7 +84,6 @@ class IntermittencyExcelRenderer implements IntermittencyReportRenderer {
 				IntermittencyLabels.hoursUnit(official.minutes())));
 		rows.add(List.of("Indicadores oficiales", "Cargadores afectados", official.affectedPoints(), ""));
 		rows.add(List.of("Indicadores oficiales", "Ventanas completas", official.windows(), ""));
-		rows.add(List.of("Indicadores oficiales", "Días-equipo", official.pointDays(), ""));
 		rows.add(List.of("Indicadores oficiales", "Equipos recurrentes (3 o más días)", official.recurrentPoints(), ""));
 		rows.add(List.of("Indicadores oficiales", "Promedio por ventana (min)",
 				official.averageMinutes() == null ? "" : official.averageMinutes(), ""));

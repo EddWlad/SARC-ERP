@@ -30,8 +30,7 @@ public record IntermittencySummaryResponse(SummaryPeriod period, OfficialIndicat
 	public record SummaryPeriod(Preset preset, LocalDate from, LocalDate to, Instant cutOff, String timeZone) {
 	}
 
-	public record OfficialIndicators(long minutes, int affectedPoints, int windows, int pointDays,
-			int recurrentPoints, @Schema(nullable = true) BigDecimal averageMinutes) {
+	public record OfficialIndicators(long minutes, int affectedPoints, int windows, int recurrentPoints, @Schema(nullable = true) BigDecimal averageMinutes) {
 	}
 
 	public record OpenEvents(int count, long provisionalMinutes) {
@@ -77,7 +76,7 @@ public record IntermittencySummaryResponse(SummaryPeriod period, OfficialIndicat
 				new SummaryPeriod(summary.period().preset(), summary.period().from(), summary.period().to(),
 						summary.cutOff(), timeZone),
 				new OfficialIndicators(official.minutes(), official.affectedPoints(), official.windows(),
-						official.pointDays(), official.recurrentPoints(), official.averageMinutes()),
+						official.recurrentPoints(), official.averageMinutes()),
 				new OutsideOfficialIndicators(
 						new OpenEvents(unofficial.open().count(), unofficial.open().provisionalMinutes()),
 						unofficial.review(), unofficial.test(), summary.pendingLink(), summary.conflict(),

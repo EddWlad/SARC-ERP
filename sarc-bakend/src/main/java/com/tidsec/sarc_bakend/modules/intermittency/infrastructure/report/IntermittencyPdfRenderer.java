@@ -53,8 +53,7 @@ class IntermittencyPdfRenderer implements IntermittencyReportRenderer {
 				.kpis(List.of(new Kpi("Tiempo confirmado fuera de línea", IntermittencyLabels.hoursUnit(official.minutes())),
 						new Kpi("Cargadores afectados", IntermittencyLabels.count(official.affectedPoints())),
 						new Kpi("Ventanas completas", IntermittencyLabels.count(official.windows()))))
-				.kpis(List.of(new Kpi("Días-equipo", IntermittencyLabels.count(official.pointDays())),
-						new Kpi("Equipos recurrentes (3 o más días)", IntermittencyLabels.count(official.recurrentPoints())),
+				.kpis(List.of(new Kpi("Equipos recurrentes (3 o más días)", IntermittencyLabels.count(official.recurrentPoints())),
 						new Kpi("Promedio por ventana", official.averageMinutes() == null ? "—"
 								: IntermittencyLabels.decimal(official.averageMinutes(), 1) + " min")));
 		if (empty) {
@@ -91,7 +90,6 @@ class IntermittencyPdfRenderer implements IntermittencyReportRenderer {
 		}
 		StringBuilder text = new StringBuilder("Durante el período se registraron ")
 				.append(IntermittencyLabels.plural(official.affectedPoints(), "cargador afectado", "cargadores afectados"))
-				.append(" en ").append(IntermittencyLabels.plural(official.pointDays(), "día-equipo", "días-equipo"))
 				.append(", con ").append(IntermittencyLabels.plural(official.windows(), "ventana completa", "ventanas completas"))
 				.append(" y ").append(IntermittencyLabels.hours(official.minutes()))
 				.append(" de tiempo fuera de línea confirmado. ")

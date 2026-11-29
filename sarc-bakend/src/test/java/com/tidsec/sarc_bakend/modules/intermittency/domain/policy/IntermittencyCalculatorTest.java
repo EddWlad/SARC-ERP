@@ -80,7 +80,7 @@ class IntermittencyCalculatorTest {
 	}
 
 	@Test
-	void countsAffectedPointsWindowsPointDaysRecurrentPointsAndTheAverage() {
+	void countsAffectedPointsWindowsRecurrentPointsAndTheAverage() {
 		UUID a = UUID.randomUUID();
 		UUID b = UUID.randomUUID();
 		List<IntermittencyWindow> windows = List.of(minutes(a, "A", "2026-10-05", "08:00", 10),
@@ -93,7 +93,6 @@ class IntermittencyCalculatorTest {
 		assertThat(figures.official().minutes()).isEqualTo(81);
 		assertThat(figures.official().affectedPoints()).isEqualTo(2);
 		assertThat(figures.official().windows()).isEqualTo(6);
-		assertThat(figures.official().pointDays()).isEqualTo(5);
 		// A tiene tiempo en 3 dias distintos y es recurrente; B, con 2, no.
 		assertThat(figures.official().recurrentPoints()).isEqualTo(1);
 		assertThat(figures.official().averageMinutes()).isEqualByComparingTo(new BigDecimal("13.5"));
@@ -239,7 +238,6 @@ class IntermittencyCalculatorTest {
 		assertThat(day14.windows()).isEqualTo(1);
 		assertThat(day15.minutes()).isEqualTo(20);
 		assertThat(day15.windows()).isEqualTo(1);
-		assertThat(figures.official().pointDays()).isEqualTo(2);
 	}
 
 	@Test
