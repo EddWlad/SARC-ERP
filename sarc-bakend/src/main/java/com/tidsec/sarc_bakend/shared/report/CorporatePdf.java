@@ -154,6 +154,80 @@ public final class CorporatePdf {
 		return this;
 	}
 
+	/** Piso de letra del cuerpo de una tabla de cuadricula: ningun texto del cuerpo baja de este tamano (FR-026). */
+	public static final float MIN_GRID_FONT = 6;
+
+	/**
+	 * Celda de {@link #gridTable}: un texto y, opcionalmente, una nota debajo en gris (por ejemplo el estado o el
+	 * limite de dia de una hora). {@code highlighted} agrega un relleno suave: nunca es el unico indicador, porque
+	 * el texto de estado va siempre.
+	 */
+	public record GridCell(String text, String note, boolean highlighted) {
+
+		public GridCell(String text) {
+			this(text, null, false);
+		}
+	}
+
+	/** Ancho en puntos de un texto de cuerpo (Helvetica) al tamano dado, para decidir cuantas columnas caben. */
+	public static float textWidth(String text, float fontSize) {
+		return CHART_FONT.getWidthPoint(text, fontSize);
+	}
+
+	/** Ancho util de la pagina, entre margenes. */
+	public float usableWidth() {
+		return document.right() - document.left();
+	}
+
+	/**
+	 * Tabla de cuerpo con tamano de letra explicito (no menor que {@link #MIN_GRID_FONT}) y anchos relativos. El
+	 * encabezado se repite en cada pagina. Una fila pasa entera a la pagina siguiente si no cabe en lo que queda, y
+	 * solo una fila mas alta que una pagina completa se parte, con las celdas alineadas arriba para que todas sus horas
+	 * queden juntas en la primera parte.
+	 */
+	public CorporatePdf gridTable(List<String> headers, List<List<GridCell>> rows, float[] relativeWidths,
+			float fontSize) {
+		float size = Math.max(MIN_GRID_FONT, fontSize);
+		Font header = FontFactory.getFont(FontFactory.HELVETICA_BOLD, size, Color.WHITE);
+		Font body = FontFactory.getFont(FontFactory.HELVETICA, size, Color.BLACK);
+		Font note = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, size, MUTED);
+		PdfPTable table = new PdfPTable(relativeWidths);
+		table.setWidthPercentage(100);
+		table.setHeaderRows(1);
+		table.setSplitLate(true);
+		table.setSplitRows(true);
+		for (String text : headers) {
+			PdfPCell cell = new PdfPCell(new Phrase(text, header));
+			cell.setBackgroundColor(BRAND);
+			cell.setPadding(3);
+			cell.setVerticalAlignment(Element.ALIGN_TOP);
+			table.addCell(cell);
+		}
+		boolean shaded = false;
+		for (List<GridCell> row : rows) {
+			for (GridCell value : row) {
+				PdfPCell cell = new PdfPCell();
+				cell.addElement(new Paragraph(value.text() == null ? "" : value.text(), body));
+				if (value.note() != null && !value.note().isBlank()) {
+					cell.addElement(new Paragraph(value.note(), note));
+				}
+				cell.setPadding(3);
+				cell.setBorderColor(BRAND_LIGHT);
+				cell.setVerticalAlignment(Element.ALIGN_TOP);
+				if (value.highlighted()) {
+					cell.setBackgroundColor(BRAND_LIGHT);
+				}
+				else if (shaded) {
+					cell.setBackgroundColor(new Color(0xF8, 0xF7, 0xFB));
+				}
+				table.addCell(cell);
+			}
+			shaded = !shaded;
+		}
+		document.add(table);
+		return this;
+	}
+
 	/**
 	 * Como {@link #table}, con una columna de estado: el texto va siempre y las celdas cuyo valor esta en
 	 * {@code highlighted} llevan ademas un relleno suave, para que el color nunca sea el unico indicador.

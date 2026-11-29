@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.UUID;
 
 import com.tidsec.sarc_bakend.shared.domain.ChargingNetwork;
@@ -21,7 +22,7 @@ public record ReportPublication(ReportContentProfile profile, Instant cutOff, Ma
 
 	private static final Set<String> KEYS = Set.of("from", "to", "network", "type", "source", "equipmentId", "timeZone",
 			"periodKind", "periodType", "brand", "connectorId", "selectionBasis", "referenceWeek", "temporalSection",
-			"periodPreset", "equipmentIds", "ticketState", "elementClass", "incidentType", "priority");
+			"periodPreset", "equipmentIds", "ticketState", "elementClass", "incidentType", "priority", "windowStates");
 	private static final Set<String> TICKET_STATES = Set.of("OPEN", "CLOSED");
 	/** Codigos de enumeraciones del modulo de incidencias: el kernel solo comprueba su forma, no su pertenencia. */
 	private static final java.util.regex.Pattern CODE = java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{0,39}");
@@ -29,6 +30,9 @@ public record ReportPublication(ReportContentProfile profile, Instant cutOff, Ma
 	private static final Set<String> PERIOD_TYPES = Set.of("ROLLING_24H", "ROLLING_7D", "ROLLING_30D", "EXACT_WEEK");
 	/** Periodos del dashboard de intermitencias; es una lista propia: no se mezcla con los de Uptime. */
 	private static final Set<String> PERIOD_PRESETS = Set.of("FIRST_HALF", "SECOND_HALF", "LAST_15_DAYS", "CUSTOM");
+	/** Estados de ventana de un informe de Ventanas (Feature 011): codigos de {@code WindowState} ordenados y separados por comas. */
+	private static final Pattern WINDOW_STATES = Pattern
+			.compile("(OPEN|REVIEW|CONFIRMED|TEST|ANNULLED)(,(OPEN|REVIEW|CONFIRMED|TEST|ANNULLED)){0,4}");
 	/** Puntos de un reporte de intermitencias: identificadores separados por comas. */
 	private static final int MAX_EQUIPMENT_IDS = 200;
 
@@ -102,11 +106,28 @@ public record ReportPublication(ReportContentProfile profile, Instant cutOff, Ma
 				throw new IllegalArgumentException("Criterio de incidencias inválido: " + key);
 			}
 		}
+		if (criteria.containsKey("windowStates") && !validWindowStates(criteria.get("windowStates"))) {
+			throw new IllegalArgumentException("Estados de ventana inválidos");
+		}
 		if (criteria.containsKey("brand") && criteria.get("brand").isBlank()) {
 			throw new IllegalArgumentException("Marca inválida");
 		}
 		if (criteria.containsKey("connectorId")) {
 			UUID.fromString(criteria.get("connectorId"));
 		}
+	}
+
+	/** Codigos validos, sin repetir y en orden alfabetico: la misma seleccion siempre se archiva igual. */
+	private static boolean validWindowStates(String value) {
+		if (!WINDOW_STATES.matcher(value).matches()) {
+			return false;
+		}
+		String[] codes = value.split(",");
+		for (int index = 1; index < codes.length; index++) {
+			if (codes[index - 1].compareTo(codes[index]) >= 0) {
+				return false;
+			}
+		}
+		return true;
 	}
 }

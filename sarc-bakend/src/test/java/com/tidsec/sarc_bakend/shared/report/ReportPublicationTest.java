@@ -127,4 +127,20 @@ class ReportPublicationTest {
             Map.of("ticketState", "OPEN", "timeZone", ReportPublication.TIME_ZONE)))
             .isInstanceOf(RuntimeException.class);
     }
+
+	@Test
+	void acceptsWindowStatesAsAnOrderedListOfStateCodes() {
+		assertThat(publication(Map.of("windowStates", "CONFIRMED,OPEN,REVIEW")).criteria())
+				.containsEntry("windowStates", "CONFIRMED,OPEN,REVIEW");
+		assertThat(publication(Map.of("windowStates", "CONFIRMED")).criteria()).containsEntry("windowStates",
+				"CONFIRMED");
+	}
+
+	@Test
+	void rejectsWindowStatesThatAreUnknownRepeatedUnorderedOrEmpty() {
+		for (String invalid : new String[] { "", "DELETED", "OPEN,OPEN", "REVIEW,OPEN", "OPEN,", "open" }) {
+			assertThatThrownBy(() -> publication(Map.of("windowStates", invalid)))
+					.isInstanceOf(IllegalArgumentException.class).as(invalid);
+		}
+	}
 }
