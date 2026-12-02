@@ -1,8 +1,11 @@
 package com.tidsec.sarc_bakend.modules.consumption.application.service;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +42,9 @@ import com.tidsec.sarc_bakend.modules.consumption.domain.repository.ImportBatchR
 import com.tidsec.sarc_bakend.modules.consumption.domain.repository.ImportRowRepository;
 import com.tidsec.sarc_bakend.shared.audit.AuditTrail;
 import com.tidsec.sarc_bakend.shared.catalog.EquipmentReference;
+import com.tidsec.sarc_bakend.shared.catalog.ExternalKey;
+import com.tidsec.sarc_bakend.shared.persistence.AdvisoryLocks;
+import jakarta.persistence.EntityManager;
 import com.tidsec.sarc_bakend.shared.error.BusinessRuleException;
 import com.tidsec.sarc_bakend.shared.error.NotFoundException;
 import com.tidsec.sarc_bakend.shared.importing.batch.ImportFailure;
@@ -69,10 +75,16 @@ class ImportProcessor {
 	private final OperatingZone zone;
 	private final CurrentActor currentActor;
 	private final Clock clock;
+	private final EntityManager entityManager;
+	private final EnerlinkPeriodProtection protection;
+	private final EnergyPhysicalReviewService physicalReviews;
+	private final EnergyWritePause pause;
 
 	ImportProcessor(List<SessionReportParser> parsers, EquipmentResolver resolver, ImportBatchRepository batches,
 			ImportRowRepository rows, EnergySessionRepository sessions, AuditTrail audit,
-			TransactionTemplate transactions, OperatingZone zone, CurrentActor currentActor, Clock clock) {
+			TransactionTemplate transactions, OperatingZone zone, CurrentActor currentActor, Clock clock,
+			EntityManager entityManager, EnerlinkPeriodProtection protection, EnergyPhysicalReviewService physicalReviews,
+			EnergyWritePause pause) {
 		this.parsers = new EnumMap<>(parsers.stream()
 				.collect(Collectors.toMap(SessionReportParser::source, Function.identity())));
 		this.resolver = resolver;
@@ -84,13 +96,22 @@ class ImportProcessor {
 		this.zone = zone;
 		this.currentActor = currentActor;
 		this.clock = clock;
+		this.entityManager = entityManager;
+		this.protection = protection;
+		this.physicalReviews = physicalReviews;
+		this.pause = pause;
 	}
 
 	/** Interpreta el original y deja la vista previa lista; si no se puede leer, el lote queda fallido. */
 	void prepare(UUID batchId, Supplier<List<TabularRow>> original) {
 		try {
+			pause.requireAllowed();
 			List<TabularRow> tabular = original.get();
-			transactions.executeWithoutResult(status -> classify(batchId, tabular));
+			transactions.executeWithoutResult(status -> {
+				pause.requireAllowed();
+				classify(batchId, tabular);
+				pause.requireAllowed();
+			});
 		}
 		catch (RuntimeException ex) {
 			fail(batchId, ex);
@@ -100,10 +121,12 @@ class ImportProcessor {
 	/** Incorpora las filas aplicables por tramos y cierra el lote. */
 	void apply(UUID batchId) {
 		try {
+			pause.requireAllowed();
+			protection.evaluate(batchId).requireAllowed();
 			while (Boolean.TRUE.equals(transactions.execute(status -> applyNextChunk(batchId)))) {
 				// Cada vuelta confirma un tramo; se repite hasta que no quedan filas por incorporar.
 			}
-			transactions.executeWithoutResult(status -> complete(batchId));
+			transactions.executeWithoutResult(status -> { pause.requireAllowed(); complete(batchId); });
 		}
 		catch (RuntimeException ex) {
 			fail(batchId, ex);
@@ -117,21 +140,31 @@ class ImportProcessor {
 			throw new BusinessRuleException("IMPORT_NO_ROWS", "El archivo no tiene filas de sesiones");
 		}
 		List<ParsedSession> valid = parsed.stream().filter(ParsedSession::isValid).toList();
-		Map<EquipmentLookup, Resolution> equipment = resolver.resolve(batch.getSource(),
+		Map<EquipmentLookup, Resolution> equipment = resolver.resolve(batch.getSource(), batch.getSourceScope(),
 				valid.stream().map(ParsedSession::lookup).distinct().toList());
 		Map<String, EnergySession> existing = sessions.findByKeys(batch.getSource(), batch.getSourceScope(),
 				valid.stream().map(ParsedSession::externalSessionId).distinct().toList()).stream()
 				.collect(Collectors.toMap(EnergySession::getExternalSessionId, Function.identity()));
+		Map<PhysicalKey, List<EnergySession>> physicalCandidates = batch.getSource() == SessionSource.ENERLINK
+				? previewCandidates(valid, equipment) : Map.of();
 
 		Set<String> seen = new HashSet<>();
-		List<ImportRow> classified = parsed.stream()
-				.map(row -> classifyRow(batch, row, equipment, existing, seen)).toList();
+		Set<Integer> terminalInLineage = rows.findTerminalRowNumbers(batches.findPredecessors(batchId).stream()
+				.map(com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.ImportBatchSuccession::getPredecessorId)
+				.toList());
+		List<ImportRow> allClassified = parsed.stream().map(row -> {
+			ImportRow classifiedRow = classifyRow(batch, row, equipment, existing, seen, physicalCandidates);
+			classifiedRow.recordDeclaredStartDate(row.declaredStartDate());
+			return classifiedRow;
+		}).toList();
+		List<ImportRow> classified = allClassified.stream().filter(row -> !terminalInLineage.contains(row.getRowNumber())).toList();
 		rows.insertAll(classified);
 		RowCounts counts = RowCounts.of(classified.stream().map(ImportRow::getClassification).toList());
 		batch.previewReady(counts);
 		batch.recordEnergyReviewRows((int) classified.stream().filter(r -> r.getEnergyKwh() != null
 				&& r.getEnergyKwh().compareTo(new java.math.BigDecimal("1000")) > 0).count());
-		batches.save(batch);
+		ImportBatch savedBatch = batches.save(batch);
+		protection.recordPreview(savedBatch, parsed);
 		audit.record("ENERGY_IMPORT_PREVIEW_READY", ImportBatch.AUDIT_ENTITY_TYPE, batchId, Map.of(
 				"rows", String.valueOf(counts.total()),
 				"new", String.valueOf(counts.newRows()),
@@ -142,7 +175,8 @@ class ImportProcessor {
 	}
 
 	private ImportRow classifyRow(ImportBatch batch, ParsedSession parsed,
-			Map<EquipmentLookup, Resolution> equipment, Map<String, EnergySession> existing, Set<String> seen) {
+			Map<EquipmentLookup, Resolution> equipment, Map<String, EnergySession> existing, Set<String> seen,
+			Map<PhysicalKey, List<EnergySession>> physicalCandidates) {
 		if (!parsed.isValid()) {
 			return ImportRow.invalid(batch.getId(), parsed.rowNumber(), parsed.externalSessionId(), parsed.issues());
 		}
@@ -186,6 +220,15 @@ class ImportProcessor {
 		else {
 			classification = RowClassification.NEW;
 		}
+		if (found != null && classification.writesSession() && parsed.reading().connector() != null
+				&& physicalCandidates.getOrDefault(new PhysicalKey(found.id(), parsed.reading().startedAt()), List.of()).stream()
+						.anyMatch(candidate -> !candidate.getSourceScope().equals(batch.getSourceScope())
+								&& (current == null || !candidate.getId().equals(current.getId()))
+								&& candidate.reading().connector() != null
+								&& ExternalKey.normalizeComponent(candidate.reading().connector())
+										.equals(ExternalKey.normalizeComponent(parsed.reading().connector())))) {
+			issues.add(new RowIssue("POSSIBLE_PHYSICAL_MATCH", "Posible coincidencia física con otra instancia; se verificará al confirmar"));
+		}
 		boolean nonPreferred = classification.writesSession() && found != null
 				&& !PreferredSourcePolicy.isPreferred(batch.getSource(), found.network(), found.type());
 		if (nonPreferred) {
@@ -196,6 +239,45 @@ class ImportProcessor {
 		return ImportRow.classified(batch.getId(), parsed.rowNumber(), id, parsed.reading(), found, classification,
 				nonPreferred, current == null ? null : current.getId(), current == null ? null : current.getRevision(),
 				issues);
+	}
+
+	private record PhysicalKey(UUID equipmentId, Instant startedAt) { }
+
+	/** La vista previa es indicativa; consulta las claves por tramos para evitar una consulta por fila. */
+	private Map<PhysicalKey, List<EnergySession>> previewCandidates(List<ParsedSession> valid,
+			Map<EquipmentLookup, Resolution> equipment) {
+		List<PhysicalKey> keys = valid.stream().filter(row -> row.reading().startedAt() != null && row.reading().connector() != null)
+				.map(row -> {
+					Resolution resolution = equipment.get(row.lookup());
+					return resolution == null || resolution.equipment() == null ? null
+							: new PhysicalKey(resolution.equipment().id(), row.reading().startedAt());
+				}).filter(Objects::nonNull).distinct().toList();
+		return loadPhysicalCandidates(keys);
+	}
+
+	private Map<PhysicalKey, List<EnergySession>> loadPhysicalCandidates(List<PhysicalKey> keys) {
+		Map<PhysicalKey, List<EnergySession>> result = new HashMap<>();
+		for (int start = 0; start < keys.size(); start += CHUNK_SIZE) {
+			List<PhysicalKey> chunk = keys.subList(start, Math.min(start + CHUNK_SIZE, keys.size()));
+			StringBuilder sql = new StringBuilder("select s.* from energy_session s join (values ");
+			for (int i = 0; i < chunk.size(); i++) {
+				if (i > 0) sql.append(',');
+				sql.append("(cast(?").append(i * 2 + 1).append(" as uuid),cast(?")
+						.append(i * 2 + 2).append(" as timestamptz))");
+			}
+			sql.append(") as wanted(equipment_id,started_at) on s.equipment_id=wanted.equipment_id ")
+					.append("and s.started_at=wanted.started_at where s.source='ENERLINK'");
+			var query = entityManager.createNativeQuery(sql.toString(), EnergySession.class);
+			for (int i = 0; i < chunk.size(); i++) {
+				query.setParameter(i * 2 + 1, chunk.get(i).equipmentId());
+				query.setParameter(i * 2 + 2, chunk.get(i).startedAt().atOffset(ZoneOffset.UTC));
+			}
+			for (Object value : query.getResultList()) {
+				EnergySession session = (EnergySession) value;
+				result.computeIfAbsent(new PhysicalKey(session.getEquipmentId(), session.getStartedAt()), ignored -> new ArrayList<>()).add(session);
+			}
+		}
+		return result;
 	}
 
 	private static RowClassification classifyExisting(EnergySession current, SessionReading reading,
@@ -241,22 +323,94 @@ class ImportProcessor {
 	}
 
 	private boolean applyNextChunk(UUID batchId) {
+		pause.requireAllowed();
 		ImportBatch batch = load(batchId);
+		if (batch.getSource() == SessionSource.ENERLINK) {
+			var ancestors = batches.findPredecessors(batchId);
+			UUID root = ancestors.isEmpty() ? batchId : ancestors.getFirst().getRootId();
+			AdvisoryLocks.lockOrdered(entityManager, List.of(new AdvisoryLocks.Key(AdvisoryLocks.Kind.BATCH_LINEAGE, root.toString())));
+			entityManager.refresh(batch);
+			if (!batches.findCurrentBatchId(batchId).equals(batchId)) {
+				throw new com.tidsec.sarc_bakend.shared.error.ConflictException("IMPORT_BATCH_SUPERSEDED", "El lote fue sustituido");
+			}
+			if (EquipmentResolver.canonicalPortal(batch.getSourceScope()) == null) {
+				throw new com.tidsec.sarc_bakend.shared.error.ConflictException("IMPORT_PREVIEW_REQUIRED", "Seleccione un portal y revise el lote");
+			}
+		}
 		List<ImportRow> next = rows.nextToApply(batchId, CHUNK_SIZE);
 		if (next.isEmpty()) {
 			return false;
 		}
+		var portal = batch.getSource() == SessionSource.ENERLINK ? EquipmentResolver.canonicalPortal(batch.getSourceScope()) : null;
+		if (portal != null) {
+			var pairs = next.stream().map(ImportRow::reading).map(reading -> new ExternalKey(reading.site(), reading.charger()))
+					.filter(ExternalKey::isComplete).map(pair -> AdvisoryLocks.portalPair(portal, pair)).toList();
+			AdvisoryLocks.lockOrdered(entityManager, pairs);
+		}
+		Map<EquipmentLookup, Resolution> resolved = resolveAgain(batch, next);
+		if (portal != null) {
+			List<AdvisoryLocks.Key> sessionLocks = new ArrayList<>();
+			for (ImportRow row : next) {
+				sessionLocks.add(AdvisoryLocks.externalSession(batch.getSourceScope(), row.getExternalSessionId()));
+				Resolution resolution = resolutionAtApply(batch, row, resolved);
+				if (resolution.equipment() != null && row.reading().connector() != null) {
+					sessionLocks.add(AdvisoryLocks.physicalSession(resolution.equipment().id(), row.reading().startedAt()));
+				}
+			}
+			AdvisoryLocks.lockOrdered(entityManager, sessionLocks);
+		}
 		Map<String, EnergySession> current = sessions.findByKeys(batch.getSource(), batch.getSourceScope(),
 				next.stream().map(ImportRow::getExternalSessionId).toList()).stream()
 				.collect(Collectors.toMap(EnergySession::getExternalSessionId, Function.identity()));
-		Map<EquipmentLookup, Resolution> resolved = resolveAgain(batch, next);
+		Map<PhysicalKey, List<EnergySession>> candidates = Map.of();
+		Set<String> activeReviews = Set.of();
+		if (portal != null) {
+			List<PhysicalKey> keys = next.stream().map(row -> {
+				EquipmentReference equipment = resolutionAtApply(batch, row, resolved).equipment();
+				return equipment == null || row.reading().connector() == null || row.reading().startedAt() == null ? null
+						: new PhysicalKey(equipment.id(), row.reading().startedAt());
+			}).filter(Objects::nonNull).distinct().toList();
+			candidates = loadPhysicalCandidates(keys);
+			activeReviews = activePhysicalReviews(batch.getSourceScope(), next);
+		}
 		UUID actorId = currentActor.id().orElse(null);
 		for (ImportRow row : next) {
-			Outcome outcome = applyRow(batch, row, current.get(row.getExternalSessionId()),
-					resolutionAtApply(batch, row, resolved), actorId);
+			EnergySession incoming = current.get(row.getExternalSessionId());
+			Resolution resolution = resolutionAtApply(batch, row, resolved);
+			boolean needsPhysicalCheck = portal != null && (incoming == null || (!incoming.isDeleted()
+					&& (row.getClassification() == RowClassification.LINKABLE || !incoming.hasSameReading(row.reading()))));
+			boolean hasCandidate = resolution.equipment() != null && row.reading().connector() != null
+					&& candidates.getOrDefault(new PhysicalKey(resolution.equipment().id(), row.reading().startedAt()), List.of()).stream()
+							.anyMatch(s -> !s.getSourceScope().equals(batch.getSourceScope())
+									&& s.reading().connector() != null
+									&& ExternalKey.normalizeComponent(s.reading().connector())
+											.equals(ExternalKey.normalizeComponent(row.reading().connector())));
+			boolean needsReviewLookup = activeReviews.contains(row.getExternalSessionId()) || hasCandidate;
+			Outcome outcome = needsPhysicalCheck && needsReviewLookup && physicalReviews.retain(batch, row, incoming, resolution.equipment())
+					? Outcome.skipped("Posible coincidencia física pendiente de revisión")
+					: applyRow(batch, row, incoming, resolution, actorId);
 			row.recordOutcome(outcome.result(), outcome.detail());
 		}
+		pause.requireAllowed();
 		return true;
+	}
+
+	/** Se consulta despues de adquirir todas las claves del tramo, antes de escribir ninguna sesion. */
+	private Set<String> activePhysicalReviews(String scope, List<ImportRow> next) {
+		List<String> ids = next.stream().map(ImportRow::getExternalSessionId).distinct().toList();
+		if (ids.isEmpty()) return Set.of();
+		StringBuilder sql = new StringBuilder("select external_session_id from energy_physical_review "
+				+ "where source_scope=?1 and status <> 'SUPERSEDED' and external_session_id in (");
+		for (int i = 0; i < ids.size(); i++) {
+			if (i > 0) sql.append(',');
+			sql.append('?').append(i + 2);
+		}
+		sql.append(')');
+		var query = entityManager.createNativeQuery(sql.toString()).setParameter(1, scope);
+		for (int i = 0; i < ids.size(); i++) query.setParameter(i + 2, ids.get(i));
+		Set<String> result = new HashSet<>();
+		for (Object id : query.getResultList()) result.add((String) id);
+		return result;
 	}
 
 	/** El inventario puede cambiar tras la vista previa: Enerlink revalida sus pares al aplicar (FR-005). */
@@ -264,7 +418,7 @@ class ImportProcessor {
 		if (batch.getSource() != SessionSource.ENERLINK) {
 			return Map.of();
 		}
-		return resolver.resolve(batch.getSource(), rows.stream()
+		return resolver.resolve(batch.getSource(), batch.getSourceScope(), rows.stream()
 				.map(row -> EquipmentResolver.lookupOf(batch.getSource(), row.reading())).distinct().toList());
 	}
 
@@ -340,6 +494,20 @@ class ImportProcessor {
 			session.markTest(true);
 		}
 		return Outcome.of(RowOutcome.CORRECTED);
+	}
+
+	/** Tras una decision DISTINCT, con evidencia y bloqueos ya revalidados por el servicio de revision. */
+	void applyReviewed(ImportBatch batch, ImportRow row, EnergySession incoming, UUID equipmentId) {
+		var lookup = EquipmentResolver.lookupOf(batch.getSource(), row.reading());
+		Resolution resolution = resolver.resolve(batch.getSource(), batch.getSourceScope(), List.of(lookup)).get(lookup);
+		if (resolution == null || resolution.equipment() == null || !resolution.equipment().id().equals(equipmentId)) {
+			throw new com.tidsec.sarc_bakend.shared.error.ConflictException("ENERLINK_IDENTITY_CHANGED", "La asociacion del equipo cambio; revise la propuesta");
+		}
+		Outcome outcome = applyRow(batch, row, incoming, resolution, currentActor.id().orElse(null));
+		row.recordOutcome(outcome.result(), outcome.detail());
+		entityManager.flush();
+		batch.recountAppliedRows(rows.countWritten(batch.getId()));
+		batches.save(batch);
 	}
 
 	private Outcome linkPending(ImportBatch batch, ImportRow row, EnergySession session, Resolution resolution) {

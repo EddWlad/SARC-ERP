@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.tidsec.sarc_bakend.modules.consumption.api.request.PasteImportRequest;
+import com.tidsec.sarc_bakend.modules.consumption.api.request.PortalPreviewRequest;
 import com.tidsec.sarc_bakend.modules.consumption.api.request.RowDecisionRequest;
 import com.tidsec.sarc_bakend.modules.consumption.api.response.ImportBatchResponse;
 import com.tidsec.sarc_bakend.modules.consumption.api.response.ImportRowResponse;
@@ -54,34 +55,35 @@ class EnergyImportController {
 	ImportBatchResponse upload(@RequestParam SessionSource source,
 			@RequestParam(required = false) @Size(max = 100) String scope,
 			@RequestPart("file") MultipartFile file) throws IOException {
-		return ImportBatchResponse.from(imports.upload(
+		return response(imports.upload(
 				new UploadImportCommand(source, scope, file.getOriginalFilename(), file.getBytes())));
 	}
 
 	@PostMapping("/paste")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	ImportBatchResponse paste(@Valid @RequestBody PasteImportRequest body) {
-		return ImportBatchResponse.from(imports.paste(body.toCommand()));
+		return response(imports.paste(body.toCommand()));
 	}
 
 	@GetMapping
 	PageResult<ImportBatchResponse> history(@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "20") @Min(1) @Max(PageQuery.MAX_SIZE) int size) {
-		return imports.history(new PageQuery(page, size)).map(ImportBatchResponse::from);
+		return imports.history(new PageQuery(page, size)).map(this::response);
 	}
 
 	@GetMapping("/{id}")
 	ImportBatchResponse get(@PathVariable UUID id) {
-		return ImportBatchResponse.from(imports.get(id));
+		return response(imports.get(id));
 	}
 
 	@GetMapping("/{id}/rows")
 	PageResult<ImportRowResponse> rows(@PathVariable UUID id,
 			@RequestParam(required = false) RowClassification classification,
 			@RequestParam(required = false) Boolean aboveThreshold,
+			@RequestParam(name = "protected", required = false) Boolean protectedRow,
 			@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(PageQuery.MAX_SIZE) int size) {
-		return imports.rows(id, classification, aboveThreshold, new PageQuery(page, size)).map(ImportRowResponse::from);
+		return imports.rows(id, classification, aboveThreshold, protectedRow, new PageQuery(page, size)).map(ImportRowResponse::from);
 	}
 
 	@PutMapping("/{id}/rows/decision")
@@ -92,17 +94,27 @@ class EnergyImportController {
 	@PostMapping("/{id}/confirm")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	ImportBatchResponse confirm(@PathVariable UUID id, @Valid @RequestBody VersionRequest body) {
-		return ImportBatchResponse.from(imports.confirm(id, body.version()));
+		return response(imports.confirm(id, body.version()));
+	}
+
+	@PostMapping("/{id}/portal-preview")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	ImportBatchResponse portalPreview(@PathVariable UUID id, @Valid @RequestBody PortalPreviewRequest body) {
+		return response(imports.portalPreview(id, body.scope(), body.version()));
 	}
 
 	@PostMapping("/{id}/retry")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	ImportBatchResponse retry(@PathVariable UUID id, @Valid @RequestBody VersionRequest body) {
-		return ImportBatchResponse.from(imports.retry(id, body.version()));
+		return response(imports.retry(id, body.version()));
 	}
 
 	@PostMapping("/{id}/discard")
 	ImportBatchResponse discard(@PathVariable UUID id, @Valid @RequestBody VersionRequest body) {
-		return ImportBatchResponse.from(imports.discard(id, body.version()));
+		return response(imports.discard(id, body.version()));
+	}
+
+	private ImportBatchResponse response(com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.ImportBatch batch) {
+		return ImportBatchResponse.from(batch, imports.lineage(batch.getId()), imports.protection(batch.getId()));
 	}
 }

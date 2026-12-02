@@ -1,0 +1,10 @@
+# Huellas de contraseñas ficticias de Testcontainers en commits históricos de la Feature 014.
+41cd047cd92ee4410413349039fdadbfebb7f888:sarc-bakend/src/test/java/com/tidsec/sarc_bakend/modules/consumption/api/EnerlinkPhysicalReviewContractTest.java:generic-api-key:56
+41cd047cd92ee4410413349039fdadbfebb7f888:sarc-bakend/src/test/java/com/tidsec/sarc_bakend/modules/consumption/api/EnerlinkProtectionContractTest.java:generic-api-key:55
+46f2e9a32e152e6a78b42d05da051de5f8d7a784:sarc-bakend/src/test/java/com/tidsec/sarc_bakend/modules/consumption/api/EnerlinkHistoricalParityTest.java:generic-api-key:59
+929fddb8155c0fbc9717ba85b32afbb2bf947a2e:sarc-bakend/src/test/java/com/tidsec/sarc_bakend/modules/consumption/api/EnerlinkImportContractTest.java:generic-api-key:55
+929fddb8155c0fbc9717ba85b32afbb2bf947a2e:sarc-bakend/src/test/java/com/tidsec/sarc_bakend/modules/consumption/api/EnerlinkWritePauseTest.java:generic-api-key:57
+929fddb8155c0fbc9717ba85b32afbb2bf947a2e:sarc-bakend/src/test/java/com/tidsec/sarc_bakend/modules/inventory/api/EnerlinkPortalIdentityContractTest.java:generic-api-key:44
+e5df4c3bdfda7e764d510ce1f212e66156b5eea3:sarc-bakend/src/test/java/com/tidsec/sarc_bakend/modules/consumption/api/EnerlinkUs3ScenariosTest.java:generic-api-key:55
+e5df4c3bdfda7e764d510ce1f212e66156b5eea3:sarc-bakend/src/test/java/com/tidsec/sarc_bakend/modules/consumption/infrastructure/persistence/EnerlinkPhysicalConcurrencyTest.java:generic-api-key:67
+fb53a88e881a7696201f4e87f671b47ef1c90311:sarc-bakend/src/test/java/com/tidsec/sarc_bakend/modules/consumption/api/EnerlinkRecoveryRehearsalTest.java:generic-api-key:68

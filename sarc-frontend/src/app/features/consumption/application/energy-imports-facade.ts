@@ -14,11 +14,11 @@ export class EnergyImportsFacade extends ImportHistoryState<ImportBatch, EnergyI
   }
 
   /** El lote queda interpretandose en segundo plano; su pantalla muestra el avance. */
-  upload(source: SessionSource, file: File): Promise<ImportBatch> {
-    return firstValueFrom(this.api.upload(source, file));
+  upload(source: SessionSource, file: File, scope = ''): Promise<ImportBatch> {
+    return firstValueFrom(this.api.upload(source, file, scope));
   }
 
-  paste(source: SessionSource, text: string): Promise<ImportBatch> {
-    return firstValueFrom(this.api.paste(source, text));
+  paste(source: SessionSource, text: string, scope = ''): Promise<ImportBatch> {
+    return firstValueFrom(this.api.paste(source, text, scope));
   }
 }

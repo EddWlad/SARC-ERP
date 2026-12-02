@@ -56,7 +56,17 @@ teardown_file() {
 	[ -n "${T:-}" ] && rm -rf "$T"
 }
 
-codigo() { curl -sk -o /dev/null -w '%{http_code}' "$@"; }
+teardown() {
+	[ -n "${T:-}" ] && rm -f "$T/var/maintenance.flag" "$T/var/energy-write-pause.flag" || true
+}
+
+codigo() {
+	if [[ "${OSTYPE:-}" == msys* || "${OSTYPE:-}" == cygwin* ]]; then
+		curl -sk -o NUL -w '%{http_code}' "$@"
+	else
+		curl -sk -o /dev/null -w '%{http_code}' "$@"
+	fi
+}
 
 @test "nginx -t valida la plantilla renderizada" {
 	run docker exec "$NAME" nginx -t
@@ -127,6 +137,30 @@ codigo() { curl -sk -o /dev/null -w '%{http_code}' "$@"; }
 	[[ "$output" == *"SARC-FRONTEND"* ]]
 	rm -f "$T/var/maintenance.flag"
 	[ "$(codigo https://127.0.0.1:18443/)" = "200" ]
+}
+
+@test "la pausa de Consumo bloquea escrituras directas y conserva consultas" {
+	touch "$T/var/energy-write-pause.flag"
+	read_status="$(codigo https://127.0.0.1:18443/api/v1/energy/imports)"
+	import_status="$(codigo -X POST https://127.0.0.1:18443/api/v1/energy/imports/123/confirm)"
+	retry_status="$(codigo -X POST https://127.0.0.1:18443/api/v1/energy/imports/123/retry)"
+	link_status="$(codigo -X POST https://127.0.0.1:18443/api/v1/energy/sessions/link-pending)"
+	edit_status="$(codigo -X PATCH https://127.0.0.1:18443/api/v1/energy/sessions/123)"
+	review_status="$(codigo -X POST https://127.0.0.1:18443/api/v1/energy/physical-reviews/123/decision)"
+	other_status="$(codigo -X POST https://127.0.0.1:18443/api/v1/algo)"
+	loopback_status="$(docker exec "$NAME" curl -sk -o /dev/null -w '%{http_code}' -X POST --noproxy '*' --connect-to 192.0.2.10:443:127.0.0.1:443 https://192.0.2.10/api/v1/energy/imports/123/confirm)"
+	run curl -sk -X POST https://127.0.0.1:18443/api/v1/energy/imports/123/confirm
+	[[ "$output" == *"mantenimiento"* ]]
+	docker restart "$NAME" >/dev/null
+	sleep 3
+	after_restart="$(codigo -X POST https://127.0.0.1:18443/api/v1/energy/imports/123/confirm)"
+	rm -f "$T/var/energy-write-pause.flag"
+	[ "$read_status" = "200" ]
+	[ "$import_status" = "503" ] && [ "$retry_status" = "503" ]
+	[ "$link_status" = "503" ] && [ "$edit_status" = "503" ] && [ "$review_status" = "503" ]
+	[ "$other_status" = "200" ]
+	[ "$loopback_status" = "503" ]
+	[ "$after_restart" = "503" ]
 }
 
 @test "el registro de acceso no incluye cookies ni cadena de consulta" {

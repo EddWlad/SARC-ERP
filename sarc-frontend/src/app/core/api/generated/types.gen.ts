@@ -432,6 +432,8 @@ export type ImportRowResponse = {
     rowNumber: number;
     externalSessionId?: string | null;
     startedAt?: string | null;
+    declaredStartDate?: string | null;
+    protectedPeriod: boolean;
     endedAt?: string | null;
     /**
      * Desplazamiento UTC en minutos declarado por la fuente para el inicio
@@ -1131,6 +1133,34 @@ export type ExternalIdentityRequest = {
     alias?: string;
 };
 
+export type Proposal = {
+    portal: 'AUTOEASTERN' | 'JAC_ECUADOR' | 'KIA_ECUADOR';
+    assetName: string;
+    chargerName: string;
+    legacyIdentityId?: string;
+};
+
+export type EnerlinkPortalIdentityResponse = {
+    id: string;
+    equipmentId: string;
+    portal: 'AUTOEASTERN' | 'JAC_ECUADOR' | 'KIA_ECUADOR';
+    assetName: string;
+    chargerName: string;
+    state: 'PROPOSED' | 'VERIFIED' | 'RETIRED';
+    version: number;
+    legacyIdentityId: string;
+    verifiedBy: string;
+    verifiedAt: string;
+    verificationReason: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type Decision = {
+    version: number;
+    reason: string;
+};
+
 export type EquipmentImportBatchResponse = {
     id: string;
     origin: 'FILE' | 'PASTE';
@@ -1219,12 +1249,79 @@ export type PendingLinkResponse = {
     awaitingApproval: number;
     stillPending: number;
     awaitingEnergyReview: number;
+    awaitingPhysicalReview: number;
+};
+
+export type RefreshRequest = {
+    version: number;
+};
+
+export type Candidate = {
+    sessionId: string;
+    version: number;
+    scope: string;
+    externalSessionId: string;
+    state: string;
+    deleted: boolean;
+    connector: string;
+    endedAt: string;
+    energyKwh: number;
+    eligible: boolean;
+};
+
+export type View = {
+    id: string;
+    version: number;
+    status: string;
+    batchId: string;
+    rowId: string;
+    sessionId: string;
+    scope: string;
+    externalSessionId: string;
+    equipmentId: string;
+    equipmentName: string;
+    connector: string;
+    startedAt: string;
+    endedAt: string;
+    energyKwh: number;
+    operation: string;
+    candidates: Array<Candidate>;
+    originalSessionId: string;
+    reason: string;
+    decidedBy: string;
+    decidedAt: string;
+};
+
+export type DecisionRequest = {
+    version: number;
+    decision: 'DUPLICATE' | 'DISTINCT';
+    reason: string;
+    originalSessionId?: string;
+};
+
+export type BatchLineage = {
+    rootId: string;
+    predecessorId?: string | null;
+    successorId?: string | null;
+    reason?: 'PORTAL_CHANGED' | 'LEGACY_CONTINUATION';
+    predecessorVersion?: number | null;
+    current: boolean;
+};
+
+export type BatchProtection = {
+    fromInclusive: string;
+    toExclusive: string;
+    state: string;
+    blockedRowCount: number;
 };
 
 export type ImportBatchResponse = {
     id: string;
     source: 'ENERLINK' | 'WALLBOX';
     scope: string;
+    scopeLabel?: string | null;
+    lineage: BatchLineage;
+    protectedPeriod?: BatchProtection;
     origin: 'FILE' | 'PASTE';
     fileName: string;
     checksum: string;
@@ -1248,6 +1345,11 @@ export type ImportBatchResponse = {
     appliedRows: number;
     createdAt: string;
     confirmedAt?: string | null;
+    version: number;
+};
+
+export type PortalPreviewRequest = {
+    scope?: string;
     version: number;
 };
 
@@ -2252,6 +2354,14 @@ export type EnergyReviewResponse = {
     sessionVersion: number;
     decidedBy?: string | null;
     decidedAt: string;
+};
+
+export type PageResultView = {
+    content: Array<View>;
+    page: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
 };
 
 export type PageResultImportBatchResponse = {
@@ -3632,6 +3742,80 @@ export type AddExternalIdentityResponses = {
 
 export type AddExternalIdentityResponse = AddExternalIdentityResponses[keyof AddExternalIdentityResponses];
 
+export type List3Data = {
+    body?: never;
+    path: {
+        equipmentId: string;
+    };
+    query?: never;
+    url: '/api/v1/equipment/{equipmentId}/enerlink-portal-identities';
+};
+
+export type List3Responses = {
+    /**
+     * OK
+     */
+    200: Array<EnerlinkPortalIdentityResponse>;
+};
+
+export type List3Response = List3Responses[keyof List3Responses];
+
+export type ProposeData = {
+    body: Proposal;
+    path: {
+        equipmentId: string;
+    };
+    query?: never;
+    url: '/api/v1/equipment/{equipmentId}/enerlink-portal-identities';
+};
+
+export type ProposeResponses = {
+    /**
+     * OK
+     */
+    200: EnerlinkPortalIdentityResponse;
+};
+
+export type ProposeResponse = ProposeResponses[keyof ProposeResponses];
+
+export type Verify1Data = {
+    body: Decision;
+    path: {
+        equipmentId: string;
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/equipment/{equipmentId}/enerlink-portal-identities/{id}/verify';
+};
+
+export type Verify1Responses = {
+    /**
+     * OK
+     */
+    200: EnerlinkPortalIdentityResponse;
+};
+
+export type Verify1Response = Verify1Responses[keyof Verify1Responses];
+
+export type RetireData = {
+    body: Decision;
+    path: {
+        equipmentId: string;
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/equipment/{equipmentId}/enerlink-portal-identities/{id}/retire';
+};
+
+export type RetireResponses = {
+    /**
+     * OK
+     */
+    200: EnerlinkPortalIdentityResponse;
+};
+
+export type RetireResponse = RetireResponses[keyof RetireResponses];
+
 export type EquipmentImportHistoryData = {
     body?: never;
     path?: never;
@@ -3809,6 +3993,42 @@ export type LinkPendingResponses = {
 
 export type LinkPendingResponse = LinkPendingResponses[keyof LinkPendingResponses];
 
+export type RefreshData = {
+    body: RefreshRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/energy/physical-reviews/{id}/refresh';
+};
+
+export type RefreshResponses = {
+    /**
+     * OK
+     */
+    200: View;
+};
+
+export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
+
+export type Decide3Data = {
+    body: DecisionRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/energy/physical-reviews/{id}/decision';
+};
+
+export type Decide3Responses = {
+    /**
+     * OK
+     */
+    200: View;
+};
+
+export type Decide3Response = Decide3Responses[keyof Decide3Responses];
+
 export type History2Data = {
     body?: never;
     path?: never;
@@ -3867,6 +4087,24 @@ export type Retry2Responses = {
 
 export type Retry2Response = Retry2Responses[keyof Retry2Responses];
 
+export type PortalPreviewData = {
+    body: PortalPreviewRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/energy/imports/{id}/portal-preview';
+};
+
+export type PortalPreviewResponses = {
+    /**
+     * Accepted
+     */
+    202: ImportBatchResponse;
+};
+
+export type PortalPreviewResponse = PortalPreviewResponses[keyof PortalPreviewResponses];
+
 export type Discard2Data = {
     body: VersionRequest;
     path: {
@@ -3919,21 +4157,21 @@ export type Paste2Responses = {
 
 export type Paste2Response = Paste2Responses[keyof Paste2Responses];
 
-export type List3Data = {
+export type List4Data = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/v1/connector-types';
 };
 
-export type List3Responses = {
+export type List4Responses = {
     /**
      * OK
      */
     200: Array<ConnectorTypeResponse>;
 };
 
-export type List3Response = List3Responses[keyof List3Responses];
+export type List4Response = List4Responses[keyof List4Responses];
 
 export type Create2Data = {
     body: CreateConnectorTypeRequest;
@@ -4659,7 +4897,7 @@ export type Summary2Responses = {
 
 export type Summary2Response = Summary2Responses[keyof Summary2Responses];
 
-export type List4Data = {
+export type List5Data = {
     body?: never;
     path?: never;
     query?: {
@@ -4669,14 +4907,14 @@ export type List4Data = {
     url: '/api/v1/intermittency/reviewed-days';
 };
 
-export type List4Responses = {
+export type List5Responses = {
     /**
      * OK
      */
     200: Array<ReviewedDayResponse>;
 };
 
-export type List4Response = List4Responses[keyof List4Responses];
+export type List5Response = List5Responses[keyof List5Responses];
 
 export type Report2Data = {
     body?: never;
@@ -4720,7 +4958,7 @@ export type Search1Responses = {
 
 export type Search1Response = Search1Responses[keyof Search1Responses];
 
-export type List5Data = {
+export type List6Data = {
     body?: never;
     path?: never;
     query?: {
@@ -4733,14 +4971,14 @@ export type List5Data = {
     url: '/api/v1/intermittency/pending-rows';
 };
 
-export type List5Responses = {
+export type List6Responses = {
     /**
      * OK
      */
     200: PageResultPendingRowResponse;
 };
 
-export type List5Response = List5Responses[keyof List5Responses];
+export type List6Response = List6Responses[keyof List6Responses];
 
 export type Get2Data = {
     body?: never;
@@ -5157,7 +5395,46 @@ export type Report3Responses = {
 
 export type Report3Response = Report3Responses[keyof Report3Responses];
 
+export type List7Data = {
+    body?: never;
+    path?: never;
+    query?: {
+        page?: number;
+        size?: number;
+        status?: string;
+        batchId?: string;
+    };
+    url: '/api/v1/energy/physical-reviews';
+};
+
+export type List7Responses = {
+    /**
+     * OK
+     */
+    200: PageResultView;
+};
+
+export type List7Response = List7Responses[keyof List7Responses];
+
 export type Get3Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/energy/physical-reviews/{id}';
+};
+
+export type Get3Responses = {
+    /**
+     * OK
+     */
+    200: View;
+};
+
+export type Get3Response = Get3Responses[keyof Get3Responses];
+
+export type Get4Data = {
     body?: never;
     path: {
         id: string;
@@ -5166,14 +5443,14 @@ export type Get3Data = {
     url: '/api/v1/energy/imports/{id}';
 };
 
-export type Get3Responses = {
+export type Get4Responses = {
     /**
      * OK
      */
     200: ImportBatchResponse;
 };
 
-export type Get3Response = Get3Responses[keyof Get3Responses];
+export type Get4Response = Get4Responses[keyof Get4Responses];
 
 export type Rows2Data = {
     body?: never;
@@ -5183,6 +5460,7 @@ export type Rows2Data = {
     query?: {
         classification?: 'NEW' | 'IDENTICAL' | 'MODIFIED' | 'EQUIPMENT_CHANGED' | 'LINKABLE' | 'INVALID' | 'DUPLICATE' | 'PENDING_LINK' | 'DELETED';
         aboveThreshold?: boolean;
+        protected?: boolean;
         page?: number;
         size?: number;
     };

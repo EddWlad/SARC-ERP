@@ -210,8 +210,11 @@ export class SessionsPage {
           ? ''
           : `; ${amount(result.awaitingApproval, 'queda', 'quedan')} por aprobar (fuente no preferente)`;
       const pending = amount(result.stillPending, 'sigue pendiente', 'siguen pendientes');
+      const physical = result.awaitingPhysicalReview
+        ? `; ${result.awaitingPhysicalReview} por revisar en coincidencias`
+        : '';
       this.notifier.success(
-        `${linked}${awaiting}; ${result.awaitingEnergyReview} vinculadas con revisión energética; ${pending}.`,
+        `${linked}${awaiting}; ${result.awaitingEnergyReview} vinculadas con revisión energética; ${pending}${physical}.`,
       );
     } catch (error) {
       this.notifier.error(toProblem(error).detail);

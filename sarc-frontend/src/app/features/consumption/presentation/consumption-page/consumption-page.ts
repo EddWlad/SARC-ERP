@@ -29,6 +29,10 @@ import { CONSUMPTION_EDITORS } from '../../domain/consumption-permissions';
         Sesiones
       </a>
       @if (canImport) {
+        <a routerLink="coincidencias" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <svg lucideHistory [size]="18" aria-hidden="true"></svg>
+          Coincidencias
+        </a>
         <a routerLink="importaciones" routerLinkActive="active" ariaCurrentWhenActive="page">
           <svg lucideFileUp [size]="18" aria-hidden="true"></svg>
           Importaciones

@@ -2,6 +2,7 @@ package com.tidsec.sarc_bakend.modules.consumption.infrastructure.parser;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -50,7 +51,7 @@ abstract class TabularSessionParser implements SessionReportParser {
 			// Una zona mal declarada no se reemplaza por otra asumida: ninguna fila se incorpora (FR-004).
 			return layout.dataRows().stream()
 					.map(row -> new ParsedSession(row.number(), blankToNull(layout.value(row, ID)), null,
-							sourceFields(layout, row).lookup(), headerIssues))
+							sourceFields(layout, row).lookup(), headerIssues, declaredStartDate(layout, row)))
 					.toList();
 		}
 		ZoneId zone = zone(layout);
@@ -84,6 +85,8 @@ abstract class TabularSessionParser implements SessionReportParser {
 		return false;
 	}
 
+	protected LocalDate declaredStartDate(HeaderLayout layout, TabularRow row) { return null; }
+
 	private ParsedSession parseRow(HeaderLayout layout, TabularRow row, ZoneId zone, ZoneId endZone) {
 		List<RowIssue> issues = new ArrayList<>();
 		String id = layout.value(row, ID);
@@ -107,7 +110,7 @@ abstract class TabularSessionParser implements SessionReportParser {
 		}
 		checkLength(fields.serial(), MAX_SERIAL_LENGTH, issues);
 		if (!issues.isEmpty()) {
-			return new ParsedSession(row.number(), blankToNull(id), null, fields.lookup(), issues);
+			return new ParsedSession(row.number(), blankToNull(id), null, fields.lookup(), issues, declaredStartDate(layout, row));
 		}
 		// La fecha que vale es la que escribio la fuente: se guarda el desplazamiento de cada extremo.
 		SessionReading reading = new SessionReading(start, end, energy, fields.site(), fields.charger(),
@@ -115,7 +118,8 @@ abstract class TabularSessionParser implements SessionReportParser {
 				end == null ? null : endZone.getRules().getOffset(end));
 		issues.addAll(SessionRules.check(reading));
 		return new ParsedSession(row.number(), id,
-				issues.stream().anyMatch(SessionRules::isBlocking) ? null : reading, fields.lookup(), issues);
+				issues.stream().anyMatch(SessionRules::isBlocking) ? null : reading, fields.lookup(), issues,
+				declaredStartDate(layout, row));
 	}
 
 	private boolean isAbsent(String text) {

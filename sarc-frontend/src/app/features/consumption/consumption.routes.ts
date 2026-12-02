@@ -24,6 +24,15 @@ export const CONSUMPTION_ROUTES: Routes = [
           import('./presentation/sessions-page/sessions-page').then((m) => m.SessionsPage),
       },
       {
+        path: 'coincidencias',
+        title: 'Coincidencias físicas | SARC',
+        canActivate: [roleGuard(...CONSUMPTION_EDITORS)],
+        loadComponent: () =>
+          import('./presentation/physical-reviews-page/physical-reviews-page').then(
+            (m) => m.PhysicalReviewsPage,
+          ),
+      },
+      {
         path: 'importaciones',
         canActivate: [roleGuard(...CONSUMPTION_EDITORS)],
         children: [

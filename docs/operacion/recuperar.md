@@ -59,6 +59,14 @@ Resultado esperado: `curl -s http://127.0.0.1:8080/actuator/health/readiness` re
 2. PostgreSQL revierte la migración que falló; las anteriores del mismo lote pueden haber quedado aplicadas.
 3. Elegir según la sección 3. Si `migrationsApplied` no está vacío, **no** se vuelve a la versión anterior.
 
+## Pausa y recuperación de Consumo (Feature 014)
+
+1. Activar `sudo touch /var/lib/sarc/energy-write-pause.flag` antes de cambiar binarios. Esta pausa es independiente de `maintenance.flag` y cubre escrituras de ambos orígenes en las rutas compartidas de importaciones, sesiones y revisión física. Confirmar `sudo nginx -t`; con una cuenta autorizada, comprobar que las rutas directas de escritura responden 503 y que las consultas permanecen disponibles. Si el ingreso no ofrece esa protección, mantener el mantenimiento general.
+2. Drenar o interrumpir de forma registrada los trabajos en curso; comprobar los resultados terminales de cada tramo y que no hay escrituras adicionales. Anotar UUID de lotes, huellas, sesiones y decisiones. Un tramo que alcanza la pausa antes de finalizar se revierte y el lote queda recuperable; los tramos confirmados se conservan.
+3. Consultar el manifiesto y `migrationsApplied`. Si se aplicó V023, conservar esquema, historial Flyway y todas las cargas válidas aceptadas. La opción prevista es corregir hacia adelante con una candidata compatible; no editar V001–V023 aplicadas ni restaurar una copia anterior como atajo. Un retorno de binario solo se contempla cuando el procedimiento de publicación lo autoriza y la compatibilidad está probada; mantener la pausa de ingreso si la versión anterior no tiene las protecciones de la 014.
+4. Con la pausa activa, verificar readiness, historial de lotes, revisiones pendientes y los mismos agregados de solo lectura anteriores y posteriores con corte, permisos y filtros idénticos. Exigir diferencia de 0 sesiones y 0 kWh por equipo y global; cotejar también lecturas conocidas y cargas válidas posteriores.
+5. Reanudar un lote parcial permitido únicamente desde una vista previa con portal explícito y original íntegro. Un original que contenga una fecha protegida no debe aplicar filas adicionales. Retirar `energy-write-pause.flag` solo después de acreditar la protección, la conservación de datos y la autorización operativa. Cualquier restauración real sigue la regla de oro y [Restaurar](restaurar.md).
+
 ## Comprobación posterior fallida
 
 1. Leer qué comprobación falló en el resumen (`comprobacion <nombre> FALLO`).

@@ -186,6 +186,11 @@
         (verify)="verifyIdentity($event)"
         (remove)="removeIdentity($event)"
       />
+      <sarc-enerlink-portal-identities
+        [equipmentId]="equipment.id"
+        [editable]="canEdit && equipment.adminStatus !== 'DELETED'"
+        [legacy]="facade.identities()"
+      />
     </section>
   </div>
 }

@@ -20,7 +20,12 @@ import { ImportStatusBadge } from '../../../../shared/imports/import-status-badg
 import { injectIsHandset } from '../../../../shared/ui/handset';
 import { EnergyImportsFacade } from '../../application/energy-imports-facade';
 import { SessionSource, SOURCE_LABELS, SOURCES } from '../../domain/consumption';
-import { ImportBatch, SOURCE_COLUMNS } from '../../domain/energy-import';
+import {
+  ENERLINK_PORTALS,
+  enerlinkPortalLabel,
+  ImportBatch,
+  SOURCE_COLUMNS,
+} from '../../domain/energy-import';
 
 /** Historial de importaciones de sesiones y punto de entrada para cargar un lote nuevo. */
 @Component({
@@ -50,6 +55,7 @@ export class ImportsPage {
   protected readonly pageSizeOptions = [10, 20, 50];
   protected readonly sourceLabels = SOURCE_LABELS;
   protected readonly originLabels = ORIGIN_LABELS;
+  protected readonly portalLabel = enerlinkPortalLabel;
 
   protected onPage(event: PageEvent): void {
     this.facade.changePage(event.pageIndex, event.pageSize);
@@ -73,8 +79,14 @@ export class ImportsPage {
           hint: `Columnas esperadas: ${SOURCE_COLUMNS[source]}`,
         })),
       },
-      upload: (file, source) => this.facade.upload(source as SessionSource, file),
-      paste: (text, source) => this.facade.paste(source as SessionSource, text),
+      secondaryChoice: {
+        whenChoice: 'ENERLINK',
+        label: 'Portal de Enerlink',
+        requiredMessage: 'Seleccione el portal de Enerlink',
+        options: ENERLINK_PORTALS,
+      },
+      upload: (file, source, scope) => this.facade.upload(source as SessionSource, file, scope),
+      paste: (text, source, scope) => this.facade.paste(source as SessionSource, text, scope),
     };
     const batch = await firstValueFrom(
       this.dialog

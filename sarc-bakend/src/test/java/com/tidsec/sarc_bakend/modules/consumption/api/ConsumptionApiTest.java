@@ -88,6 +88,7 @@ class ConsumptionApiTest {
 	@Autowired ImportJobs importJobs;
 	@MockitoBean FileStorage fileStorage;
 	@MockitoSpyBean EnergySessionRepository sessionRepository;
+	private final Map<String, byte[]> originals = new java.util.concurrent.ConcurrentHashMap<>();
 
 	private Cookie analyst;
 	private Cookie manager;
@@ -101,8 +102,17 @@ class ConsumptionApiTest {
 					+ " energy_import_batch, asset_external_identity, asset_schedule_interval,"
 					+ " asset_schedule_exception, asset_connector, asset_equipment, report_issued"
 					+ " CASCADE");
-		when(fileStorage.storeDocument(anyString(), anyString(), any()))
-				.thenReturn("sarc/imports/original");
+		originals.clear();
+		when(fileStorage.storeDocument(anyString(), anyString(), any())).thenAnswer(invocation -> {
+			byte[] content = invocation.getArgument(2);
+			if (content == null) {
+				return null; // Mockito invokes the existing stub while a test replaces it.
+			}
+			String reference = "sarc/imports/qa/" + java.util.UUID.randomUUID();
+			originals.put(reference, content.clone());
+			return reference;
+		});
+		when(fileStorage.readDocument(anyString())).thenAnswer(invocation -> originals.get(invocation.getArgument(0)));
 		seedUser("analista@eos.com", Role.ANALISTA);
 		seedUser("gerente@eos.com", Role.GERENTE);
 		analyst = login(mvc, "analista@eos.com", PASSWORD);
@@ -126,7 +136,7 @@ class ConsumptionApiTest {
 		conectzStationWithEnerlinkIdentity("QA", "C1");
 		String wallbox = wallbox("WB-1001", "HIGH-W", "1500,000");
 		String enerlink =
-				ENERLINK_HEADER + enerlink("HIGH-E", "21-10-2026 08:00:00", "", "QA", "C1", "1500");
+				ENERLINK_HEADER + enerlink("HIGH-E", "21-10-2027 08:00:00", "", "QA", "C1", "1500");
 		for (String source : List.of("WALLBOX", "ENERLINK")) {
 			String report = source.equals("WALLBOX") ? wallbox : enerlink;
 			String external = source.equals("WALLBOX") ? "HIGH-W" : "HIGH-E";
@@ -156,7 +166,7 @@ class ConsumptionApiTest {
 									"select count(*) from energy_session_review", Long.class))
 					.isEqualTo(decisions);
 		}
-		assertOfficial("2026-10-21", "2026-10-22", 2, 3000);
+		assertOfficial("2027-10-21", "2027-10-22", 2, 3000);
 	}
 
 	@Test
@@ -200,7 +210,7 @@ class ConsumptionApiTest {
 								Integer.class))
 				.isEqualTo(2);
 		assertThat(energySession("HIGH")).containsEntry("revision", 1);
-		jdbc.update("update energy_session_review set decided_at='2026-10-21T15:00:00Z'");
+		jdbc.update("update energy_session_review set decided_at='2027-10-21T15:00:00Z'");
 		mvc.perform(get("/api/v1/energy/sessions/" + id + "/energy-reviews").cookie(analyst))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(2))
@@ -211,11 +221,11 @@ class ConsumptionApiTest {
 	void reviewCountsUseExclusiveStatesButEnergyFilterFindsUnlinkedAndTestSessions()
 			throws Exception {
 		String report =
-				ENERLINK_HEADER + enerlink("P", "21-10-2026 08:00:00", "", "Unknown", "C1", "1500");
+				ENERLINK_HEADER + enerlink("P", "21-10-2027 08:00:00", "", "Unknown", "C1", "1500");
 		confirm(upload("ENERLINK", "p.csv", report));
 		mvc.perform(get("/api/v1/energy/sessions").param("energyReview", "PENDING").cookie(analyst))
 				.andExpect(jsonPath("$.totalElements").value(1));
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(analyst))
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(analyst))
 				.andExpect(jsonPath("$.pendingLink.sessions").value(1))
 				.andExpect(jsonPath("$.energyReview.sessions").value(0))
 				.andExpect(jsonPath("$.official.sessions").value(0));
@@ -230,7 +240,7 @@ class ConsumptionApiTest {
 						"/api/v1/energy/sessions/" + session.get("id") + "/test",
 						"{\"test\":true,\"version\":" + session.get("version") + "}")
 				.andExpect(status().isOk());
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(analyst))
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(analyst))
 				.andExpect(jsonPath("$.test.sessions").value(1))
 				.andExpect(jsonPath("$.energyReview.sessions").value(0));
 		mvc.perform(get("/api/v1/energy/sessions").param("energyReview", "PENDING").cookie(analyst))
@@ -254,7 +264,7 @@ class ConsumptionApiTest {
 	void highReadingCounterIncludesInterpretableDuplicatesButExcludesInvalidReadings()
 			throws Exception {
 		conectzStationWithEnerlinkIdentity("QA", "C1");
-		String high = enerlink("DUP", "21-10-2026 08:00:00", "", "QA", "C1", "1500");
+		String high = enerlink("DUP", "21-10-2027 08:00:00", "", "QA", "C1", "1500");
 		String id =
 				upload(
 						"ENERLINK",
@@ -321,8 +331,8 @@ class ConsumptionApiTest {
 				mvc.perform(
 								get("/api/v1/energy/report")
 										.param("format", format)
-										.param("from", "2026-10-21")
-										.param("to", "2026-10-22")
+										.param("from", "2027-10-21")
+										.param("to", "2027-10-22")
 										.cookie(analyst))
 						.andExpect(status().isUnprocessableContent())
 						.andExpect(jsonPath("$.code").value("REPORT_TOO_LARGE"));
@@ -366,7 +376,7 @@ class ConsumptionApiTest {
 						"ENERLINK",
 						"high.csv",
 						ENERLINK_HEADER
-								+ enerlink("HIGH", "21-10-2026 08:00:00", "", "QA", "C1", "1500")));
+								+ enerlink("HIGH", "21-10-2027 08:00:00", "", "QA", "C1", "1500")));
 		var session = energySession("HIGH");
 		String id = session.get("id").toString();
 		for (String decision : List.of("APPROVED", "REJECTED")) {
@@ -381,10 +391,10 @@ class ConsumptionApiTest {
 					ENERLINK_HEADER
 							+ enerlink(
 									"HIGH",
-									"21-10-2026 08:00:00",
+									"21-10-2027 08:00:00",
 									decision.equals("APPROVED")
-											? "21-10-2026 09:10:00"
-											: "21-10-2026 09:20:00",
+											? "21-10-2027 09:10:00"
+											: "21-10-2027 09:20:00",
 									"QA",
 									"C1",
 									"1500.0004");
@@ -426,7 +436,7 @@ class ConsumptionApiTest {
 							"changed.csv",
 							ENERLINK_HEADER
 									+ enerlink(
-											"HIGH", "21-10-2026 08:00:00", "", "QA", "C1", energy));
+											"HIGH", "21-10-2027 08:00:00", "", "QA", "C1", energy));
 			decide(batch, "HIGH", "\"approved\":true").andExpect(status().isOk());
 			confirm(batch);
 			assertThat(energySession("HIGH").get("energyReview"))
@@ -455,7 +465,7 @@ class ConsumptionApiTest {
 			data.append(
 					enerlink(
 							"RANK-" + i,
-							"21-10-2026 08:00:00",
+							"21-10-2027 08:00:00",
 							"",
 							"QA",
 							"C" + i,
@@ -463,7 +473,7 @@ class ConsumptionApiTest {
 		}
 		confirm(upload("ENERLINK", "ranking.csv", data.toString()));
 		String summary =
-				mvc.perform(summary("2026-10-21", "2026-10-22").cookie(manager))
+				mvc.perform(summary("2027-10-21", "2027-10-22").cookie(manager))
 						.andExpect(jsonPath("$.top.length()").value(6))
 						.andReturn()
 						.getResponse()
@@ -502,7 +512,7 @@ class ConsumptionApiTest {
 					"RANK-" + i);
 		}
 		String after =
-				mvc.perform(summary("2026-10-21", "2026-10-22").cookie(manager))
+				mvc.perform(summary("2027-10-21", "2027-10-22").cookie(manager))
 						.andReturn()
 						.getResponse()
 						.getContentAsString();
@@ -513,8 +523,8 @@ class ConsumptionApiTest {
 		return mvc.perform(
 						get("/api/v1/energy/report")
 								.param("format", format)
-								.param("from", "2026-10-21")
-								.param("to", "2026-10-22")
+								.param("from", "2027-10-21")
+								.param("to", "2027-10-22")
 								.cookie(analyst))
 				.andExpect(status().isOk())
 				.andReturn()
@@ -562,8 +572,8 @@ class ConsumptionApiTest {
 						"ENERLINK",
 						"before.csv",
 						ENERLINK_HEADER
-								+ enerlink("L", "21-10-2026 08:00:00", "", "Later", "C1", "20")
-								+ enerlink("C", "21-10-2026 08:00:00", "", "QA", "C1", "10")));
+								+ enerlink("L", "21-10-2027 08:00:00", "", "Later", "C1", "20")
+								+ enerlink("C", "21-10-2027 08:00:00", "", "QA", "C1", "10")));
 		verifiedIdentity(first, "Later", "C1");
 		verifiedIdentity(first, "Ambiguous", "C1");
 		String second =
@@ -576,15 +586,15 @@ class ConsumptionApiTest {
 		insertVerifiedIdentity(second, "AMBIGUOUS", "c1");
 		String report =
 				ENERLINK_HEADER
-						+ enerlink("N", "21-10-2026 08:00:00", "", "QA", "C1", "2")
-						+ enerlink("Z", "21-10-2026 08:00:00", "", "QA", "C1", "0")
-						+ enerlink("M", "21-10-2026 08:00:00", "", "QA", "C1", "")
-						+ enerlink("H", "21-10-2026 08:00:00", "", "QA", "C1", "1500")
-						+ enerlink("U", "21-10-2026 08:00:00", "", "Ambiguous", "C1", "5")
-						+ enerlink("L", "21-10-2026 08:00:00", "", "Later", "C1", "20")
-						+ enerlink("N", "21-10-2026 08:00:00", "", "QA", "C1", "2")
-						+ enerlink("C", "21-10-2026 08:00:00", "", "QA", "C1", "12")
-						+ enerlink("X", "21-10-2026 08:00:00", "", "QA", "C1", "-1");
+						+ enerlink("N", "21-10-2027 08:00:00", "", "QA", "C1", "2")
+						+ enerlink("Z", "21-10-2027 08:00:00", "", "QA", "C1", "0")
+						+ enerlink("M", "21-10-2027 08:00:00", "", "QA", "C1", "")
+						+ enerlink("H", "21-10-2027 08:00:00", "", "QA", "C1", "1500")
+						+ enerlink("U", "21-10-2027 08:00:00", "", "Ambiguous", "C1", "5")
+						+ enerlink("L", "21-10-2027 08:00:00", "", "Later", "C1", "20")
+						+ enerlink("N", "21-10-2027 08:00:00", "", "QA", "C1", "2")
+						+ enerlink("C", "21-10-2027 08:00:00", "", "QA", "C1", "12")
+						+ enerlink("X", "21-10-2027 08:00:00", "", "QA", "C1", "-1");
 		String id = upload("ENERLINK", "mixed.csv", report);
 		assertThat(batch(id))
 				.containsEntry("totalRows", 9)
@@ -597,8 +607,8 @@ class ConsumptionApiTest {
 				.containsEntry("energyReviewRows", 1);
 		decide(id, "C", "\"approved\":true").andExpect(status().isOk());
 		confirm(id);
-		assertOfficial("2026-10-21", "2026-10-22", 5, 34);
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(analyst))
+		assertOfficial("2027-10-21", "2027-10-22", 5, 34);
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(analyst))
 				.andExpect(jsonPath("$.official.sessionsWithoutEnergy").value(1))
 				.andExpect(jsonPath("$.energyReview.sessions").value(1))
 				.andExpect(jsonPath("$.pendingLink.sessions").value(1));
@@ -613,15 +623,15 @@ class ConsumptionApiTest {
 		review(high.get("id").toString(), "APPROVED", "Verificado", high.get("version"), analyst)
 				.andExpect(status().isOk());
 		for (int i = 0; i < 2; i++) confirm(upload("ENERLINK", "same.csv", report));
-		assertOfficial("2026-10-21", "2026-10-22", 6, 1534);
+		assertOfficial("2027-10-21", "2027-10-22", 6, 1534);
 		assertThat(jdbc.queryForObject("select count(*) from energy_session_review", Integer.class))
 				.isEqualTo(1);
 		byte[] xlsx =
 				mvc.perform(
 								get("/api/v1/energy/report")
 										.param("format", "XLSX")
-										.param("from", "2026-10-21")
-										.param("to", "2026-10-22")
+										.param("from", "2027-10-21")
+										.param("to", "2027-10-22")
 										.cookie(analyst))
 						.andExpect(status().isOk())
 						.andReturn()
@@ -636,8 +646,8 @@ class ConsumptionApiTest {
 		mvc.perform(
 						get("/api/v1/energy/report")
 								.param("format", "PDF")
-								.param("from", "2026-10-21")
-								.param("to", "2026-10-22")
+								.param("from", "2027-10-21")
+								.param("to", "2027-10-22")
 								.cookie(manager))
 				.andExpect(status().isOk());
 		high = energySession("H");
@@ -650,7 +660,7 @@ class ConsumptionApiTest {
 				.andExpect(status().isOk());
 		confirm(upload("ENERLINK", "same.csv", report));
 		assertThat(energySession("H")).containsEntry("energyReview", "REJECTED");
-		assertOfficial("2026-10-21", "2026-10-22", 5, 34);
+		assertOfficial("2027-10-21", "2027-10-22", 5, 34);
 	}
 
 	@Test
@@ -711,18 +721,18 @@ class ConsumptionApiTest {
 	void reimportingTheSameFileAddsNeitherSessionsNorEnergy() throws Exception {
 		String report =
 				WALLBOX_HEADER
-						+ "WB-1001\tPlaza\tS-1\t2026-10-21 08:00:00\t2026-10-21 09:00:00\t35,41\n"
-						+ "WB-1001\tPlaza\tS-2\t2026-10-21 10:00:00\t2026-10-21 10:05:00\t0,00\n";
+						+ "WB-1001\tPlaza\tS-1\t2027-10-21 08:00:00\t2027-10-21 09:00:00\t35,41\n"
+						+ "WB-1001\tPlaza\tS-2\t2027-10-21 10:00:00\t2027-10-21 10:05:00\t0,00\n";
 
 		String first = upload("WALLBOX", "SessionsReport.csv", report);
 		assertThat(batch(first)).containsEntry("newRows", 2);
 		confirm(first);
-		assertOfficial("2026-10-21", "2026-10-22", 2, 35.41);
+		assertOfficial("2027-10-21", "2027-10-22", 2, 35.41);
 
 		String second = upload("WALLBOX", "SessionsReport.csv", report);
 		assertThat(batch(second)).containsEntry("identicalRows", 2).containsEntry("newRows", 0);
 		assertThat(confirm(second)).containsEntry("appliedRows", 0);
-		assertOfficial("2026-10-21", "2026-10-22", 2, 35.41);
+		assertOfficial("2027-10-21", "2027-10-22", 2, 35.41);
 		// El trabajo en segundo plano actua en nombre de quien cargo el lote.
 		assertThat(
 						jdbc.queryForObject(
@@ -748,19 +758,19 @@ class ConsumptionApiTest {
 						"ENERLINK",
 						"Transacciones_KIA.csv",
 						ENERLINK_HEADER
-								+ "27151\t20-10-2026 23:30:00\t21-10-2026 00:10:00\tConectz"
+								+ "27151\t20-10-2027 23:30:00\t21-10-2027 00:10:00\tConectz"
 								+ "\tESTACION 4\tA - CCS1\t80\t22.42\n");
 		confirm(id);
 
 		mvc.perform(get("/api/v1/energy/sessions").cookie(analyst))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.content[0].startDate").value("2026-10-20"))
+				.andExpect(jsonPath("$.content[0].startDate").value("2027-10-20"))
 				.andExpect(jsonPath("$.content[0].equipment.id").value(station))
 				.andExpect(jsonPath("$.content[0].equipment.network").value("CONECTZ"))
 				.andExpect(jsonPath("$.content[0].state").value("VALIDATED"));
-		mvc.perform(summary("2026-10-20", "2026-10-21").param("network", "KIA").cookie(manager))
+		mvc.perform(summary("2027-10-20", "2027-10-21").param("network", "KIA").cookie(manager))
 				.andExpect(jsonPath("$.official.sessions").value(0));
-		assertOfficial("2026-10-20", "2026-10-21", 1, 22.42);
+		assertOfficial("2027-10-20", "2027-10-21", 1, 22.42);
 	}
 
 	@Test
@@ -773,36 +783,36 @@ class ConsumptionApiTest {
 						"Transacciones_UTC.csv",
 						"ID\tINICIO (UTC+00:00)\tTÉRMINO (UTC+00:00)\tACTIVO\tCARGADOR\tCONECTOR"
 								+ "\tSOC FINAL (%)\tENERGIA CARGADA (kWh)\n"
-								+ "1212\t11-11-2026 01:36:15\t11-11-2026 02:10:00\tConectz\tESTACION 4"
+								+ "1212\t11-11-2027 01:36:15\t11-11-2027 02:10:00\tConectz\tESTACION 4"
 								+ "\tA - CCS1\t80\t8\n"));
 		confirm(
 				upload(
 						"WALLBOX",
 						"wallbox.csv",
 						WALLBOX_HEADER
-								+ "WB-1001\tPlaza\tS-9\t2026-11-10 23:59:11\t2026-11-11 00:30:00\t5,00\n"));
+								+ "WB-1001\tPlaza\tS-9\t2027-11-10 23:59:11\t2027-11-11 00:30:00\t5,00\n"));
 
 		mvc.perform(get("/api/v1/energy/sessions").param("source", "ENERLINK").cookie(analyst))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.content[0].startDate").value("2026-11-11"))
-				.andExpect(jsonPath("$.content[0].startedAt").value("2026-11-11T01:36:15Z"))
+				.andExpect(jsonPath("$.content[0].startDate").value("2027-11-11"))
+				.andExpect(jsonPath("$.content[0].startedAt").value("2027-11-11T01:36:15Z"))
 				.andExpect(jsonPath("$.content[0].sourceUtcOffsetMinutes").value(0));
 		mvc.perform(get("/api/v1/energy/sessions").param("source", "WALLBOX").cookie(analyst))
-				.andExpect(jsonPath("$.content[0].startDate").value("2026-11-10"))
+				.andExpect(jsonPath("$.content[0].startDate").value("2027-11-10"))
 				.andExpect(jsonPath("$.content[0].sourceUtcOffsetMinutes").value(-300));
-		assertOfficial("2026-11-10", "2026-11-11", 1, 5.0);
-		assertOfficial("2026-11-11", "2026-11-12", 1, 8.0);
-		assertOfficial("2026-11-10", "2026-11-12", 2, 13.0);
-		mvc.perform(summary("2026-11-10", "2026-11-11").param("source", "ENERLINK").cookie(analyst))
+		assertOfficial("2027-11-10", "2027-11-11", 1, 5.0);
+		assertOfficial("2027-11-11", "2027-11-12", 1, 8.0);
+		assertOfficial("2027-11-10", "2027-11-12", 2, 13.0);
+		mvc.perform(summary("2027-11-10", "2027-11-11").param("source", "ENERLINK").cookie(analyst))
 				.andExpect(jsonPath("$.official.sessions").value(0));
 		// T008: el filtro de fuente no mueve fechas; tendencia y ranking usan el mismo conjunto 5/8/13.
-		mvc.perform(summary("2026-11-11", "2026-11-12").param("source", "ENERLINK").cookie(analyst))
+		mvc.perform(summary("2027-11-11", "2027-11-12").param("source", "ENERLINK").cookie(analyst))
 				.andExpect(jsonPath("$.official.sessions").value(1))
 				.andExpect(jsonPath("$.official.energyKwh").value(8.0));
-		mvc.perform(summary("2026-11-10", "2026-11-11").param("source", "WALLBOX").cookie(analyst))
+		mvc.perform(summary("2027-11-10", "2027-11-11").param("source", "WALLBOX").cookie(analyst))
 				.andExpect(jsonPath("$.official.energyKwh").value(5.0));
-		mvc.perform(summary("2026-11-10", "2026-11-12").cookie(analyst))
-				.andExpect(jsonPath("$.daily[*].date").value(contains("2026-11-10", "2026-11-11")))
+		mvc.perform(summary("2027-11-10", "2027-11-12").cookie(analyst))
+				.andExpect(jsonPath("$.daily[*].date").value(contains("2027-11-10", "2027-11-11")))
 				.andExpect(jsonPath("$.daily[*].sessions").value(contains(1, 1)))
 				.andExpect(jsonPath("$.daily[*].energyKwh").value(contains(5.0, 8.0)))
 				.andExpect(jsonPath("$.top[*].energyKwh").value(contains(8.0, 5.0)))
@@ -819,18 +829,18 @@ class ConsumptionApiTest {
 						"Transacciones_UTC.csv",
 						"ID\tINICIO (UTC+00:00)\tTÉRMINO (UTC+00:00)\tACTIVO\tCARGADOR\tCONECTOR"
 								+ "\tSOC FINAL (%)\tENERGIA CARGADA (kWh)\n"
-								+ "2001\t01-11-2026 01:00:00\t01-11-2026 02:00:00\tConectz\tESTACION 4"
+								+ "2001\t01-11-2027 01:00:00\t01-11-2027 02:00:00\tConectz\tESTACION 4"
 								+ "\tA - CCS1\t80\t8\n"));
 		confirm(
 				upload(
 						"WALLBOX",
 						"wallbox.csv",
 						WALLBOX_HEADER
-								+ "WB-1001\tPlaza\tS-31\t2026-10-31 23:59:59\t2026-11-01 00:40:00\t5,00\n"));
+								+ "WB-1001\tPlaza\tS-31\t2027-10-31 23:59:59\t2027-11-01 00:40:00\t5,00\n"));
 
-		assertOfficial("2026-10-01", "2026-11-01", 1, 5.0);
-		assertOfficial("2026-11-01", "2026-12-01", 1, 8.0);
-		assertOfficial("2026-10-31", "2026-11-02", 2, 13.0);
+		assertOfficial("2027-10-01", "2027-11-01", 1, 5.0);
+		assertOfficial("2027-11-01", "2027-12-01", 1, 8.0);
+		assertOfficial("2027-10-31", "2027-11-02", 2, 13.0);
 	}
 
 	@Test
@@ -841,9 +851,9 @@ class ConsumptionApiTest {
 						"ENERLINK",
 						"transacciones.csv",
 						ENERLINK_HEADER
-								+ "500\t21-10-2026 08:00:00\t21-10-2026 08:30:00\tConectz\tESTACION"
+								+ "500\t21-10-2027 08:00:00\t21-10-2027 08:30:00\tConectz\tESTACION"
 								+ " 4\tA - CCS1\t80\t10\n"
-								+ "501\t21-10-2026 09:00:00\t21-10-2026 09:30:00\tConectz\tESTACION"
+								+ "501\t21-10-2027 09:00:00\t21-10-2027 09:30:00\tConectz\tESTACION"
 								+ " 4\tA - CCS1\t80\t5\n");
 		String testRow = rowId(id, "501");
 
@@ -856,7 +866,7 @@ class ConsumptionApiTest {
 				.andExpect(jsonPath("$[0].test").value(true));
 		confirm(id);
 
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(analyst))
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(analyst))
 				.andExpect(jsonPath("$.official.sessions").value(1))
 				.andExpect(jsonPath("$.official.energyKwh").value(10.0))
 				.andExpect(jsonPath("$.test.sessions").value(1))
@@ -879,12 +889,12 @@ class ConsumptionApiTest {
 						"ENERLINK",
 						"transacciones.csv",
 						ENERLINK_HEADER
-								+ "900\t21-10-2026 08:00:00\t21-10-2026 08:30:00\tConectz"
+								+ "900\t21-10-2027 08:00:00\t21-10-2027 08:30:00\tConectz"
 								+ " Aeropuerto\tAEROPUERTO 1\t1 - CCS2\t80\t7.5\n");
 		assertThat(batch(id)).containsEntry("pendingLinkRows", 1);
 		confirm(id);
 
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(analyst))
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(analyst))
 				.andExpect(jsonPath("$.official.sessions").value(0))
 				.andExpect(jsonPath("$.pendingLink.sessions").value(1));
 
@@ -893,7 +903,7 @@ class ConsumptionApiTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.linked").value(1))
 				.andExpect(jsonPath("$.stillPending").value(0));
-		assertOfficial("2026-10-21", "2026-10-22", 1, 7.5);
+		assertOfficial("2027-10-21", "2027-10-22", 1, 7.5);
 	}
 
 	// ---- correcciones con aprobacion (RF-003.6)
@@ -905,16 +915,16 @@ class ConsumptionApiTest {
 						"WALLBOX",
 						"r1.csv",
 						WALLBOX_HEADER
-								+ "WB-1001\tPlaza\tS-1\t2026-10-21 08:00:00\t2026-10-21 09:00:00"
+								+ "WB-1001\tPlaza\tS-1\t2027-10-21 08:00:00\t2027-10-21 09:00:00"
 								+ "\t10,00\n"));
 		String changed =
 				WALLBOX_HEADER
-						+ "WB-1001\tPlaza\tS-1\t2026-10-21 08:00:00\t2026-10-21 09:10:00\t12,50\n";
+						+ "WB-1001\tPlaza\tS-1\t2027-10-21 08:00:00\t2027-10-21 09:10:00\t12,50\n";
 
 		String unapproved = upload("WALLBOX", "r2.csv", changed);
 		assertThat(batch(unapproved)).containsEntry("modifiedRows", 1);
 		assertThat(confirm(unapproved)).containsEntry("appliedRows", 0);
-		assertOfficial("2026-10-21", "2026-10-22", 1, 10.0);
+		assertOfficial("2027-10-21", "2027-10-22", 1, 10.0);
 
 		String approved = upload("WALLBOX", "r3.csv", changed);
 		send(
@@ -924,7 +934,7 @@ class ConsumptionApiTest {
 						"{\"rowIds\":[\"" + rowId(approved, "S-1") + "\"],\"approved\":true}")
 				.andExpect(status().isOk());
 		assertThat(confirm(approved)).containsEntry("appliedRows", 1);
-		assertOfficial("2026-10-21", "2026-10-22", 1, 12.5);
+		assertOfficial("2027-10-21", "2027-10-22", 1, 12.5);
 		assertThat(
 						jdbc.queryForObject(
 								"select count(*) from energy_session_revision", Integer.class))
@@ -942,9 +952,9 @@ class ConsumptionApiTest {
 						"WALLBOX",
 						"r.csv",
 						WALLBOX_HEADER
-								+ "WB-1001\tPlaza\tS-1\t31/02/2026 08:00:00\t2026-10-21 09:00:00"
+								+ "WB-1001\tPlaza\tS-1\t31/02/2027 08:00:00\t2027-10-21 09:00:00"
 								+ "\t1,5\n"
-								+ "WB-1001\tPlaza\tS-2\t2026-10-21 08:00:00\t2026-10-21 09:00:00"
+								+ "WB-1001\tPlaza\tS-2\t2027-10-21 08:00:00\t2027-10-21 09:00:00"
 								+ "\t1,5\n");
 
 		assertThat(batch(id)).containsEntry("invalidRows", 1).containsEntry("newRows", 1);
@@ -971,14 +981,15 @@ class ConsumptionApiTest {
 																(WALLBOX_HEADER
 																				+ "WB-1001\tPlaza"
 																				+ "\tS-1"
-																				+ "\t2026-10-21"
+																				+ "\t2027-10-21"
 																				+ " 08:00:00"
-																				+ "\t2026-10-21"
+																				+ "\t2027-10-21"
 																				+ " 09:00:00\t1\n")
 																		.getBytes(
 																				StandardCharsets
 																						.UTF_8)))
 												.param("source", "ENERLINK")
+												.param("scope", "AUTOEASTERN")
 												.with(xsrf())
 												.cookie(analyst))
 								.andExpect(status().isAccepted())
@@ -1000,12 +1011,12 @@ class ConsumptionApiTest {
 						"WALLBOX",
 						"r.csv",
 						WALLBOX_HEADER
-								+ "WB-1001\tPlaza\tS-1\t2026-10-21 08:00:00\t2026-10-21 09:00:00"
+								+ "WB-1001\tPlaza\tS-1\t2027-10-21 08:00:00\t2027-10-21 09:00:00"
 								+ "\t35,41\n"
-								+ "WB-1001\tPlaza\tS-2\t2026-10-22 08:00:00\t2026-10-22 09:00:00"
+								+ "WB-1001\tPlaza\tS-2\t2027-10-22 08:00:00\t2027-10-22 09:00:00"
 								+ "\t4,59\n"));
 
-		mvc.perform(summary("2026-10-01", "2026-11-01").cookie(manager))
+		mvc.perform(summary("2027-10-01", "2027-11-01").cookie(manager))
 				.andExpect(jsonPath("$.official.sessions").value(2))
 				.andExpect(jsonPath("$.official.energyKwh").value(40.0))
 				.andExpect(jsonPath("$.official.equipment").value(1))
@@ -1022,8 +1033,8 @@ class ConsumptionApiTest {
 				mvc.perform(
 								get("/api/v1/energy/report")
 										.param("format", "XLSX")
-										.param("from", "2026-10-01")
-										.param("to", "2026-11-01")
+										.param("from", "2027-10-01")
+										.param("to", "2027-11-01")
 										.cookie(manager))
 						.andExpect(status().isOk())
 						.andReturn()
@@ -1039,8 +1050,8 @@ class ConsumptionApiTest {
 				mvc.perform(
 								get("/api/v1/energy/report")
 										.param("format", "PDF")
-										.param("from", "2026-10-01")
-										.param("to", "2026-11-01")
+										.param("from", "2027-10-01")
+										.param("to", "2027-11-01")
 										.cookie(manager))
 						.andExpect(status().isOk())
 						.andReturn()
@@ -1051,7 +1062,7 @@ class ConsumptionApiTest {
 
 	@Test
 	void everyoneConsultsButOnlyEditorsImport() throws Exception {
-		mvc.perform(summary("2026-10-01", "2026-11-01").cookie(manager)).andExpect(status().isOk());
+		mvc.perform(summary("2027-10-01", "2027-11-01").cookie(manager)).andExpect(status().isOk());
 		mvc.perform(get("/api/v1/energy/sessions").cookie(manager)).andExpect(status().isOk());
 		mvc.perform(
 						multipart("/api/v1/energy/imports")
@@ -1067,12 +1078,12 @@ class ConsumptionApiTest {
 				.andExpect(status().isForbidden());
 		send(manager, HttpMethod.POST, "/api/v1/energy/sessions/link-pending", "")
 				.andExpect(status().isForbidden());
-		mvc.perform(summary("2026-10-05", "2026-10-01").cookie(manager))
+		mvc.perform(summary("2027-10-05", "2027-10-01").cookie(manager))
 				.andExpect(status().isUnprocessableContent())
 				.andExpect(jsonPath("$.code").value("INVALID_PERIOD"));
 	}
 
-	// ---- regresiones de la revision QA del 26-oct-2026
+	// ---- regresiones de la revision QA del 26-oct-2027
 
 	@Test
 	void aSessionThatChangesChargerIsOnlyMovedByAnExplicitReassignment() throws Exception {
@@ -1140,7 +1151,7 @@ class ConsumptionApiTest {
 		assertThat(confirm(first)).containsEntry("appliedRows", 1);
 		assertThat(confirm(second)).containsEntry("appliedRows", 0);
 
-		assertOfficial("2026-10-21", "2026-10-22", 1, 12.0);
+		assertOfficial("2027-10-21", "2027-10-22", 1, 12.0);
 		assertThat(
 						jdbc.queryForMap(
 								"select outcome, outcome_detail from energy_import_row where"
@@ -1164,7 +1175,7 @@ class ConsumptionApiTest {
 				.andExpect(jsonPath("$.linked").value(0))
 				.andExpect(jsonPath("$.awaitingApproval").value(1))
 				.andExpect(jsonPath("$.stillPending").value(0));
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(analyst))
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(analyst))
 				.andExpect(jsonPath("$.official.sessions").value(0))
 				.andExpect(jsonPath("$.awaitingApproval.sessions").value(1))
 				.andExpect(jsonPath("$.awaitingApproval.energyKwh").value(10.0));
@@ -1190,7 +1201,7 @@ class ConsumptionApiTest {
 						"{\"version\":" + version + "}")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.state").value("VALIDATED"));
-		assertOfficial("2026-10-21", "2026-10-22", 1, 10.0);
+		assertOfficial("2027-10-21", "2027-10-22", 1, 10.0);
 	}
 
 	@Test
@@ -1204,8 +1215,8 @@ class ConsumptionApiTest {
 						wallbox("X".repeat(81), "S-1", "10,00")
 								+ "WB-1001\tPlaza\t"
 								+ "Y".repeat(101)
-								+ "\t2026-10-21 08:00:00\t2026-10-21 09:00:00\t5,00\n"
-								+ "WB-1001\tPlaza\tVALID\t2026-10-21 08:00:00\t2026-10-21 09:00:00"
+								+ "\t2027-10-21 08:00:00\t2027-10-21 09:00:00\t5,00\n"
+								+ "WB-1001\tPlaza\tVALID\t2027-10-21 08:00:00\t2027-10-21 09:00:00"
 								+ "\t5,00\n");
 
 		assertThat(batch(id)).containsEntry("invalidRows", 2).containsEntry("newRows", 1);
@@ -1240,8 +1251,8 @@ class ConsumptionApiTest {
 				mvc.perform(
 								get("/api/v1/energy/report")
 										.param("format", "XLSX")
-										.param("from", "2026-10-21")
-										.param("to", "2026-10-22")
+										.param("from", "2027-10-21")
+										.param("to", "2027-10-22")
 										.cookie(manager))
 						.andExpect(status().isOk())
 						.andReturn()
@@ -1313,13 +1324,13 @@ class ConsumptionApiTest {
 				.when(sessionRepository)
 				.aggregate(any(SessionCriteria.class));
 
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(analyst))
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(analyst))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.official.sessions").value(1))
 				.andExpect(jsonPath("$.pendingLink.sessions").value(0));
 
 		assertThat(injected).isTrue();
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(analyst))
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(analyst))
 				.andExpect(jsonPath("$.official.sessions").value(1))
 				.andExpect(jsonPath("$.pendingLink.sessions").value(1));
 	}
@@ -1341,8 +1352,8 @@ class ConsumptionApiTest {
 				mvc.perform(
 								get("/api/v1/energy/report")
 										.param("format", "PDF")
-										.param("from", "2026-10-01")
-										.param("to", "2026-11-01")
+										.param("from", "2027-10-01")
+										.param("to", "2027-11-01")
 										.cookie(manager))
 						.andExpect(status().isOk())
 						.andReturn()
@@ -1398,8 +1409,8 @@ class ConsumptionApiTest {
 		mvc.perform(
 						get("/api/v1/energy/report")
 								.param("format", "PDF")
-								.param("from", "2026-10-01")
-								.param("to", "2026-11-01")
+								.param("from", "2027-10-01")
+								.param("to", "2027-11-01")
 								.cookie(manager))
 				.andExpect(status().isServiceUnavailable())
 				.andExpect(jsonPath("$.code").value("REPORT_ARCHIVE_UNAVAILABLE"));
@@ -1412,8 +1423,8 @@ class ConsumptionApiTest {
 		mvc.perform(
 						get("/api/v1/energy/report")
 								.param("format", "PDF")
-								.param("from", "2026-10-01")
-								.param("to", "2026-11-01")
+								.param("from", "2027-10-01")
+								.param("to", "2027-11-01")
 								.cookie(manager))
 				.andExpect(status().isOk());
 		assertThat(
@@ -1505,9 +1516,9 @@ class ConsumptionApiTest {
 						"{\"version\":0}")
 				.andExpect(status().isOk());
 		confirm(upload("WALLBOX", "external.csv", wallbox("EXTERNAL-FREE", "FREE-S2", "7.50")));
-		assertOfficial("2026-10-21", "2026-10-22", 2, 20.0);
+		assertOfficial("2027-10-21", "2027-10-22", 2, 20.0);
 		mvc.perform(
-						summary("2026-10-21", "2026-10-22")
+						summary("2027-10-21", "2027-10-22")
 								.param("equipmentId", equipment)
 								.cookie(manager))
 				.andExpect(jsonPath("$.official.energyKwh").value(20.0))
@@ -1539,8 +1550,8 @@ class ConsumptionApiTest {
 					mvc.perform(
 									get("/api/v1/energy/report")
 											.param("format", format)
-											.param("from", "2026-10-21")
-											.param("to", "2026-10-22")
+											.param("from", "2027-10-21")
+											.param("to", "2027-10-22")
 											.param("equipmentId", equipment)
 											.cookie(manager))
 							.andExpect(status().isOk())
@@ -1592,7 +1603,7 @@ class ConsumptionApiTest {
 									.formatted(version, usage, TYPE2))
 					.andExpect(status().isOk());
 		}
-		assertOfficial("2026-10-21", "2026-10-22", 2, 20.0);
+		assertOfficial("2027-10-21", "2027-10-22", 2, 20.0);
 		assertThat(
 						jdbc.queryForObject(
 								"select jsonb_agg(to_jsonb(s) order by id)::text from"
@@ -1638,36 +1649,36 @@ class ConsumptionApiTest {
 						ENERLINK_HEADER
 								+ enerlink(
 										"1",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"JAC PUMA TUMBACO",
 										"JAC PUMA TUMBACO",
 										"1")
 								+ enerlink(
 										"2",
-										"21-10-2026 09:00:00",
-										"21-10-2026 09:30:00",
+										"21-10-2027 09:00:00",
+										"21-10-2027 09:30:00",
 										"jac puma tumbaco",
 										"JAC  PUMA TUMBACO",
 										"1")
 								+ enerlink(
 										"3",
-										"21-10-2026 10:00:00",
-										"21-10-2026 10:30:00",
+										"21-10-2027 10:00:00",
+										"21-10-2027 10:30:00",
 										"JÁC PUMA TUMBACO",
 										"JAC PUMA TÚMBACO",
 										"1")
 								+ enerlink(
 										"4",
-										"21-10-2026 11:00:00",
-										"21-10-2026 11:30:00",
+										"21-10-2027 11:00:00",
+										"21-10-2027 11:30:00",
 										" JAC PUMA TUMBACO ",
 										"JAC PUMA TUMBACO",
 										"1")
 								+ enerlink(
 										"5",
-										"21-10-2026 12:00:00",
-										"21-10-2026 12:30:00",
+										"21-10-2027 12:00:00",
+										"21-10-2027 12:30:00",
 										"JAC PUMA TUMBACO",
 										"jac puma tumbaco",
 										"1"));
@@ -1675,7 +1686,7 @@ class ConsumptionApiTest {
 		assertThat(batch(id)).containsEntry("newRows", 5).containsEntry("pendingLinkRows", 0);
 		confirm(id);
 
-		assertOfficial("2026-10-21", "2026-10-22", 5, 5.0);
+		assertOfficial("2027-10-21", "2027-10-22", 5, 5.0);
 		assertThat(
 						jdbc.queryForObject(
 								"select count(distinct equipment_id) from energy_session where"
@@ -1708,6 +1719,7 @@ class ConsumptionApiTest {
 						"{\"platform\":\"ENERLINK\",\"scope\":\"Sin"
 							+ " verificar\",\"externalId\":\"C1\"}")
 				.andExpect(status().isCreated());
+		insertPortalProposal(first, "Sin verificar", "C1");
 		verifiedIdentity(first, "Estación Doble", "C1");
 		insertVerifiedIdentity(second, "ESTACION DOBLE", "c1");
 
@@ -1718,36 +1730,36 @@ class ConsumptionApiTest {
 						ENERLINK_HEADER
 								+ enerlink(
 										"1",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"Nadie",
 										"C1",
 										"1")
 								+ enerlink(
 										"2",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"Sin verificar",
 										"C1",
 										"1")
 								+ enerlink(
 										"3",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"estacion doble",
 										"C1",
 										"1")
 								+ enerlink(
 										"4",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"",
 										"C1",
 										"1")
 								+ enerlink(
 										"5",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"",
 										"",
 										"1"));
@@ -1774,7 +1786,7 @@ class ConsumptionApiTest {
 		send(analyst, HttpMethod.POST, "/api/v1/energy/sessions/link-pending", "")
 				.andExpect(jsonPath("$.linked").value(0))
 				.andExpect(jsonPath("$.stillPending").value(5));
-		assertOfficial("2026-10-21", "2026-10-22", 0, 0.0);
+		assertOfficial("2027-10-21", "2027-10-22", 0, 0.0);
 	}
 
 	@Test
@@ -1800,15 +1812,15 @@ class ConsumptionApiTest {
 						ENERLINK_HEADER
 								+ enerlink(
 										"1",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"Unica",
 										"C1",
 										"2")
 								+ enerlink(
 										"2",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"Doble",
 										"C1",
 										"3")));
@@ -1820,7 +1832,7 @@ class ConsumptionApiTest {
 				.andExpect(jsonPath("$.linked").value(1))
 				.andExpect(jsonPath("$.stillPending").value(1));
 
-		assertOfficial("2026-10-21", "2026-10-22", 1, 2.0);
+		assertOfficial("2027-10-21", "2027-10-22", 1, 2.0);
 		assertThat(
 						jdbc.queryForObject(
 								"select link_issue from energy_session where external_session_id ="
@@ -1848,8 +1860,8 @@ class ConsumptionApiTest {
 				ENERLINK_HEADER
 						+ enerlink(
 								"1",
-								"21-10-2026 08:00:00",
-								"21-10-2026 08:30:00",
+								"21-10-2027 08:00:00",
+								"21-10-2027 08:30:00",
 								"Activo",
 								"C1",
 								"2");
@@ -1862,7 +1874,7 @@ class ConsumptionApiTest {
 		assertThat(batch(id)).containsEntry("linkableRows", 1).containsEntry("newRows", 0);
 		assertThat(confirm(id)).containsEntry("appliedRows", 1);
 		assertThat(rowOutcome(id, "1")).isEqualTo("LINKED");
-		assertOfficial("2026-10-21", "2026-10-22", 1, 2.0);
+		assertOfficial("2027-10-21", "2027-10-22", 1, 2.0);
 		assertThat(jdbc.queryForObject("select count(*) from energy_session", Integer.class))
 				.isEqualTo(1);
 		assertThat(
@@ -1898,8 +1910,8 @@ class ConsumptionApiTest {
 						ENERLINK_HEADER
 								+ enerlink(
 										"1",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"Activo",
 										"C1",
 										"2"));
@@ -1908,7 +1920,7 @@ class ConsumptionApiTest {
 		insertVerifiedIdentity(second, "ACTIVO", "c1");
 		confirm(id);
 
-		assertOfficial("2026-10-21", "2026-10-22", 0, 0.0);
+		assertOfficial("2027-10-21", "2027-10-22", 0, 0.0);
 		assertThat(rowDetail(id, "1")).contains("inventario cambio");
 		assertThat(jdbc.queryForObject("select link_issue from energy_session", String.class))
 				.isEqualTo("IDENTITY_AMBIGUOUS");
@@ -1919,12 +1931,12 @@ class ConsumptionApiTest {
 	/** Matriz A-E de la especificacion: inicio valido, mismo periodo e identidad verificada. */
 	private static String matrix() {
 		return ENERLINK_HEADER
-				+ enerlink("A", "21-10-2026 08:00:00", "", "Activo", "C1", "")
-				+ enerlink("B", "21-10-2026 09:00:00", "21-10-2026 09:30:00", "Activo", "C1", "")
-				+ enerlink("C", "21-10-2026 10:00:00", "", "Activo", "C1", "0")
-				+ enerlink("D", "21-10-2026 11:00:00", "", "Activo", "C1", "2.500")
+				+ enerlink("A", "21-10-2027 08:00:00", "", "Activo", "C1", "")
+				+ enerlink("B", "21-10-2027 09:00:00", "21-10-2027 09:30:00", "Activo", "C1", "")
+				+ enerlink("C", "21-10-2027 10:00:00", "", "Activo", "C1", "0")
+				+ enerlink("D", "21-10-2027 11:00:00", "", "Activo", "C1", "2.500")
 				+ enerlink(
-						"E", "21-10-2026 12:00:00", "21-10-2026 12:30:00", "Activo", "C1", "1.250");
+						"E", "21-10-2027 12:00:00", "21-10-2027 12:30:00", "Activo", "C1", "1.250");
 	}
 
 	@Test
@@ -1934,7 +1946,7 @@ class ConsumptionApiTest {
 		assertThat(batch(id)).containsEntry("newRows", 5).containsEntry("invalidRows", 0);
 		confirm(id);
 
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(manager))
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(manager))
 				.andExpect(jsonPath("$.official.sessions").value(5))
 				.andExpect(jsonPath("$.official.energyKwh").value(3.75))
 				.andExpect(jsonPath("$.official.sessionsWithoutEnergy").value(2))
@@ -1962,8 +1974,8 @@ class ConsumptionApiTest {
 				mvc.perform(
 								get("/api/v1/energy/report")
 										.param("format", "XLSX")
-										.param("from", "2026-10-21")
-										.param("to", "2026-10-22")
+										.param("from", "2027-10-21")
+										.param("to", "2027-10-22")
 										.cookie(manager))
 						.andExpect(status().isOk())
 						.andReturn()
@@ -1989,8 +2001,8 @@ class ConsumptionApiTest {
 		mvc.perform(
 						get("/api/v1/energy/report")
 								.param("format", "PDF")
-								.param("from", "2026-10-21")
-								.param("to", "2026-10-22")
+								.param("from", "2027-10-21")
+								.param("to", "2027-10-22")
 								.cookie(manager))
 				.andExpect(status().isOk());
 	}
@@ -2003,9 +2015,9 @@ class ConsumptionApiTest {
 						"ENERLINK",
 						"t.csv",
 						ENERLINK_HEADER
-								+ enerlink("1", "21-10-2026 08:00:00", "", "Activo", "C1", "")));
+								+ enerlink("1", "21-10-2027 08:00:00", "", "Activo", "C1", "")));
 
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(manager))
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(manager))
 				.andExpect(jsonPath("$.official.sessions").value(1))
 				.andExpect(jsonPath("$.official.energyKwh").doesNotExist())
 				.andExpect(jsonPath("$.official.sessionsWithoutEnergy").value(1))
@@ -2017,12 +2029,12 @@ class ConsumptionApiTest {
 			mvc.perform(
 							get("/api/v1/energy/report")
 									.param("format", format)
-									.param("from", "2026-10-21")
-									.param("to", "2026-10-22")
+									.param("from", "2027-10-21")
+									.param("to", "2027-10-22")
 									.cookie(manager))
 					.andExpect(status().isOk());
 		}
-		mvc.perform(summary("2026-10-25", "2026-10-26").cookie(manager))
+		mvc.perform(summary("2027-10-25", "2027-10-26").cookie(manager))
 				.andExpect(jsonPath("$.official.energyKwh").value(0.0))
 				.andExpect(jsonPath("$.averageKwhPerSession").value(0.0));
 	}
@@ -2037,13 +2049,13 @@ class ConsumptionApiTest {
 						ENERLINK_HEADER
 								+ enerlink(
 										"1",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"Activo",
 										"C1",
 										"0")));
 
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(manager))
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(manager))
 				.andExpect(jsonPath("$.official.energyKwh").value(0.0))
 				.andExpect(jsonPath("$.top.length()").value(1))
 				.andExpect(jsonPath("$.equipmentWithoutEnergy").value(0));
@@ -2056,9 +2068,9 @@ class ConsumptionApiTest {
 						"ENERLINK",
 						"t.csv",
 						ENERLINK_HEADER
-								+ enerlink("1", "21-10-2026 08:00:00", "", "Nadie", "C1", "")));
+								+ enerlink("1", "21-10-2027 08:00:00", "", "Nadie", "C1", "")));
 
-		mvc.perform(summary("2026-10-21", "2026-10-22").cookie(analyst))
+		mvc.perform(summary("2027-10-21", "2027-10-22").cookie(analyst))
 				.andExpect(jsonPath("$.official.sessions").value(0))
 				.andExpect(jsonPath("$.pendingLink.sessions").value(1))
 				.andExpect(jsonPath("$.pendingLink.energyKwh").doesNotExist());
@@ -2077,7 +2089,7 @@ class ConsumptionApiTest {
 			assertThat(confirm(again)).containsEntry("appliedRows", 0);
 		}
 
-		assertOfficial("2026-10-21", "2026-10-22", 5, 3.75);
+		assertOfficial("2027-10-21", "2027-10-22", 5, 3.75);
 		assertThat(jdbc.queryForObject("select count(*) from energy_session", Integer.class))
 				.isEqualTo(5);
 	}
@@ -2090,7 +2102,7 @@ class ConsumptionApiTest {
 						"ENERLINK",
 						"t.csv",
 						ENERLINK_HEADER
-								+ enerlink("1", "21-10-2026 08:00:00", "", "Activo", "C1", "")));
+								+ enerlink("1", "21-10-2027 08:00:00", "", "Activo", "C1", "")));
 
 		String id =
 				upload(
@@ -2099,8 +2111,8 @@ class ConsumptionApiTest {
 						ENERLINK_HEADER
 								+ enerlink(
 										"1",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"Activo",
 										"C1",
 										"4"));
@@ -2108,7 +2120,7 @@ class ConsumptionApiTest {
 		decide(id, "1", "\"approved\":true").andExpect(status().isOk());
 		confirm(id);
 
-		assertOfficial("2026-10-21", "2026-10-22", 1, 4.0);
+		assertOfficial("2027-10-21", "2027-10-22", 1, 4.0);
 		assertThat(
 						jdbc.queryForObject(
 								"select count(*) from energy_session_revision where energy_kwh is"
@@ -2127,8 +2139,8 @@ class ConsumptionApiTest {
 						ENERLINK_HEADER
 								+ enerlink(
 										"1",
-										"21-10-2026 08:00:00",
-										"21-10-2026 08:30:00",
+										"21-10-2027 08:00:00",
+										"21-10-2027 08:30:00",
 										"Activo",
 										"C1",
 										"4")));
@@ -2138,18 +2150,18 @@ class ConsumptionApiTest {
 						"ENERLINK",
 						"t.csv",
 						ENERLINK_HEADER
-								+ enerlink("1", "21-10-2026 08:00:00", "", "Activo", "C1", ""));
+								+ enerlink("1", "21-10-2027 08:00:00", "", "Activo", "C1", ""));
 		assertThat(issueCodes(unapproved, "1"))
 				.contains("SESSION_CHANGED", "SESSION_VALUE_REMOVED");
 		confirm(unapproved);
-		assertOfficial("2026-10-21", "2026-10-22", 1, 4.0);
+		assertOfficial("2027-10-21", "2027-10-22", 1, 4.0);
 
 		String approved =
 				upload(
 						"ENERLINK",
 						"t.csv",
 						ENERLINK_HEADER
-								+ enerlink("1", "21-10-2026 08:00:00", "", "Activo", "C1", ""));
+								+ enerlink("1", "21-10-2027 08:00:00", "", "Activo", "C1", ""));
 		decide(approved, "1", "\"approved\":true").andExpect(status().isOk());
 		confirm(approved);
 
@@ -2172,21 +2184,21 @@ class ConsumptionApiTest {
 				upload(
 						"ENERLINK",
 						"t.csv",
-						ENERLINK_HEADER + enerlink("1", "21-10-2026 08:00:00", "", "", "", "3")));
+						ENERLINK_HEADER + enerlink("1", "21-10-2027 08:00:00", "", "", "", "3")));
 
 		String id =
 				upload(
 						"ENERLINK",
 						"t.csv",
 						ENERLINK_HEADER
-								+ enerlink("1", "21-10-2026 08:00:00", "", "Activo", "C1", "3"));
+								+ enerlink("1", "21-10-2027 08:00:00", "", "Activo", "C1", "3"));
 		assertThat(batch(id))
 				.containsEntry("modifiedRows", 1)
 				.containsEntry("equipmentChangedRows", 0);
 		decide(id, "1", "\"approved\":true").andExpect(status().isOk());
 		confirm(id);
 
-		assertOfficial("2026-10-21", "2026-10-22", 1, 3.0);
+		assertOfficial("2027-10-21", "2027-10-22", 1, 3.0);
 		assertThat(jdbc.queryForObject("select link_issue from energy_session", String.class))
 				.isNull();
 		assertThat(
@@ -2206,7 +2218,7 @@ class ConsumptionApiTest {
 						"ENERLINK",
 						"t.csv",
 						ENERLINK_HEADER
-								+ enerlink("1", "21-10-2026 08:00:00", "", "Activo", "C1", "3")));
+								+ enerlink("1", "21-10-2027 08:00:00", "", "Activo", "C1", "3")));
 
 		String id =
 				upload(
@@ -2214,7 +2226,7 @@ class ConsumptionApiTest {
 						"t.csv",
 						ENERLINK_HEADER
 								+ enerlink(
-										"1", "21-10-2026 08:00:00", "", "Otro activo", "C2", "3"));
+										"1", "21-10-2027 08:00:00", "", "Otro activo", "C2", "3"));
 
 		assertThat(batch(id))
 				.containsEntry("equipmentChangedRows", 1)
@@ -2230,14 +2242,14 @@ class ConsumptionApiTest {
 						"ENERLINK",
 						"t.csv",
 						ENERLINK_HEADER
-								+ enerlink("1", "21-10-2026 08:00:00", "", "Activo", "C1", "3")));
+								+ enerlink("1", "21-10-2027 08:00:00", "", "Activo", "C1", "3")));
 
 		String id =
 				upload(
 						"ENERLINK",
 						"t.csv",
 						ENERLINK_HEADER
-								+ enerlink("1", "21-10-2026 08:00:00", "", "Áctivo", "c1", "3"));
+								+ enerlink("1", "21-10-2027 08:00:00", "", "Áctivo", "c1", "3"));
 
 		assertThat(batch(id))
 				.containsEntry("equipmentChangedRows", 0)
@@ -2256,8 +2268,8 @@ class ConsumptionApiTest {
 			report.append(
 					enerlink(
 							"L" + index,
-							"21-10-2026 08:00:00",
-							"21-10-2026 08:30:00",
+							"21-10-2027 08:00:00",
+							"21-10-2027 08:30:00",
 							"JAC UNO",
 							"jac uno",
 							"1"));
@@ -2265,13 +2277,13 @@ class ConsumptionApiTest {
 		report.append(
 				enerlink(
 						"V1",
-						"21-10-2026 09:00:00",
-						"21-10-2026 09:30:00",
+						"21-10-2027 09:00:00",
+						"21-10-2027 09:30:00",
 						"JAC Uno",
 						"JAC UNO",
 						""));
-		report.append(enerlink("V2", "21-10-2026 09:00:00", "", "JAC Uno", "JAC UNO", ""));
-		report.append(enerlink("P1", "21-10-2026 09:00:00", "", "Desconocido", "X", "1"));
+		report.append(enerlink("V2", "21-10-2027 09:00:00", "", "JAC Uno", "JAC UNO", ""));
+		report.append(enerlink("P1", "21-10-2027 09:00:00", "", "Desconocido", "X", "1"));
 		report.append(enerlink("I1", "", "", "JAC Uno", "JAC UNO", "1"));
 
 		String id = upload("ENERLINK", "incidente.csv", report.toString());
@@ -2283,7 +2295,7 @@ class ConsumptionApiTest {
 				.containsEntry("invalidRows", 1);
 		assertThat(issueCode(id, "P1")).isEqualTo("IDENTITY_NOT_REGISTERED");
 		confirm(id);
-		assertOfficial("2026-10-21", "2026-10-22", 32, 30.0);
+		assertOfficial("2027-10-21", "2027-10-22", 32, 30.0);
 	}
 
 	// ---- helpers
@@ -2306,6 +2318,17 @@ class ConsumptionApiTest {
 				equipmentId,
 				site,
 				charger);
+		insertPortalProposal(equipmentId, site, charger);
+	}
+
+	private void insertPortalProposal(String equipmentId, String site, String charger) {
+		jdbc.update("""
+				insert into asset_enerlink_portal_identity(id,portal,equipment_id,asset_name,charger_name,normalized_asset,
+				normalized_charger,state,created_at,updated_at,version)
+				values(gen_random_uuid(),'AUTOEASTERN',?::uuid,?,?,?,?,'PROPOSED',now(),now(),0)
+				""", equipmentId, site, charger,
+				com.tidsec.sarc_bakend.shared.catalog.ExternalKey.normalizeComponent(site),
+				com.tidsec.sarc_bakend.shared.catalog.ExternalKey.normalizeComponent(charger));
 	}
 
 	private String rowsOf(String batchId) throws Exception {
@@ -2346,7 +2369,7 @@ class ConsumptionApiTest {
 				+ serial
 				+ "\tPlaza\t"
 				+ sessionId
-				+ "\t2026-10-21 08:00:00\t2026-10-21 09:00:00\t"
+				+ "\t2027-10-21 08:00:00\t2027-10-21 09:00:00\t"
 				+ energy
 				+ "\n";
 	}
@@ -2373,6 +2396,7 @@ class ConsumptionApiTest {
 																content.getBytes(
 																		StandardCharsets.UTF_8)))
 												.param("source", source)
+												.param("scope", source.equals("ENERLINK") ? "AUTOEASTERN" : "")
 												.with(xsrf())
 												.cookie(analyst))
 								.andExpect(status().isAccepted())
@@ -2485,6 +2509,13 @@ class ConsumptionApiTest {
 						"/api/v1/external-identities/" + identity + "/verify",
 						"{\"version\":0}")
 				.andExpect(status().isOk());
+		String association = JsonPath.read(send(analyst, HttpMethod.POST,
+				"/api/v1/equipment/" + equipmentId + "/enerlink-portal-identities",
+				"{\"portal\":\"AUTOEASTERN\",\"assetName\":\"" + site + "\",\"chargerName\":\"" + charger
+						+ "\",\"legacyIdentityId\":\"" + identity + "\"}")
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.id");
+		send(analyst, HttpMethod.POST, "/api/v1/equipment/" + equipmentId + "/enerlink-portal-identities/" + association + "/verify",
+				"{\"version\":0,\"reason\":\"Cotejada en fixture\"}").andExpect(status().isOk());
 	}
 
 	private static String conectzStation(String serial) {
