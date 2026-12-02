@@ -22,7 +22,7 @@ La revisión local partió de un árbol limpio con las 45 tareas marcadas. `git 
 
 El [CI #56](https://github.com/EddWlad/SARC-ERP/actions/runs/46875585134) identificó dos bloqueos.
 
-- **Dependencias.** Pasó la revisión de dependencias nuevas del PR. OSV detectó dos vulnerabilidades ya presentes en `main`, `cross-spawn` 7.0.6 con CVSS 9,2 (GHSA-ghv9-86vm-4v8m) y `minimatch` 11.0.5 con CVSS 8,7 (GHSA-cf2h-pxjq-68xw). Se actualizaron a 7.1.0 y 11.0.7, respectivamente. La alerta de Dependabot n.º 12 sigue pendiente de cotejo. [Resultado de Dependencias](https://github.com/EddWlad/SARC-ERP/actions/runs/46875585134/job/143440769062).
+- **Dependencias.** Pasó la revisión de dependencias nuevas del PR. OSV detectó dos vulnerabilidades ya presentes en `main`, `cross-spawn` 7.0.6 con CVSS 9,2 (GHSA-ghv9-86vm-4v8m) y `minimatch` 11.0.5 con CVSS 8,7 (GHSA-cf2h-pxjq-68xw). Se actualizaron a 7.1.0 y 11.0.8, respectivamente. El parche 11.0.8 también corrige los avisos medios GHSA-c859-jr93-m5j4 y GHSA-hqmv-qgp3-jx75. La alerta de Dependabot n.º 12 sigue pendiente de cotejo. [Resultado de Dependencias](https://github.com/EddWlad/SARC-ERP/actions/runs/46875585134/job/143440769062).
 - **Secretos.** Gitleaks marcó nueve coincidencias `generic-api-key` en los commits del PR. Se verificó que cada valor se usaba como contraseña ficticia de MockMvc con Testcontainers. Las nueve pruebas generan sus contraseñas al ejecutarse. `.gitleaksignore` registra las nueve huellas con commit, archivo, regla y línea. Las comprobaciones del historial y del árbol siguen activas. [Resultado de Secretos](https://github.com/EddWlad/SARC-ERP/actions/runs/46875585134/job/143440769209).
 
 ## B. Publicación (con la pausa de Consumo activa)
