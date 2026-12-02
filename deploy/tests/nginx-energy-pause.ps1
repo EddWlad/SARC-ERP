@@ -15,8 +15,13 @@ $config = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'deploy/nginx/sarc.
 [System.IO.File]::WriteAllText((Join-Path $front 'index.html'), 'QA FRONTEND', $utf8)
 Copy-Item -LiteralPath (Join-Path $repoRoot 'deploy/nginx/maintenance.html') -Destination $maintenance
 $openssl = 'C:\Program Files\Git\usr\bin\openssl.exe'
+# Windows PowerShell 5.1 convierte en error lo que openssl escribe en stderr (su avance); se tolera solo en esta llamada.
+$previousPreference = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 & $openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=192.0.2.10' -keyout (Join-Path $cert 'privkey.pem') -out (Join-Path $cert 'fullchain.pem') 2>$null
-if ($LASTEXITCODE -ne 0) { throw 'No se pudo generar el certificado sintetico' }
+$opensslExit = $LASTEXITCODE
+$ErrorActionPreference = $previousPreference
+if ($opensslExit -ne 0) { throw 'No se pudo generar el certificado sintetico' }
 $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
 $listener.Start()
 $port = $listener.LocalEndpoint.Port
