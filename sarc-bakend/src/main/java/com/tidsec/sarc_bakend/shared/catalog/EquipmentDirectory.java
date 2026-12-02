@@ -26,6 +26,9 @@ public interface EquipmentDirectory {
 	 */
 	Map<ExternalKey, IdentityMatch> matchIdentities(ExternalPlatform platform, Collection<ExternalKey> keys);
 
+	/** Candidatos activos del portal, incluida la ambiguedad aunque uno este verificado. */
+	Map<ExternalKey, EnerlinkIdentityMatch> matchEnerlinkIdentities(EnerlinkPortal portal, Collection<ExternalKey> keys);
+
 	/**
 	 * Igual, cuando la fuente solo trae el identificador (informe semanal de uptime sin Activo): coincide
 	 * por su forma normalizada en cualquier ambito; varios equipos con ese nombre son ambiguos.

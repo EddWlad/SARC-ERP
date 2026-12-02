@@ -21,10 +21,12 @@ public record ExternalKey(String scope, String externalId) {
 	 * distinguir mayusculas, tildes ni espacios repetidos.
 	 */
 	public String comparable() {
-		return fold(scope) + "\u0000" + fold(externalId);
+		return normalizeComponent(scope) + "\u0000" + normalizeComponent(externalId);
 	}
 
-	private static String fold(String text) {
+	/** La misma regla se aplica por separado a ACTIVO y CARGADOR. */
+	public static String normalizeComponent(String text) {
+		if (text == null) return "";
 		String withoutAccents = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
 		return withoutAccents.toUpperCase(Locale.ROOT).replaceAll("\\s+", " ").strip();
 	}

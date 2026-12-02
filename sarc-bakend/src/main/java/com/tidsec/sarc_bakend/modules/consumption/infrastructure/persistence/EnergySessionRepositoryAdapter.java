@@ -2,6 +2,7 @@ package com.tidsec.sarc_bakend.modules.consumption.infrastructure.persistence;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -105,6 +106,11 @@ class EnergySessionRepositoryAdapter implements EnergySessionRepository {
 					ids.subList(start, Math.min(start + IN_CHUNK, ids.size()))));
 		}
 		return found;
+	}
+
+	@Override
+	public List<EnergySession> findByEquipmentAndStart(UUID equipmentId, Instant start) {
+		return jpa.findBySourceAndEquipmentIdAndStartedAt(SessionSource.ENERLINK, equipmentId, start);
 	}
 
 	@Override

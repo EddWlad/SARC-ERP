@@ -1,0 +1,207 @@
+<header class="page-header">
+  <div>
+    <h1>Posibles coincidencias</h1>
+    <p>Compare las lecturas del mismo equipo, conector e instante antes de decidir.</p>
+  </div>
+</header>
+
+@if (facade.batchId) {
+  <p>Mostrando coincidencias de este lote. <a routerLink="/consumo/coincidencias">Ver todas</a></p>
+}
+
+<mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+  <mat-label>Estado de revisión</mat-label>
+  <mat-select
+    [value]="facade.status()"
+    (selectionChange)="facade.status.set($event.value); load(0)"
+  >
+    <mat-option value="PENDING">Pendientes</mat-option>
+    <mat-option value="DUPLICATE">Duplicadas</mat-option>
+    <mat-option value="DISTINCT">Cargas distintas</mat-option>
+    <mat-option value="">Todas</mat-option>
+  </mat-select>
+</mat-form-field>
+
+<section class="results" aria-label="Cola de coincidencias" [attr.aria-busy]="facade.loading()">
+  @if (facade.loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando coincidencias" />
+  }
+  @if (facade.failed()) {
+    <div class="state" role="alert">
+      <p>No se pudieron cargar las coincidencias.</p>
+      <button matButton="tonal" type="button" (click)="load()">Reintentar</button>
+    </div>
+  } @else if (!facade.loading() && facade.reviews().length === 0) {
+    <p class="state">No hay coincidencias para este filtro.</p>
+  } @else {
+    <ul class="review-list">
+      @for (review of facade.reviews(); track review.id) {
+        <li>
+          <button
+            matButton
+            type="button"
+            (click)="select(review.id)"
+            [attr.aria-current]="facade.selected()?.id === review.id ? 'true' : null"
+          >
+            {{ review.equipmentName }} · {{ portalLabel(review.scope) }} ·
+            {{ review.externalSessionId }}
+          </button>
+          <span
+            >{{ review.startedAt | date: 'short' : '-0500' }} ·
+            {{ reviewLabel[review.status] }}</span
+          >
+        </li>
+      }
+    </ul>
+  }
+</section>
+<div class="pagination">
+  <button
+    matButton
+    type="button"
+    [disabled]="facade.loading() || facade.page() === 0"
+    (click)="load(facade.page() - 1)"
+  >
+    Anterior
+  </button>
+  <span>Página {{ facade.page() + 1 }} de {{ facade.totalPages() || 1 }}</span>
+  <button
+    matButton
+    type="button"
+    [disabled]="facade.loading() || facade.page() + 1 >= facade.totalPages()"
+    (click)="load(facade.page() + 1)"
+  >
+    Siguiente
+  </button>
+</div>
+
+@if (facade.selected(); as review) {
+  <section class="detail" aria-labelledby="comparison-title">
+    <h2 id="comparison-title">Comparación · {{ review.equipmentName }}</h2>
+    <p>
+      Inicio {{ review.startedAt | date: 'short' : '-0500' }} (Ecuador) · Conector
+      {{ review.connector }}
+    </p>
+    <p><a [routerLink]="['/consumo/importaciones', review.batchId]">Ver lote de origen</a></p>
+    <div class="comparison">
+      <table>
+        <caption>
+          Lectura entrante y sesiones candidatas
+        </caption>
+        <thead>
+          <tr>
+            <th>Lectura</th>
+            <th>Portal e ID</th>
+            <th>Término</th>
+            <th>Energía</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Entrada</th>
+            <td>{{ portalLabel(review.scope) }} · {{ review.externalSessionId }}</td>
+            <td>{{ review.endedAt ? (review.endedAt | date: 'short' : '-0500') : 'Sin dato' }}</td>
+            <td>
+              {{
+                review.energyKwh === null || review.energyKwh === undefined
+                  ? 'Sin dato'
+                  : quantities.knownEnergy(review.energyKwh)
+              }}
+            </td>
+            <td>Retenida</td>
+          </tr>
+          @for (candidate of review.candidates; track candidate.sessionId) {
+            <tr>
+              <th scope="row">Candidata</th>
+              <td>
+                {{ portalLabel(candidate.scope) }} ·
+                {{ candidate.externalSessionId ?? candidate.sessionId }}
+              </td>
+              <td>
+                {{ candidate.endedAt ? (candidate.endedAt | date: 'short' : '-0500') : 'Sin dato' }}
+              </td>
+              <td>
+                {{
+                  candidate.energyKwh === null || candidate.energyKwh === undefined
+                    ? 'Sin dato'
+                    : quantities.knownEnergy(candidate.energyKwh)
+                }}
+              </td>
+              <td>
+                {{
+                  candidate.deleted
+                    ? 'Dada de baja'
+                    : sessionLabel[candidate.state] || candidate.state
+                }}
+                · {{ candidate.eligible ? 'Suma' : 'No suma' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (review.status === 'PENDING') {
+      <p>Si cambian las sesiones candidatas, actualice y revise la comparación antes de decidir.</p>
+      <button matButton="tonal" type="button" [disabled]="facade.saving()" (click)="refresh()">
+        Actualizar comparación
+      </button>
+      @if (review.candidates.length === 0) {
+        <p role="status">No hay candidatas vigentes. Mantenga la revisión pendiente.</p>
+      }
+      <p>Si es duplicada, seleccione la sesión que debe conservarse como original.</p>
+      <mat-radio-group
+        aria-label="Sesión original"
+        [value]="selectedCandidate()"
+        (change)="selectedCandidate.set($event.value)"
+      >
+        @for (candidate of review.candidates; track candidate.sessionId) {
+          <mat-radio-button [value]="candidate.sessionId"
+            >{{ portalLabel(candidate.scope) }} ·
+            {{ candidate.externalSessionId ?? candidate.sessionId }}</mat-radio-button
+          >
+        }
+      </mat-radio-group>
+      <mat-form-field
+        floatLabel="always"
+        appearance="outline"
+        subscriptSizing="dynamic"
+        class="reason"
+      >
+        <mat-label>Justificación</mat-label>
+        <textarea
+          matInput
+          rows="3"
+          maxlength="500"
+          [value]="reason()"
+          (input)="reason.set($any($event.target).value)"
+        ></textarea>
+        <mat-hint>Obligatoria; hasta 500 caracteres.</mat-hint>
+      </mat-form-field>
+      <div class="actions">
+        <button
+          matButton="tonal"
+          type="button"
+          [disabled]="facade.saving() || !reason().trim() || !selectedCandidate()"
+          (click)="decide('DUPLICATE')"
+        >
+          Confirmar duplicado
+        </button>
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="facade.saving() || !reason().trim() || review.candidates.length === 0"
+          (click)="decide('DISTINCT')"
+        >
+          Son cargas distintas
+        </button>
+      </div>
+    } @else {
+      <p>
+        Decisión: {{ reviewLabel[review.status] }} · {{ review.reason }} ·
+        {{ review.decidedAt | date: 'short' : '-0500' }} · Autor:
+        {{ review.decidedBy || 'No disponible' }}
+      </p>
+    }
+  </section>
+}

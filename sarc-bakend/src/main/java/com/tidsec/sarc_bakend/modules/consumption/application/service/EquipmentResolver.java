@@ -17,6 +17,8 @@ import com.tidsec.sarc_bakend.shared.catalog.EquipmentDirectory;
 import com.tidsec.sarc_bakend.shared.catalog.EquipmentReference;
 import com.tidsec.sarc_bakend.shared.catalog.ExternalKey;
 import com.tidsec.sarc_bakend.shared.catalog.IdentityMatch;
+import com.tidsec.sarc_bakend.shared.catalog.EnerlinkIdentityMatch;
+import com.tidsec.sarc_bakend.shared.catalog.EnerlinkPortal;
 
 /**
  * Identifica el equipo del inventario de cada sesion, solo con claves confiables (PRD RF-003.7: nunca
@@ -71,6 +73,10 @@ class EquipmentResolver {
 
 	/** Una entrada por cada clave recibida, resuelta o no. */
 	Map<EquipmentLookup, Resolution> resolve(SessionSource source, Collection<EquipmentLookup> lookups) {
+		return resolve(source, "", lookups);
+	}
+
+	Map<EquipmentLookup, Resolution> resolve(SessionSource source, String scope, Collection<EquipmentLookup> lookups) {
 		Map<EquipmentLookup, Resolution> resolved = new HashMap<>();
 		List<ExternalKey> pairs = new ArrayList<>();
 		List<EquipmentLookup.BySerial> serials = new ArrayList<>();
@@ -87,10 +93,31 @@ class EquipmentResolver {
 				case EquipmentLookup.BySerial bySerial -> serials.add(bySerial);
 			}
 		}
-		directory.matchIdentities(source.platform(), pairs).forEach((key, match) -> resolved
-				.put(new EquipmentLookup.ByIdentity(key), resolution(match)));
+		EnerlinkPortal portal = source == SessionSource.ENERLINK ? canonicalPortal(scope) : null;
+		if (portal != null) {
+			directory.matchEnerlinkIdentities(portal, pairs).forEach((key, match) -> resolved
+					.put(new EquipmentLookup.ByIdentity(key), resolution(match)));
+		} else {
+			directory.matchIdentities(source.platform(), pairs).forEach((key, match) -> resolved
+					.put(new EquipmentLookup.ByIdentity(key), resolution(match)));
+		}
 		resolved.putAll(resolveSerials(source, serials));
 		return resolved;
+	}
+
+	static EnerlinkPortal canonicalPortal(String scope) {
+		try { return scope == null ? null : EnerlinkPortal.valueOf(scope); }
+		catch (IllegalArgumentException ex) { return null; }
+	}
+
+	private static Resolution resolution(EnerlinkIdentityMatch match) {
+		return switch (match.status()) {
+			case UNIQUE -> new Resolution(match.equipment(), null);
+			case AMBIGUOUS -> new Resolution(null, LinkIssue.IDENTITY_AMBIGUOUS);
+			case NOT_VERIFIED -> new Resolution(null, LinkIssue.IDENTITY_NOT_VERIFIED);
+			case NOT_REGISTERED -> new Resolution(null, LinkIssue.IDENTITY_NOT_REGISTERED);
+			case INCOMPLETE -> new Resolution(null, LinkIssue.IDENTITY_INCOMPLETE);
+		};
 	}
 
 	private static Resolution resolution(IdentityMatch match) {

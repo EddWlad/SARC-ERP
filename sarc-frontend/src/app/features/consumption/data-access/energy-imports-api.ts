@@ -11,15 +11,20 @@ export class EnergyImportsApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${API_BASE}/energy/imports`;
 
-  upload(source: SessionSource, file: File) {
+  upload(source: SessionSource, file: File, scope = '') {
     const body = new FormData();
     body.append('source', source);
     body.append('file', file);
+    if (source === 'ENERLINK') body.append('scope', scope);
     return this.http.post<ImportBatch>(this.baseUrl, body);
   }
 
-  paste(source: SessionSource, text: string) {
-    return this.http.post<ImportBatch>(`${this.baseUrl}/paste`, { source, text });
+  paste(source: SessionSource, text: string, scope = '') {
+    return this.http.post<ImportBatch>(`${this.baseUrl}/paste`, {
+      source,
+      text,
+      ...(source === 'ENERLINK' ? { scope } : {}),
+    });
   }
 
   historyRequest(page: number, size: number): HttpResourceRequest {
@@ -36,13 +41,19 @@ export class EnergyImportsApi {
     page: number,
     size: number,
     aboveThreshold?: boolean,
+    protectedRow?: boolean,
   ): HttpResourceRequest {
     const params: Record<string, string | number | boolean> = { page, size };
     if (aboveThreshold !== undefined) params['aboveThreshold'] = aboveThreshold;
+    if (protectedRow !== undefined) params['protected'] = protectedRow;
     if (classification !== '') {
       params['classification'] = classification;
     }
     return { url: `${this.batchUrl(id)}/rows`, params };
+  }
+
+  portalPreview(id: string, scope: string, version: number) {
+    return this.http.post<ImportBatch>(`${this.batchUrl(id)}/portal-preview`, { scope, version });
   }
 
   decide(id: string, rowIds: readonly string[], decision: RowDecision) {

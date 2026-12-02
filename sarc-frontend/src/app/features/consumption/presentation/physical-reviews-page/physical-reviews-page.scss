@@ -1,0 +1,60 @@
+@use '../../../../shared/ui/list-page';
+
+:host {
+  display: block;
+}
+.review-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.review-list li,
+.pagination,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sarc-space-2);
+}
+.review-list li {
+  justify-content: space-between;
+  padding: var(--sarc-space-2);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+.pagination {
+  justify-content: flex-end;
+  margin: var(--sarc-space-3) 0;
+}
+.detail {
+  margin-top: var(--sarc-space-5);
+}
+.comparison {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  text-align: left;
+}
+caption {
+  text-align: left;
+  padding: var(--sarc-space-2) 0;
+}
+th,
+td {
+  padding: var(--sarc-space-2);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+mat-radio-group {
+  display: flex;
+  flex-direction: column;
+}
+.reason {
+  display: block;
+  max-width: 42rem;
+  margin-top: var(--sarc-space-3);
+}
+.actions {
+  margin-top: var(--sarc-space-3);
+}

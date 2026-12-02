@@ -2,6 +2,7 @@ package com.tidsec.sarc_bakend.modules.consumption.api.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -19,6 +20,8 @@ public record ImportRowResponse(
 		int rowNumber,
 		@Schema(nullable = true) String externalSessionId,
 		@Schema(nullable = true) Instant startedAt,
+		@Schema(nullable = true) LocalDate declaredStartDate,
+		boolean protectedPeriod,
 		@Schema(nullable = true) Instant endedAt,
 		@Schema(nullable = true, description = "Desplazamiento UTC en minutos declarado por la fuente para el inicio")
 		Integer sourceUtcOffsetMinutes,
@@ -49,7 +52,9 @@ public record ImportRowResponse(
 	}
 
 	public static ImportRowResponse from(ImportRow row) {
-		return new ImportRowResponse(row.getId(), row.getRowNumber(), row.getExternalSessionId(), row.getStartedAt(),
+		LocalDate date = row.getDeclaredStartDate();
+		boolean protectedPeriod = date != null && !date.isBefore(LocalDate.of(2026, 7, 1)) && date.isBefore(LocalDate.of(2026, 12, 2));
+		return new ImportRowResponse(row.getId(), row.getRowNumber(), row.getExternalSessionId(), row.getStartedAt(), date, protectedPeriod,
 				row.getEndedAt(), row.getSourceUtcOffsetMinutes(), row.getSourceEndUtcOffsetMinutes(), row.getEnergyKwh(), row.getSourceSite(), row.getSourceCharger(), row.getSourceSerial(),
 				row.getSourceConnector(), row.getEquipmentId(), row.getNetwork(), row.getClassification(),
 				row.getIssues().stream().map(Issue::from).toList(), row.isNonPreferredSource(), row.requiresApproval(),

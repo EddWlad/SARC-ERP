@@ -18,6 +18,9 @@ interface ImportRowJpaRepository extends JpaRepository<ImportRow, UUID>, org.spr
 
 	List<ImportRow> findByBatchIdAndIdIn(UUID batchId, Collection<UUID> ids);
 
+	@Query("select distinct r.rowNumber from ImportRow r where r.batchId in :batchIds and r.outcome is not null")
+	List<Integer> findTerminalRowNumbers(@Param("batchIds") Collection<UUID> batchIds);
+
 	Page<ImportRow> findByBatchId(UUID batchId, Pageable pageable);
 
 	Page<ImportRow> findByBatchIdAndClassification(UUID batchId, RowClassification classification, Pageable pageable);

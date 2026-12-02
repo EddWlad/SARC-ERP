@@ -18,6 +18,7 @@ function batch(status: ImportStatus): ImportBatch {
     origin: 'FILE',
     fileName: 'wallbox.xlsx',
     checksum: 'abc',
+    lineage: { rootId: 'b-1', current: true },
     status,
     totalRows: 2,
     newRows: 2,
@@ -100,6 +101,44 @@ describe('ImportBatchFacade', () => {
     facade.reloadRows();
     await answer(`${BATCH_URL}/rows`, { content: [], page: 0, size: 50, totalElements: 0 });
     expect(facade.canConfirm()).toBe(true);
+  });
+
+  it('blocks confirmation when an Enerlink preview contains protected dates', async () => {
+    await answer(BATCH_URL, {
+      ...batch('READY'),
+      source: 'ENERLINK',
+      scope: 'AUTOEASTERN',
+      lineage: { rootId: 'b-1', current: true },
+      protectedPeriod: {
+        fromInclusive: '2026-07-01',
+        toExclusive: '2026-12-02',
+        state: 'COMPLETE',
+        blockedRowCount: 1,
+      },
+    });
+    await answer(`${BATCH_URL}/rows`, { content: [], page: 0, size: 50, totalElements: 0 });
+    expect(facade.reviewable()).toBe(true);
+    expect(facade.canConfirm()).toBe(false);
+    expect(facade.blockedReasonOverride()).toContain('período protegido');
+  });
+
+  it('makes a superseded preview read-only', async () => {
+    await answer(BATCH_URL, {
+      ...batch('READY'),
+      source: 'ENERLINK',
+      scope: 'AUTOEASTERN',
+      lineage: { rootId: 'b-1', successorId: 'b-2', current: false },
+      protectedPeriod: {
+        fromInclusive: '2026-07-01',
+        toExclusive: '2026-12-02',
+        state: 'COMPLETE',
+        blockedRowCount: 0,
+      },
+    });
+    await answer(`${BATCH_URL}/rows`, { content: [], page: 0, size: 50, totalElements: 0 });
+    expect(facade.reviewable()).toBe(false);
+    expect(facade.canConfirm()).toBe(false);
+    expect(facade.actionsAllowed()).toBe(false);
   });
 
   it('retries a transient polling failure with a growing delay', async () => {

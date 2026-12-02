@@ -90,10 +90,26 @@ public abstract class BaseImportBatch extends BaseAuditableEntity {
 		this.failureMessage = null;
 	}
 
+	/** Reintenta la lectura del mismo sucesor si todavia no fue confirmado. */
+	public void retryPreparation() {
+		if (status != ImportStatus.FAILED || confirmedAt != null) {
+			throw new BusinessRuleException("IMPORT_PREPARATION_NOT_RETRYABLE", "La preparacion no se puede reintentar");
+		}
+		this.status = ImportStatus.PARSING;
+		this.failureCode = null;
+		this.failureMessage = null;
+	}
+
 	public void complete(int appliedRows) {
 		requireStatus(ImportStatus.CONFIRMING);
 		this.appliedRows = appliedRows;
 		this.status = ImportStatus.COMPLETED;
+	}
+
+	/** Ajuste tras aplicar una fila cuya revision fisica fue resuelta posteriormente. */
+	public void recountAppliedRows(int appliedRows) {
+		if (status != ImportStatus.COMPLETED) throw new BusinessRuleException("IMPORT_NOT_COMPLETED", "El lote aun no esta completado");
+		this.appliedRows = appliedRows;
 	}
 
 	public void fail(String code, String message) {
@@ -148,6 +164,11 @@ public abstract class BaseImportBatch extends BaseAuditableEntity {
 
 	public String getChecksum() {
 		return checksum;
+	}
+
+	/** Referencia interna al original privado, para recuperar el contenido de un lote. */
+	public String getOriginalRef() {
+		return originalRef;
 	}
 
 	public ImportStatus getStatus() {

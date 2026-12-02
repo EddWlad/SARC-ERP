@@ -35,6 +35,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(SarcException.class)
 	ResponseEntity<Object> handleSarc(SarcException ex, WebRequest request) {
 		HttpStatus status = switch (ex) {
+			case InvalidRequestException _ -> HttpStatus.BAD_REQUEST;
 			case NotFoundException _ -> HttpStatus.NOT_FOUND;
 			case ConflictException _ -> HttpStatus.CONFLICT;
 			case BusinessRuleException _ -> HttpStatus.UNPROCESSABLE_CONTENT;

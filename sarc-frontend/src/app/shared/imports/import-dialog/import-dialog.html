@@ -41,7 +41,7 @@
     } @else if (data.choice; as choice) {
       <mat-form-field floatLabel="always" subscriptSizing="dynamic" appearance="outline">
         <mat-label>{{ choice.label }}</mat-label>
-        <mat-select [formField]="importForm.choice">
+        <mat-select [formField]="importForm.choice" (selectionChange)="onChoiceChange()">
           @for (option of choice.options; track option.value) {
             <mat-option [value]="option.value">{{ option.label }}</mat-option>
           }
@@ -53,6 +53,22 @@
           <mat-error>{{ error.message }}</mat-error>
         }
       </mat-form-field>
+    }
+
+    @if (!usesFileChoice() && data.secondaryChoice; as secondary) {
+      @if (model().choice === secondary.whenChoice) {
+        <mat-form-field floatLabel="always" subscriptSizing="dynamic" appearance="outline">
+          <mat-label>{{ secondary.label }}</mat-label>
+          <mat-select [formField]="importForm.secondaryChoice">
+            @for (option of secondary.options; track option.value) {
+              <mat-option [value]="option.value">{{ option.label }}</mat-option>
+            }
+          </mat-select>
+          @for (error of importForm.secondaryChoice().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+        </mat-form-field>
+      }
     }
 
     @if (mode() === 'file') {

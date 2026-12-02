@@ -2,6 +2,7 @@ package com.tidsec.sarc_bakend.modules.consumption.domain.model.batch;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -48,6 +49,12 @@ public class ImportRow {
 
 	@Column(updatable = false)
 	private Instant startedAt;
+
+	@Column(updatable = false)
+	private LocalDate declaredStartDate;
+
+	public LocalDate getDeclaredStartDate() { return declaredStartDate; }
+	public void recordDeclaredStartDate(LocalDate date) { this.declaredStartDate = date; }
 
 	@Column(updatable = false)
 	private Instant endedAt;

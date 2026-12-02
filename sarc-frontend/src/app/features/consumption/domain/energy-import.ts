@@ -8,12 +8,42 @@ import { ImportConfirmSummary } from '../../../shared/imports/import-confirm-sum
 import { SessionSource } from './consumption';
 
 /** Contrato del backend para importaciones de sesiones (PRD 3.1). */
-export type ImportBatch = ImportBatchResponse;
+export type ImportBatch = ImportBatchResponse & {
+  readonly lineage?: {
+    readonly rootId: string;
+    readonly predecessorId?: string | null;
+    readonly successorId?: string | null;
+    readonly predecessorVersion?: number | null;
+    readonly current: boolean;
+  };
+  readonly protectedPeriod?: {
+    readonly fromInclusive: string;
+    readonly toExclusive: string;
+    readonly state: string;
+    readonly blockedRowCount: number;
+  } | null;
+};
 export type ImportBatchPage = PageResultImportBatchResponse;
-export type ImportRow = ImportRowResponse;
+export type ImportRow = ImportRowResponse & {
+  readonly declaredStartDate?: string | null;
+  readonly protectedPeriod?: boolean;
+};
 export type ImportRowPage = PageResultImportRowResponse;
 export type RowClassification = ImportRow['classification'];
 export type RowOutcome = NonNullable<ImportRow['outcome']>;
+
+export const ENERLINK_PORTALS = [
+  { value: 'AUTOEASTERN', label: 'Autoeastern', hint: '' },
+  { value: 'JAC_ECUADOR', label: 'JAC Ecuador', hint: '' },
+  { value: 'KIA_ECUADOR', label: 'KIA Ecuador', hint: '' },
+] as const;
+
+export function enerlinkPortalLabel(scope: string): string {
+  return (
+    ENERLINK_PORTALS.find((portal) => portal.value === scope)?.label ??
+    (scope === '' ? 'Sin instancia (histórico)' : scope)
+  );
+}
 
 /** Decision sobre filas de la vista previa; un campo omitido no cambia esa decision. */
 export interface RowDecision {
@@ -90,7 +120,10 @@ export function classificationCount(batch: ImportBatch, classification: RowClass
  */
 export function sessionConfirmSummary(batch: ImportBatch): ImportConfirmSummary {
   return {
-    title: 'Confirmar importación de sesiones',
+    title:
+      batch.source === 'ENERLINK'
+        ? `Confirmar importación · ${enerlinkPortalLabel(batch.scope)}`
+        : 'Confirmar importación de sesiones',
     fileName: batch.fileName,
     totalRows: batch.totalRows,
     confirmLabel: 'Confirmar importación',

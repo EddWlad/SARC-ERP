@@ -24,6 +24,8 @@ export interface ImportBatchControls {
   /** Para explicar por que confirmar todavia no esta disponible. */
   readonly rowsLoading: Signal<boolean>;
   readonly rowsFailed: Signal<boolean>;
+  readonly actionsAllowed?: Signal<boolean>;
+  readonly blockedReasonOverride?: Signal<string>;
   confirm(): Promise<unknown>;
   retry(): Promise<unknown>;
   discard(): Promise<unknown>;
@@ -61,11 +63,11 @@ export class ImportBatchHeader {
   protected readonly blockedNoteId = BLOCKED_NOTE_ID;
   protected readonly canDiscard = computed(() => {
     const batch = this.state().batch();
-    return batch !== undefined && canDiscard(batch);
+    return batch !== undefined && (this.state().actionsAllowed?.() ?? true) && canDiscard(batch);
   });
   protected readonly canRetry = computed(() => {
     const batch = this.state().batch();
-    return batch !== undefined && canRetry(batch);
+    return batch !== undefined && (this.state().actionsAllowed?.() ?? true) && canRetry(batch);
   });
   /** Por que un boton de la cabecera esta deshabilitado; cadena vacia si ninguno lo esta. */
   protected readonly blockedReason = computed(() => {
@@ -86,6 +88,8 @@ export class ImportBatchHeader {
     if (state.rowsLoading()) {
       return 'Cargando las filas del lote; se puede confirmar en cuanto estén a la vista.';
     }
+    const reason = state.blockedReasonOverride?.();
+    if (reason) return reason;
     return state.canConfirm() ? '' : 'Todavía no hay filas revisables en este lote.';
   });
 

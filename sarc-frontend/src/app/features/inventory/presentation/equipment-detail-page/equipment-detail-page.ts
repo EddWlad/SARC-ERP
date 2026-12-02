@@ -43,6 +43,7 @@ import { toUpdateInput } from '../equipment-form-dialog/equipment-form';
 import { EquipmentImage } from '../equipment-image/equipment-image';
 import { EquipmentSchedule } from '../equipment-schedule/equipment-schedule';
 import { ExternalIdentities } from '../external-identities/external-identities';
+import { EnerlinkPortalIdentities } from '../enerlink-portal-identities/enerlink-portal-identities';
 import {
   ExternalIdentityDialog,
   ExternalIdentityDialogData,
@@ -109,6 +110,7 @@ const STATUS_ACTIONS: Readonly<Record<AdministrativeStatus, readonly StatusActio
     EquipmentImage,
     EquipmentSchedule,
     ExternalIdentities,
+    EnerlinkPortalIdentities,
   ],
   providers: [EquipmentDetailFacade],
   templateUrl: './equipment-detail-page.html',
