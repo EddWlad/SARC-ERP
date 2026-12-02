@@ -1,6 +1,6 @@
 # Lista de comprobaciones para publicar la Feature 014
 
-**Estado**: preparada el 2026-12-02; **nada de esto se ha ejecutado**. La publicación la solicita el responsable técnico y la aprueba el responsable del producto o su suplente en el entorno `production` ([publicar.md](../../../docs/operacion/publicar.md)). Esta lista solo ordena lo que ya está en esa guía, en [recuperar.md](../../../docs/operacion/recuperar.md) y en el [quickstart](../quickstart.md).
+**Estado al 2026-12-02.** Verificación local de `84a531b` y ensayo A5 completados. El [PR #25](https://github.com/EddWlad/SARC-ERP/pull/25) está abierto contra `main`. La publicación la solicita el responsable técnico y la aprueba el responsable del producto o su suplente en el entorno `production`. [Publicación](../../../docs/operacion/publicar.md) · [Recuperación](../../../docs/operacion/recuperar.md) · [Quickstart](../quickstart.md).
 
 **Qué publica**: importación de Consumo por instancia de Enerlink (Autoeastern, JAC Ecuador y KIA Ecuador), asociaciones verificadas por portal, protección del período [2026-07-01, 2026-12-02), revisión de coincidencia física entre portales, pausa independiente de escrituras de Consumo y la migración aditiva **V023**. Wallbox y todas las cifras y el historial de Consumo se conservan.
 
@@ -8,15 +8,22 @@
 
 | # | Comprobación | Responsable | Estado |
 |---|--------------|-------------|--------|
-| A1 | El PR de la rama `codex/014-consumo-instancias-enerlink` está revisado y se fusiona en `main` | Responsable técnico | Pendiente |
-| A2 | CI verde: backend, frontend, migraciones inmutables, dependencias, secretos y scripts de despliegue | CI | Pendiente |
-| A3 | `version-candidata.yml` genera la versión candidata (anotar su identificador) | CI | Pendiente |
-| A4 | Aceptación aislada y evidencias revisadas: [aceptación](aceptacion-aislada.md), [paridad](paridad-aislada.md), [rendimiento](rendimiento-aislado.md), [recuperación](ensayo-recuperacion.md), [revisión](revision-codigo-seguridad.md) | Responsable del producto | Pendiente |
-| A5 | **Ensayo de V023 sobre una copia restaurada de producción** en un PostgreSQL 18 desechable (sin red ni puertos, rol sin superusuario), como se hizo con V021: conteos y columnas de las tablas existentes intactos, tablas nuevas creadas, tiempo de aplicación. Usa la copia cifrada y la clave locales sin imprimirlas | Responsable técnico (requiere su autorización) | Pendiente |
-| A6 | Requisitos de `publicar.md`: prueba de recepción de avisos vigente, copia verificada de hace menos de 24 h, certificado con al menos 72 h, entorno `production` con revisores y secretos | Responsable técnico | Pendiente |
-| A7 | Ventana fuera del horario de captura y aviso a los analistas: durante la publicación las escrituras de Consumo están en pausa | Responsable del producto | Pendiente |
-| A8 | Lista de pares ACTIVO–CARGADOR por portal cotejada con el equipo físico y la fuente autorizada, lista para verificar (paso D2); sin ella las cargas nuevas quedan pendientes y aportan cero | Analista de Monitoreo | Pendiente |
-| A9 | Coordinación con la Feature 012: 014 se publica primero; 012 renumera V023 y V024 a las siguientes libres y repite su ensayo de migración | Responsable técnico | Pendiente |
+| A1 | Abrir y revisar el PR de `codex/014-consumo-instancias-enerlink` contra `main`. La fusión requiere autorización aparte. | Responsable técnico | [PR #25 abierto](https://github.com/EddWlad/SARC-ERP/pull/25). Pendiente de revisión y fusión autorizada. |
+| A2 | CI verde en backend, frontend, migraciones inmutables, dependencias, secretos y scripts de despliegue. | CI | El CI #56 pasó Backend, Frontend, Migraciones y Scripts de despliegue. Las correcciones de Dependencias y Secretos se detallan abajo. Para cerrar A2, confirmar las seis comprobaciones en el último commit. [Comprobaciones del PR #25](https://github.com/EddWlad/SARC-ERP/pull/25/checks). |
+| A3 | Registrar el identificador que genere `version-candidata.yml`. | CI | Pendiente de fusión autorizada y del CI de `main`. |
+| A4 | Revisar la [aceptación aislada](aceptacion-aislada.md), la [paridad](paridad-aislada.md), el [rendimiento](rendimiento-aislado.md), la [recuperación](ensayo-recuperacion.md) y la [revisión de código y seguridad](revision-codigo-seguridad.md). | Responsable del producto | Evidencia revisada. Pendiente de aprobación del responsable del producto. |
+| A5 | Ensayar V023 sobre una copia de producción restaurada en PostgreSQL 18 desechable. Publicar el puerto solo en `127.0.0.1`, usar un rol sin superusuario y mantener el entorno aislado de servicios externos. Comparar conteos y huellas, registrar el tiempo y las tablas nuevas, y eliminar el entorno. | Responsable técnico | **Completado.** V023 aplicada en 260 ms, con conteos y huellas iguales en las 48 tablas previas y ocho tablas nuevas vacías. Entorno eliminado. [Evidencia A5](ensayo-v023-copia-produccion.md). |
+| A6 | Requisitos de `publicar.md`: prueba de recepción de avisos vigente, copia verificada de hace menos de 24 h, certificado con al menos 72 h, entorno `production` con revisores y secretos. | Responsable técnico | Pendiente de verificación operativa. |
+| A7 | Acordar una ventana fuera del horario de captura y avisar a los analistas. Mantener la pausa de escrituras de Consumo durante la publicación. | Responsable del producto | Pendiente de agendar la ventana y dar el aviso. |
+| A8 | Cotejar los pares ACTIVO–CARGADOR por portal con el equipo físico y la fuente autorizada, para verificarlos en D2. | Analista de Monitoreo | Pendiente de cotejo de los pares reales. [Registro de primeros lotes](primeros-lotes.md). |
+| A9 | Publicar primero la 014. Después, renumerar V023 y V024 de la 012 a las siguientes libres y repetir su ensayo. | Responsable técnico | Orden confirmado. La renumeración y el ensayo de la 012 quedan para después de publicar la 014. |
+
+La revisión local partió de un árbol limpio con las 45 tareas marcadas. `git fetch origin` confirmó `origin/main` en `b1400a2` y la rama de la 014 en `84a531b`, a 13 commits de la base. Maven reportó 1.437 pruebas, 0 fallos, 0 errores y 2 omitidas del benchmark opcional. Angular pasó 833 pruebas, lint, Prettier y compilación, con un paquete inicial de 348,30 kB y cuatro avisos de presupuesto de estilos en archivos ajenos al cambio. Los tipos regenerados coinciden con los versionados. El script de migraciones inmutables pasó contra `origin/main` y V023 fue la única migración añadida.
+
+El [CI #56](https://github.com/EddWlad/SARC-ERP/actions/runs/46875585134) identificó dos bloqueos.
+
+- **Dependencias.** Pasó la revisión de dependencias nuevas del PR. OSV detectó dos vulnerabilidades ya presentes en `main`, `cross-spawn` 7.0.6 con CVSS 9,2 (GHSA-ghv9-86vm-4v8m) y `minimatch` 11.0.5 con CVSS 8,7 (GHSA-cf2h-pxjq-68xw). Se actualizaron a 7.1.0 y 11.0.7, respectivamente. La alerta de Dependabot n.º 12 sigue pendiente de cotejo. [Resultado de Dependencias](https://github.com/EddWlad/SARC-ERP/actions/runs/46875585134/job/143440769062).
+- **Secretos.** Gitleaks marcó nueve coincidencias `generic-api-key` en los commits del PR. Se verificó que cada valor se usaba como contraseña ficticia de MockMvc con Testcontainers. Las nueve pruebas generan sus contraseñas al ejecutarse. `.gitleaksignore` registra las nueve huellas con commit, archivo, regla y línea. Las comprobaciones del historial y del árbol siguen activas. [Resultado de Secretos](https://github.com/EddWlad/SARC-ERP/actions/runs/46875585134/job/143440769209).
 
 ## B. Publicación (con la pausa de Consumo activa)
 
