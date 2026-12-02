@@ -6,21 +6,25 @@
 </header>
 
 @if (facade.batchId) {
-  <p>Mostrando coincidencias de este lote. <a routerLink="/consumo/coincidencias">Ver todas</a></p>
+  <p class="batch-context">
+    Coincidencias de este lote. <a routerLink="/consumo/coincidencias">Ver todas</a>
+  </p>
 }
 
-<mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-  <mat-label>Estado de revisión</mat-label>
-  <mat-select
-    [value]="facade.status()"
-    (selectionChange)="facade.status.set($event.value); load(0)"
-  >
-    <mat-option value="PENDING">Pendientes</mat-option>
-    <mat-option value="DUPLICATE">Duplicadas</mat-option>
-    <mat-option value="DISTINCT">Cargas distintas</mat-option>
-    <mat-option value="">Todas</mat-option>
-  </mat-select>
-</mat-form-field>
+<section class="filters" aria-label="Filtros de coincidencias">
+  <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Estado de revisión</mat-label>
+    <mat-select
+      [value]="facade.status()"
+      (selectionChange)="facade.status.set($event.value); load(0)"
+    >
+      <mat-option value="PENDING">Pendientes</mat-option>
+      <mat-option value="DUPLICATE">Duplicadas</mat-option>
+      <mat-option value="DISTINCT">Cargas distintas</mat-option>
+      <mat-option value="">Todas</mat-option>
+    </mat-select>
+  </mat-form-field>
+</section>
 
 <section class="results" aria-label="Cola de coincidencias" [attr.aria-busy]="facade.loading()">
   @if (facade.loading()) {
@@ -55,25 +59,27 @@
     </ul>
   }
 </section>
-<div class="pagination">
-  <button
-    matButton
-    type="button"
-    [disabled]="facade.loading() || facade.page() === 0"
-    (click)="load(facade.page() - 1)"
-  >
-    Anterior
-  </button>
-  <span>Página {{ facade.page() + 1 }} de {{ facade.totalPages() || 1 }}</span>
-  <button
-    matButton
-    type="button"
-    [disabled]="facade.loading() || facade.page() + 1 >= facade.totalPages()"
-    (click)="load(facade.page() + 1)"
-  >
-    Siguiente
-  </button>
-</div>
+@if (facade.page() > 0 || facade.totalPages() > 1) {
+  <div class="pagination">
+    <button
+      matButton
+      type="button"
+      [disabled]="facade.loading() || facade.page() === 0"
+      (click)="load(facade.page() - 1)"
+    >
+      Anterior
+    </button>
+    <span>Página {{ facade.page() + 1 }} de {{ facade.totalPages() || 1 }}</span>
+    <button
+      matButton
+      type="button"
+      [disabled]="facade.loading() || facade.page() + 1 >= facade.totalPages()"
+      (click)="load(facade.page() + 1)"
+    >
+      Siguiente
+    </button>
+  </div>
+}
 
 @if (facade.selected(); as review) {
   <section class="detail" aria-labelledby="comparison-title">
