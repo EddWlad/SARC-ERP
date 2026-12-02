@@ -25,6 +25,7 @@ import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.ImportBatch
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.ImportBatchSuccession.Reason;
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.RowClassification;
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.session.SessionSource;
+import com.tidsec.sarc_bakend.modules.consumption.domain.policy.EnerlinkProtectedPeriod;
 import com.tidsec.sarc_bakend.modules.consumption.domain.repository.ImportBatchRepository;
 import com.tidsec.sarc_bakend.modules.consumption.domain.repository.ImportRowRepository;
 import com.tidsec.sarc_bakend.shared.audit.AuditTrail;
@@ -136,11 +137,21 @@ public class SessionImportService {
 
 	@Transactional(readOnly = true)
 	public BatchProtection protection(UUID id) {
-		var result = entityManager.createNativeQuery("select evaluation_state, protected_rows from energy_import_protection where batch_id = ?1")
-				.setParameter(1, id).getResultList();
+		// Las evaluaciones previas incluyen un día más. El rango vigente se aplica a las fechas registradas.
+		var result = entityManager.createNativeQuery("""
+				select p.evaluation_state,
+				  case when p.policy_version = ?4 then p.protected_rows
+				    else (select count(*) from energy_import_protected_row r
+				      where r.batch_id = p.batch_id and r.declared_start_date >= ?2 and r.declared_start_date < ?3)
+				  end
+				from energy_import_protection p where p.batch_id = ?1
+				""").setParameter(1, id)
+				.setParameter(2, EnerlinkProtectedPeriod.FROM_INCLUSIVE)
+				.setParameter(3, EnerlinkProtectedPeriod.TO_EXCLUSIVE)
+				.setParameter(4, EnerlinkPeriodProtection.POLICY_VERSION).getResultList();
 		if (result.isEmpty()) return null;
 		Object[] row = (Object[]) result.getFirst();
-		return new BatchProtection(EnerlinkPeriodProtection.FROM, EnerlinkPeriodProtection.TO_EXCLUSIVE,
+		return new BatchProtection(EnerlinkProtectedPeriod.FROM_INCLUSIVE, EnerlinkProtectedPeriod.TO_EXCLUSIVE,
 				(String) row[0], ((Number) row[1]).intValue());
 	}
 

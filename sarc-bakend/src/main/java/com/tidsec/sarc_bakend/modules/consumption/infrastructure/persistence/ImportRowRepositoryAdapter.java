@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.ImportRow;
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.RowClassification;
+import com.tidsec.sarc_bakend.modules.consumption.domain.policy.EnerlinkProtectedPeriod;
 import com.tidsec.sarc_bakend.modules.consumption.domain.repository.ImportRowRepository;
 import com.tidsec.sarc_bakend.shared.pagination.PageQuery;
 import com.tidsec.sarc_bakend.shared.pagination.PageResult;
@@ -79,8 +80,8 @@ class ImportRowRepositoryAdapter implements ImportRowRepository {
 			}
 			if (protectedRow != null) {
 				var day = root.<java.time.LocalDate>get("declaredStartDate");
-				var inPeriod = cb.and(cb.greaterThanOrEqualTo(day, java.time.LocalDate.of(2026, 7, 1)),
-						cb.lessThan(day, java.time.LocalDate.of(2026, 12, 2)));
+				var inPeriod = cb.and(cb.greaterThanOrEqualTo(day, EnerlinkProtectedPeriod.FROM_INCLUSIVE),
+						cb.lessThan(day, EnerlinkProtectedPeriod.TO_EXCLUSIVE));
 				conditions.add(protectedRow ? inPeriod : cb.or(cb.isNull(day), cb.not(inPeriod)));
 			}
 			return cb.and(conditions.toArray(jakarta.persistence.criteria.Predicate[]::new));

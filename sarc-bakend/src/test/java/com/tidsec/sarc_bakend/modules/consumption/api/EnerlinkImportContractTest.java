@@ -596,17 +596,17 @@ class EnerlinkImportContractTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "01-07-2026", "01-12-2026" })
+	@ValueSource(strings = { "01-07-2026", "30-11-2026" })
 	void protectedDayBlocksWholeMixedBatchEvenForInvalidRow(String day) throws Exception {
 		String report = TEXT.replace("15-06-2026", "30-06-2026")
 				+ "\t" + day + " 00:30:00\tincorrecto\tPlaza\tCarga\tCCS\tmal\n";
 		String batch = upload("AUTOEASTERN", report);
 		assertThat(jdbc.queryForObject("select declared_start_date from energy_import_row where batch_id = ? and row_number = 3",
 				java.time.LocalDate.class, UUID.fromString(batch))).isEqualTo(java.time.LocalDate.parse(
-				day.equals("01-07-2026") ? "2026-07-01" : "2026-12-01"));
+				day.equals("01-07-2026") ? "2026-07-01" : "2026-11-30"));
 		mvc.perform(get("/api/v1/energy/imports/" + batch).cookie(analyst)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.protectedPeriod.fromInclusive").value("2026-07-01"))
-				.andExpect(jsonPath("$.protectedPeriod.toExclusive").value("2026-12-02"))
+				.andExpect(jsonPath("$.protectedPeriod.toExclusive").value("2026-12-01"))
 				.andExpect(jsonPath("$.protectedPeriod.blockedRowCount").value(1));
 		mvc.perform(get("/api/v1/energy/imports/" + batch + "/rows").param("protected", "true").param("size", "1")
 				.cookie(analyst)).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
@@ -621,11 +621,41 @@ class EnerlinkImportContractTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "30-06-2026", "02-12-2026" })
+	@ValueSource(strings = { "30-06-2026", "01-12-2026", "02-12-2026" })
 	void daysOutsideProtectedIntervalRemainAllowed(String day) throws Exception {
 		String batch = upload("AUTOEASTERN", TEXT.replace("15-06-2026", day));
 		confirm(batch);
 		assertThat(jdbc.queryForObject("select count(*) from energy_session", Integer.class)).isEqualTo(1);
+	}
+
+	@Test
+	void previousEvaluationAllowsDecemberFirstAndDiscardedBatchCanBeReimported() throws Exception {
+		String report = TEXT.replace("15-06-2026", "01-12-2026");
+		String originalId = upload("AUTOEASTERN", report);
+		UUID id = UUID.fromString(originalId);
+		jdbc.update("update energy_import_protection set policy_version=1, protected_rows=1 where batch_id=?", id);
+		jdbc.update("""
+				insert into energy_import_protected_row(batch_id, row_number, declared_start_date)
+				values (?, 2, date '2026-12-01')
+				""", id);
+		mvc.perform(get("/api/v1/energy/imports/" + originalId).cookie(analyst))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.protectedPeriod.blockedRowCount").value(0));
+		mvc.perform(get("/api/v1/energy/imports/" + originalId + "/rows").cookie(analyst))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.content[0].protectedPeriod").value(false));
+		mvc.perform(get("/api/v1/energy/imports/" + originalId + "/rows").param("protected", "true").cookie(analyst))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+
+		Long version = jdbc.queryForObject("select version from energy_import_batch where id=?", Long.class, id);
+		mvc.perform(post("/api/v1/energy/imports/" + originalId + "/discard").with(xsrf()).cookie(analyst)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"version\":" + version + "}"))
+				.andExpect(status().isOk());
+		String replacement = upload("AUTOEASTERN", report);
+		assertThat(replacement).isNotEqualTo(originalId);
+		confirm(replacement);
+		assertThat(jdbc.queryForObject("select status from energy_import_batch where id=?", String.class, id))
+				.isEqualTo("DISCARDED");
+		assertThat(jdbc.queryForObject("select count(*) from energy_session where start_date=date '2026-12-01'", Integer.class))
+				.isEqualTo(1);
 	}
 	private void waitStatus(String id, String expected) throws Exception {
 		long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);

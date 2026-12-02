@@ -42,7 +42,7 @@ import com.tidsec.sarc_bakend.shared.storage.FileStorage;
 import jakarta.servlet.http.Cookie;
 
 /**
- * Contrato de la proteccion del periodo [2026-07-01, 2026-12-02) en confirmacion, reintento y vista de filas
+ * Contrato de la proteccion del periodo [2026-07-01, 2026-12-01) en confirmacion, reintento y vista de filas
  * (Feature 014, US2: FR-009 a FR-011). Los bordes y el lote mixto estan en {@code EnerlinkImportContractTest}; aqui
  * se prueban los lotes anteriores a la activacion, la precedencia entre fecha protegida y portal ausente, y el
  * recuento y la paginacion de las filas protegidas.
@@ -159,13 +159,13 @@ class EnerlinkProtectionContractTest {
 	@Test
 	void protectedRowsAreCountedFilteredAndPagedWithTheirDate() throws Exception {
 		String report = HEADER + row(8362, "30-06-2026") + row(8363, "01-07-2026") + row(8364, "15-09-2026")
-				+ row(8365, "01-12-2026") + row(8366, "02-12-2026");
+				+ row(8365, "30-11-2026") + row(8366, "01-12-2026");
 		String batch = upload("AUTOEASTERN", report);
 
 		mvc.perform(get("/api/v1/energy/imports/" + batch).cookie(analyst)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.protectedPeriod.state").value("COMPLETE"))
 				.andExpect(jsonPath("$.protectedPeriod.fromInclusive").value("2026-07-01"))
-				.andExpect(jsonPath("$.protectedPeriod.toExclusive").value("2026-12-02"))
+				.andExpect(jsonPath("$.protectedPeriod.toExclusive").value("2026-12-01"))
 				.andExpect(jsonPath("$.protectedPeriod.blockedRowCount").value(3));
 
 		mvc.perform(get("/api/v1/energy/imports/" + batch + "/rows").param("protected", "true").param("size", "2")
