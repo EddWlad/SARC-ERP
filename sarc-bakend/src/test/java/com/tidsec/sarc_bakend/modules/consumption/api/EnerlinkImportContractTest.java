@@ -383,7 +383,12 @@ class EnerlinkImportContractTest {
 		mvc.perform(patch("/api/v1/energy/sessions/" + id).with(xsrf()).cookie(analyst)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"version\":" + version + ",\"reason\":\"Corrección\",\"startedAt\":\"2027-06-15T10:00:00-05:00\"}"))
-				.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ENERGY_PHYSICAL_EDIT_REQUIRES_REVIEW"));
+				.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ENERGY_PHYSICAL_EDIT_REQUIRES_REVIEW"))
+				// El mensaje nombra la sesion con la que coincide y la salida, sin aplicar nada.
+				.andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.allOf(
+						org.hamcrest.Matchers.containsString("sesión 8362 de Autoeastern"),
+						org.hamcrest.Matchers.containsString("No se aplicó ningún cambio"),
+						org.hamcrest.Matchers.containsString("dé de baja esta sesión"))));
 		assertThat(jdbc.queryForObject("select started_at from energy_session where id=?", java.time.OffsetDateTime.class, id).toInstant())
 				.isEqualTo(java.time.Instant.parse("2027-06-15T17:00:00Z"));
 		assertThat(jdbc.queryForObject("select count(*) from energy_session_revision where session_id=?", Integer.class, id)).isZero();

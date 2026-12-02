@@ -15,7 +15,7 @@
 
 ## Observaciones (ninguna bloquea)
 
-1. **Edición individual con coincidencia física**: corregir o reasignar una sesión a un equipo que ya tiene esa lectura rechaza la operación y no la envía a la cola; es seguro (aporta cero), pero falta el flujo de resolución desde la cola. Decisión de producto.
+1. **Edición individual con coincidencia física**: se mantiene el rechazo (aporta cero y no cambia nada). Decidido el 2026-12-02: el mensaje nombra la sesión y el portal con los que coincide y las salidas (baja, corregir equipo o fechas, o importar la corrección para revisarla). Enviarla a la cola exigiría guardar la propuesta y queda fuera de esta entrega.
 2. **Período protegido fijo en código** (`EnerlinkPeriodProtection.FROM` y `TO_EXCLUSIVE`): corresponde a la especificación (`[2026-07-01, 2026-12-02)`); cambiarlo exige código y publicación. Tras el 2 de diciembre de 2026 deja de afectar a lotes nuevos con fechas posteriores, pero sigue bloqueando lotes con fechas del intervalo.
 3. **Estilo**: varios constructores y servicios nuevos agrupan varias sentencias en una línea; no afecta al comportamiento.
 4. **`applied_rows` en un lote fallido** no se recalcula (se fija al completar): comportamiento anterior a la feature, visible en la ficha de un lote parcial.

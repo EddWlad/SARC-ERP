@@ -19,6 +19,7 @@ import com.tidsec.sarc_bakend.modules.consumption.domain.repository.EnergySessio
 import com.tidsec.sarc_bakend.shared.audit.AuditTrail;
 import com.tidsec.sarc_bakend.shared.audit.ContentFingerprint;
 import com.tidsec.sarc_bakend.shared.catalog.EquipmentReference;
+import com.tidsec.sarc_bakend.shared.catalog.EnerlinkPortal;
 import com.tidsec.sarc_bakend.shared.catalog.ExternalKey;
 import com.tidsec.sarc_bakend.shared.error.ConflictException;
 
@@ -58,18 +59,35 @@ class EnergyPhysicalReviewService {
 				"La propuesta de esta sesión requiere resolver su coincidencia física");
 	}
 
-	/** Impide que una edición individual eluda la cuarentena de una nueva coincidencia. */
+	/**
+	 * Impide que una edicion individual eluda la cuarentena de una nueva coincidencia. El rechazo aporta cero y no
+	 * cambia nada; el mensaje nombra la sesion con la que coincide y las salidas (decision de producto, 2026-12-02).
+	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void requireNoNewEditMatch(EnergySession incoming, SessionReading reading, EquipmentReference equipment) {
 		if (equipment == null || reading.startedAt() == null || reading.connector() == null) return;
 		String connector = ExternalKey.normalizeComponent(reading.connector());
-		boolean matched = sessions.findByEquipmentAndStart(equipment.id(), reading.startedAt()).stream()
-				.anyMatch(candidate -> !candidate.getId().equals(incoming.getId())
+		sessions.findByEquipmentAndStart(equipment.id(), reading.startedAt()).stream()
+				.filter(candidate -> !candidate.getId().equals(incoming.getId())
 						&& !candidate.getSourceScope().equals(incoming.getSourceScope())
 						&& candidate.reading().connector() != null
-						&& ExternalKey.normalizeComponent(candidate.reading().connector()).equals(connector));
-		if (matched) throw new ConflictException("ENERGY_PHYSICAL_EDIT_REQUIRES_REVIEW",
-				"La edición coincide con una sesión de otra instancia. Importe la corrección para revisar la coincidencia.");
+						&& ExternalKey.normalizeComponent(candidate.reading().connector()).equals(connector))
+				.findFirst().ifPresent(match -> {
+					throw new ConflictException("ENERGY_PHYSICAL_EDIT_REQUIRES_REVIEW",
+							"La edición deja el mismo equipo, conector e instante de inicio que la sesión " + match.getExternalSessionId()
+									+ " de " + portalLabel(match.getSourceScope()) + ". No se aplicó ningún cambio. Si es la misma carga, "
+									+ "dé de baja esta sesión; si no, corrija el equipo o las fechas. Para que otra persona revise la "
+									+ "coincidencia, importe la corrección desde el portal de origen.");
+				});
+	}
+
+	private static String portalLabel(String scope) {
+		try {
+			return scope == null || scope.isBlank() ? "una importación anterior sin instancia" : EnerlinkPortal.valueOf(scope).label();
+		}
+		catch (IllegalArgumentException ex) {
+			return "otra instancia";
+		}
 	}
 
 	private boolean retainCore(String scope, String externalId, UUID batchId, UUID rowId, EnergySession incoming,
