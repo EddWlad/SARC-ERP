@@ -1,6 +1,6 @@
 # Comparación aislada de actualización
 
-**Estado: parcial.** Ensayo sintético de la migración; falta repetir la comparación de los endpoints de dashboard e informes con los filtros, permisos y corte definidos en el quickstart.
+**Estado: acreditada en aislado con datos sintéticos (2026-12-01); se repite en la publicación con la cohorte real.** Ver la sección «Paridad de lectura por tablero e informe».
 
 - Comando: `cd sarc-bakend && .\mvnw.cmd -B test '-Dtest=EnerlinkMigrationTest,EnerlinkImportContractTest'`.
 - Entorno: PostgreSQL 18 desechable mediante Testcontainers; Flyway actualizó desde V022 a V023.
@@ -13,3 +13,15 @@ La prueba de migración aún no acredita la paridad completa de informes archiva
 ## Actualización con 33.324 sesiones sintéticas
 
 La misma clase de prueba generó una cohorte adicional de 33.324 sesiones históricas de ámbito vacío y comparó cantidad, suma y huella de UUID antes y después de V023. El resultado fue idéntico: **33.324 sesiones y 497.865,000 kWh**. El índice parcial de candidatas quedó presente. Una ejecución aislada de la llamada Flyway V022→V023 tardó **288 ms**, en PostgreSQL 18 local sin carga; es una observación única, no una medición de rendimiento de importación ni un límite para producción. Falta la comparación de procesamiento y contención requerida por T045.
+
+## Paridad de lectura por tablero e informe (2026-12-01)
+
+- Prueba: `EnerlinkHistoricalParityTest` (5 pruebas, PostgreSQL 18 desechable con Testcontainers; `cd sarc-bakend && .\mvnw.cmd -B test '-Dtest=EnerlinkHistoricalParityTest'`).
+- Cohorte: 2.000 sesiones Enerlink de instancia vacía, en tres equipos, del 20 de junio al 3 de diciembre de 2026 (dentro y fuera del período protegido), con todos los estados (validadas, de prueba, por aprobar, pendientes de vínculo), con y sin energía y con bajas lógicas.
+- Oráculo independiente: consulta SQL de lo que ya contaba la versión publicada (`state = 'VALIDATED'`, sin baja y con equipo), con el límite superior de cada ventana excluido, como lo trata el tablero.
+- Comparación: 4 ventanas (antes del período protegido, el período protegido completo, el borde del 1 y 2 de diciembre, y todo el rango) por 4 alcances (global y cada equipo) = **16 comparaciones con diferencia de cero sesiones y cero kWh**. La ventana del período protegido incluye más de 500 sesiones oficiales.
+- Informe Excel (mismo filtro): «Sesiones», «Energía conocida (kWh)» y «Sesiones sin energía informada» coinciden con el oráculo (D10 y D11: la energía ausente no se cuenta como cero). Respuesta del informe con `Cache-Control: no-store, private`.
+- Pendientes de vínculo y por aprobar: se informan aparte y aportan cero a las cifras oficiales; solo las ven administradores y analistas.
+- Permisos: los cinco roles consultan tablero y sesiones; solo administradores y analistas ven importaciones y revisiones físicas o vinculan pendientes (los demás reciben 403).
+- Privacidad: ni la creación, ni el detalle, ni el historial de un lote exponen la referencia privada al original.
+- Límite de esta evidencia: es una comparación contra un oráculo con datos sintéticos, no contra el binario publicado sobre datos reales. El procedimiento de publicación repite la misma comparación de solo lectura con los mismos filtros y corte, antes y después de activar la versión.
