@@ -54,7 +54,7 @@ import com.tidsec.sarc_bakend.shared.storage.FileStorage;
 @Import(TestcontainersConfiguration.class)
 class EnerlinkWritePauseTest {
 	private static final Path FLAG = Path.of("target/qa014-pause-test.flag");
-	private static final String PASSWORD = "clave-prueba-014";
+	private static final String PASSWORD = UUID.randomUUID().toString();
 	private static final String TEXT = "ID\tINICIO (UTC-05:00)\tTERMINO\tACTIVO\tCARGADOR\tCONECTOR\tENERGIA CARGADA\n"
 			+ "8362\t15-06-2027 10:00:00\t\tPlaza\tCarga\tCCS\t20\n";
 	@Autowired MockMvc mvc;

@@ -65,7 +65,7 @@ import jakarta.servlet.http.Cookie;
 class EnerlinkRecoveryRehearsalTest {
 
 	private static final Path FLAG = Path.of("target/qa014-recovery-test.flag");
-	private static final String PASSWORD = "clave-prueba-014";
+	private static final String PASSWORD = UUID.randomUUID().toString();
 	private static final DateTimeFormatter SOURCE = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss");
 	private static final int HISTORICAL = 600;
 	private static final int INCOMING = 1200;

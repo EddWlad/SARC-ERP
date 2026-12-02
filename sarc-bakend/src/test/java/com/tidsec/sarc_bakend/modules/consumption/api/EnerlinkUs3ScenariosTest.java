@@ -52,7 +52,7 @@ import jakarta.servlet.http.Cookie;
 @Import(TestcontainersConfiguration.class)
 class EnerlinkUs3ScenariosTest {
 
-	private static final String PASSWORD = "clave-prueba-014";
+	private static final String PASSWORD = UUID.randomUUID().toString();
 	private static final String HEADER = "ID\tINICIO (UTC-05:00)\tTÉRMINO (UTC-05:00)\tACTIVO\tCARGADOR\tCONECTOR\tENERGIA CARGADA (kWh)\n";
 
 	@Autowired MockMvc mvc;

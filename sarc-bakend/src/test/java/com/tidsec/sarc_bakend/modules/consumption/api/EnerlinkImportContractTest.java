@@ -52,7 +52,7 @@ import com.jayway.jsonpath.JsonPath;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class EnerlinkImportContractTest {
-	private static final String PASSWORD = "clave-prueba-014";
+	private static final String PASSWORD = UUID.randomUUID().toString();
 	private static final String TEXT = "ID\tINICIO (UTC-05:00)\tTÉRMINO (UTC-05:00)\tACTIVO\tCARGADOR\tCONECTOR\tENERGIA CARGADA (kWh)\n"
 			+ "8362\t15-06-2026 10:00:00\t15-06-2026 11:00:00\tPlaza\tCarga\tCCS\t20\n";
 	@Autowired MockMvc mvc;

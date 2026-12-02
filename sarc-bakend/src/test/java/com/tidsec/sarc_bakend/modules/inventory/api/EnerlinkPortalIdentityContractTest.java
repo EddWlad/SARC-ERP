@@ -41,7 +41,7 @@ import com.tidsec.sarc_bakend.shared.catalog.ExternalKey;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class EnerlinkPortalIdentityContractTest {
-	private static final String PASSWORD = "clave-prueba-014";
+	private static final String PASSWORD = UUID.randomUUID().toString();
 	@Autowired MockMvc mvc;
 	@Autowired JdbcTemplate jdbc;
 	@Autowired UserRepository users;

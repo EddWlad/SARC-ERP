@@ -56,7 +56,7 @@ import jakarta.servlet.http.Cookie;
 @Import(TestcontainersConfiguration.class)
 class EnerlinkHistoricalParityTest {
 
-	private static final String PASSWORD = "clave-prueba-014";
+	private static final String PASSWORD = UUID.randomUUID().toString();
 	private static final String OFFICIAL = "state = 'VALIDATED' and deleted_at is null and equipment_id is not null";
 
 	@Autowired MockMvc mvc;
