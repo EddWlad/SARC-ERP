@@ -97,7 +97,7 @@
           No se pudo verificar el original completo; recupere el archivo para continuar.
         </p>
       } @else if (protection.blockedRowCount > 0) {
-        <div class="state" role="alert">
+        <div class="protected-notice" role="alert">
           <p>
             Este lote contiene
             {{ quantities.amount(protection.blockedRowCount, 'fila', 'filas') }}

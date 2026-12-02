@@ -197,4 +197,45 @@ class EnerlinkProtectionContractTest {
 
 		assertThat(sessions()).isZero();
 	}
+	@Test
+	void onlyTheFirstSheetOfAWorkbookIsReadAndItReceivesTheChosenPortal() throws Exception {
+		// La segunda hoja trae una fila del periodo protegido: no se lee, asi que no bloquea el lote (US1.3, FR-002).
+		byte[] workbook;
+		try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook();
+				var out = new java.io.ByteArrayOutputStream()) {
+			String[] header = HEADER.trim().split("	");
+			String[] allowed = row(8362, "15-06-2027").trim().split("	");
+			String[] protectedRow = row(9999, "01-07-2026").trim().split("	");
+			var first = book.createSheet("Enerlink");
+			var second = book.createSheet("Otra");
+			var headerRow = first.createRow(0);
+			var allowedRow = first.createRow(1);
+			var secondHeader = second.createRow(0);
+			var secondRow = second.createRow(1);
+			for (int c = 0; c < header.length; c++) {
+				headerRow.createCell(c).setCellValue(header[c]);
+				allowedRow.createCell(c).setCellValue(allowed[c]);
+				secondHeader.createCell(c).setCellValue(header[c]);
+				secondRow.createCell(c).setCellValue(protectedRow[c]);
+			}
+			book.write(out);
+			workbook = out.toByteArray();
+		}
+		String response = mvc.perform(multipart("/api/v1/energy/imports")
+				.file(new MockMultipartFile("file", "libro.xlsx",
+						"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", workbook))
+				.param("source", "ENERLINK").param("scope", "JAC_ECUADOR").with(xsrf()).cookie(analyst))
+				.andExpect(status().isAccepted()).andExpect(jsonPath("$.scope").value("JAC_ECUADOR")).andReturn()
+				.getResponse().getContentAsString();
+		String id = JsonPath.read(response, "$.id");
+		waitStatus(id, "READY");
+
+		mvc.perform(get("/api/v1/energy/imports/" + id).cookie(analyst)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalRows").value(1))
+				.andExpect(jsonPath("$.protectedPeriod.blockedRowCount").value(0));
+		confirm(UUID.fromString(id)).andExpect(status().isAccepted());
+		waitStatus(id, "COMPLETED");
+		assertThat(sessions()).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select source_scope from energy_session", String.class)).isEqualTo("JAC_ECUADOR");
+	}
 }
