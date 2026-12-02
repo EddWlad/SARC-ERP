@@ -13,6 +13,7 @@ import com.tidsec.sarc_bakend.modules.consumption.application.port.ParsedSession
 import com.tidsec.sarc_bakend.modules.consumption.application.port.SessionReportParser;
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.ImportBatch;
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.session.SessionSource;
+import com.tidsec.sarc_bakend.modules.consumption.domain.policy.EnerlinkProtectedPeriod;
 import com.tidsec.sarc_bakend.modules.consumption.domain.repository.ImportBatchRepository;
 import com.tidsec.sarc_bakend.shared.error.BusinessRuleException;
 import com.tidsec.sarc_bakend.shared.error.ConflictException;
@@ -24,9 +25,7 @@ import jakarta.persistence.EntityManager;
 /** Evalua el original integro, no solo las filas validas o todavia sin aplicar. */
 @Service
 class EnerlinkPeriodProtection {
-	static final LocalDate FROM = LocalDate.of(2026, 7, 1);
-	static final LocalDate TO_EXCLUSIVE = LocalDate.of(2026, 12, 2);
-	private static final int POLICY_VERSION = 1;
+	static final int POLICY_VERSION = 2;
 	private final ImportBatchRepository batches;
 	private final EnerlinkBatchOriginal original;
 	private final SessionReportParser parser;
@@ -45,7 +44,7 @@ class EnerlinkPeriodProtection {
 		void requireAllowed() {
 			if (!complete) throw new ConflictException("ENERLINK_ORIGINAL_UNVERIFIED", "No se pudo evaluar el original integro del lote");
 			if (!protectedRows.isEmpty()) throw new ConflictException("ENERLINK_PERIOD_PROTECTED",
-					"El lote contiene fechas protegidas entre el 1 de julio y el 1 de diciembre de 2026; no se aplicaron filas adicionales");
+					"El lote contiene filas del período protegido. Se bloqueó la aplicación del lote completo.");
 		}
 	}
 
@@ -59,7 +58,7 @@ class EnerlinkPeriodProtection {
 		try {
 			List<ParsedSession> parsed = parser.parse(reader.read(original.read(batch)));
 			if (parsed.isEmpty()) complete = false;
-			else protectedRows = parsed.stream().filter(row -> inPeriod(row.declaredStartDate()))
+			else protectedRows = parsed.stream().filter(row -> EnerlinkProtectedPeriod.contains(row.declaredStartDate()))
 					.map(row -> new ProtectedRow(row.rowNumber(), row.declaredStartDate())).toList();
 		} catch (BusinessRuleException | ConflictException ex) {
 			complete = false;
@@ -68,14 +67,10 @@ class EnerlinkPeriodProtection {
 		return new Result(complete, protectedRows);
 	}
 
-	static boolean inPeriod(LocalDate date) {
-		return date != null && !date.isBefore(FROM) && date.isBefore(TO_EXCLUSIVE);
-	}
-
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void recordPreview(ImportBatch batch, List<ParsedSession> parsed) {
 		if (batch.getSource() != SessionSource.ENERLINK) return;
-		List<ProtectedRow> rows = parsed.stream().filter(row -> inPeriod(row.declaredStartDate()))
+		List<ProtectedRow> rows = parsed.stream().filter(row -> EnerlinkProtectedPeriod.contains(row.declaredStartDate()))
 				.map(row -> new ProtectedRow(row.rowNumber(), row.declaredStartDate())).toList();
 		upsert(batch, true, rows);
 	}

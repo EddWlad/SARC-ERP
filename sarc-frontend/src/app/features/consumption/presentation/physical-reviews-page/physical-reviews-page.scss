@@ -3,6 +3,14 @@
 :host {
   display: block;
 }
+
+.filters {
+  --sarc-filter-columns: minmax(0, 16rem);
+}
+
+.batch-context {
+  margin: 0 0 var(--sarc-space-3);
+}
 .review-list {
   list-style: none;
   padding: 0;

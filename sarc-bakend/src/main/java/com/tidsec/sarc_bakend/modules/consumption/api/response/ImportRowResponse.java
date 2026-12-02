@@ -9,6 +9,7 @@ import java.util.UUID;
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.ImportRow;
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.RowClassification;
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.RowOutcome;
+import com.tidsec.sarc_bakend.modules.consumption.domain.policy.EnerlinkProtectedPeriod;
 import com.tidsec.sarc_bakend.shared.domain.ChargingNetwork;
 import com.tidsec.sarc_bakend.shared.importing.batch.RowIssue;
 
@@ -53,7 +54,7 @@ public record ImportRowResponse(
 
 	public static ImportRowResponse from(ImportRow row) {
 		LocalDate date = row.getDeclaredStartDate();
-		boolean protectedPeriod = date != null && !date.isBefore(LocalDate.of(2026, 7, 1)) && date.isBefore(LocalDate.of(2026, 12, 2));
+		boolean protectedPeriod = EnerlinkProtectedPeriod.contains(date);
 		return new ImportRowResponse(row.getId(), row.getRowNumber(), row.getExternalSessionId(), row.getStartedAt(), date, protectedPeriod,
 				row.getEndedAt(), row.getSourceUtcOffsetMinutes(), row.getSourceEndUtcOffsetMinutes(), row.getEnergyKwh(), row.getSourceSite(), row.getSourceCharger(), row.getSourceSerial(),
 				row.getSourceConnector(), row.getEquipmentId(), row.getNetwork(), row.getClassification(),

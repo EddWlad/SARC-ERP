@@ -19,7 +19,7 @@ Las clasificaciones vigentes de ID repetido, idéntico, corrección, «Cambian d
 
 ## Protección del período y recuperación (FR-009–011)
 
-- `protectedPeriod` incluye `fromInclusive=2026-07-01`, `toExclusive=2026-12-02`, `blockedRowCount` y estado de evaluación. Proveer filtro de filas protegidas, con paginación por número y fecha y referencia al número original si figura en un predecesor. Mostrar rango inclusivo comprensible y cómo preparar un lote con fechas admisibles.
+- `protectedPeriod` incluye `fromInclusive=2026-07-01`, `toExclusive=2026-12-01`, `blockedRowCount` y estado de evaluación. Proveer filtro de filas protegidas, con paginación por número y fecha y referencia al número original si figura en un predecesor. Mostrar rango inclusivo comprensible y cómo preparar un lote con fechas admisibles.
 - Priorizar el error de período cuando también falta portal en un lote anterior. Al fallar tras un tramo previo, informar «0 filas adicionales». El original completo gobierna, incluidas filas inválidas por otros motivos. Si no se puede verificar el original, explicar qué evidencia debe recuperarse. El contrato excluye referencias de almacenamiento privadas.
 - Errores previstos: `ENERLINK_PORTAL_REQUIRED` y `ENERLINK_PORTAL_INVALID` (400 en entrada), `ENERLINK_PERIOD_PROTECTED`, `ENERLINK_ORIGINAL_UNVERIFIED`, `IMPORT_PREVIEW_REQUIRED` e `IMPORT_BATCH_SUPERSEDED` (409 al intentar aplicar, con detalle consultable). Una pausa operativa rechaza nuevas escrituras controladas con 503. Autorización y conflictos de versión conservan su semántica.
 
