@@ -205,3 +205,16 @@ export const SOURCE_COLUMNS: Readonly<Record<SessionSource, string>> = {
   WALLBOX: 'Serial number, Charger, Session id, Start, End, Energy (kWh)',
   ENERLINK: 'ID, INICIO, TÉRMINO, ACTIVO, CARGADOR, CONECTOR, ENERGÍA CARGADA (el resto se ignora)',
 };
+
+/** «2026-12-01» pasa a «01/12/2026»: una fecha de calendario no pasa por la zona horaria del navegador. */
+export function formatIsoDate(date: string | null | undefined): string {
+  if (!date) return '—';
+  const [year, month, day] = date.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+/** El último día incluido de un intervalo que termina en una fecha exclusiva: «2026-12-02» termina el «2026-12-01». */
+export function inclusiveEnd(toExclusive: string): string {
+  const [year, month, day] = toExclusive.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
+}

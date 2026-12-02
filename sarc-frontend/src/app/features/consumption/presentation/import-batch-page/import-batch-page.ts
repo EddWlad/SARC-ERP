@@ -53,6 +53,8 @@ import {
   sessionConfirmSummary,
   enerlinkPortalLabel,
   ENERLINK_PORTALS,
+  formatIsoDate,
+  inclusiveEnd,
 } from '../../domain/energy-import';
 
 const TESTABLE: ReadonlySet<RowClassification> = new Set([
@@ -125,6 +127,16 @@ export class ImportBatchPage {
         { injector: this.injector },
       );
     });
+  }
+  protected protectedFrom(): string {
+    return formatIsoDate(this.facade.batch()?.protectedPeriod?.fromInclusive);
+  }
+  protected protectedTo(): string {
+    const to = this.facade.batch()?.protectedPeriod?.toExclusive;
+    return to ? formatIsoDate(inclusiveEnd(to)) : '—';
+  }
+  protected declaredDate(row: ImportRow): string {
+    return formatIsoDate(row.declaredStartDate);
   }
   protected isCanonicalPortal(scope: string): boolean {
     return this.portals.some((portal) => portal.value === scope);

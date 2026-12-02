@@ -97,10 +97,20 @@
           No se pudo verificar el original completo; recupere el archivo para continuar.
         </p>
       } @else if (protection.blockedRowCount > 0) {
-        <p role="alert">
-          Este lote contiene {{ protection.blockedRowCount }} filas del período protegido, del 1 de
-          julio al 1 de diciembre de 2026. No se aplicarán filas adicionales.
-        </p>
+        <div class="state" role="alert">
+          <p>
+            Este lote contiene
+            {{ quantities.amount(protection.blockedRowCount, 'fila', 'filas') }}
+            del período protegido, del
+            {{ protectedFrom() }} al {{ protectedTo() }} (ambos incluidos). No se aplicará ninguna
+            fila del lote, tampoco las que por sí solas serían válidas.
+          </p>
+          <p>
+            Filtre por «Solo protegidas» para verlas. Para continuar, prepare un lote corregido:
+            quite esas filas del archivo de Enerlink o corrija su fecha y
+            <a routerLink="/consumo/importaciones">vuelva a importarlo</a>.
+          </p>
+        </div>
       }
     }
   }
@@ -330,6 +340,9 @@
     </ng-template>
 
     <ng-template #issues let-row>
+      @if (rowOf(row).protectedPeriod) {
+        <strong class="issue">Período protegido · {{ declaredDate(rowOf(row)) }}</strong>
+      }
       @for (issue of rowOf(row).issues; track issue.code) {
         @if (issue.code === 'SESSION_VALUE_REMOVED') {
           <strong class="issue">{{ issue.message }}</strong>

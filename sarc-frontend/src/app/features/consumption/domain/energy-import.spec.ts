@@ -9,6 +9,8 @@ import {
   CLASSIFICATION_LABELS,
   ImportBatch,
   OUTCOME_LABELS,
+  formatIsoDate,
+  inclusiveEnd,
   classificationCount,
   sessionConfirmSummary,
 } from './energy-import';
@@ -148,5 +150,20 @@ describe('resumen de confirmación de una importación de sesiones', () => {
     expect(groups[0].items).toEqual([
       { label: CLASSIFICATION_LABELS.NEW, count: 5, detail: expect.any(String) },
     ]);
+  });
+});
+
+describe('fechas del período protegido', () => {
+  it('muestra la fecha de calendario sin pasar por la zona horaria', () => {
+    expect(formatIsoDate('2026-12-01')).toBe('01/12/2026');
+    expect(formatIsoDate('2026-07-01')).toBe('01/07/2026');
+    expect(formatIsoDate(null)).toBe('—');
+    expect(formatIsoDate(undefined)).toBe('—');
+  });
+
+  it('el último día incluido es el anterior al límite exclusivo', () => {
+    expect(inclusiveEnd('2026-12-02')).toBe('2026-12-01');
+    expect(inclusiveEnd('2026-03-01')).toBe('2026-02-28');
+    expect(inclusiveEnd('2027-01-01')).toBe('2026-12-31');
   });
 });
