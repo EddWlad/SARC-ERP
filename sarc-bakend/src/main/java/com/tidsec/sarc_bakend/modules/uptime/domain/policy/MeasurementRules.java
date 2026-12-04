@@ -36,11 +36,24 @@ public final class MeasurementRules {
 	 * {@code REPORTED_PERCENT} no hay Ocupado y el uptime es el porcentaje de la fuente.
 	 */
 	public record Values(BigDecimal available, BigDecimal occupied, BigDecimal fault, BigDecimal offline,
-			BigDecimal reportedPercent, UptimeBasis basis) {
+			BigDecimal reportedPercent, UptimeBasis basis, boolean statesReported) {
+
+		public Values(BigDecimal available, BigDecimal occupied, BigDecimal fault, BigDecimal offline,
+				BigDecimal reportedPercent, UptimeBasis basis) {
+			this(available, occupied, fault, offline, reportedPercent, basis, true);
+		}
 
 		public Values(BigDecimal available, BigDecimal occupied, BigDecimal fault, BigDecimal offline,
 				BigDecimal reportedPercent) {
 			this(available, occupied, fault, offline, reportedPercent, UptimeBasis.STATES);
+		}
+
+		/**
+		 * La fuente solo informo el porcentaje (Feature 012, FR-145): los cuatro estados quedan «No informado» y
+		 * nunca se completan con minutos.
+		 */
+		public static Values percentOnly(BigDecimal reportedPercent) {
+			return new Values(null, null, null, null, reportedPercent, UptimeBasis.REPORTED_PERCENT, false);
 		}
 	}
 
@@ -48,12 +61,21 @@ public final class MeasurementRules {
 	public record Assessment(Integer available, Integer occupied, Integer fault, Integer offline,
 			List<Observation> observations, BigDecimal percent, UptimeBasis basis) {
 
+		/** Solo porcentaje: sin estados y sin {@code DURATION_INVALID} (FR-145). */
+		public boolean statesNotReported() {
+			return basis == UptimeBasis.REPORTED_PERCENT && available == null && occupied == null && fault == null
+					&& offline == null && !observations.contains(Observation.DURATION_INVALID);
+		}
+
 		public boolean validatable() {
 			return observations.stream().allMatch(Observation::validatable);
 		}
 
 		/** Un valor no cupo en minutos: el original solo sobrevive en {@code source_values}. */
 		public boolean needsSourceValues() {
+			if (statesNotReported()) {
+				return false;
+			}
 			return available == null || fault == null || offline == null
 					|| (basis == UptimeBasis.STATES && occupied == null);
 		}
@@ -111,8 +133,13 @@ public final class MeasurementRules {
 			computed = UptimeFormula.percent(sum, offline);
 		}
 		if (reported != null) {
+			Observation zero = allMinutes
+					? zeroRule(reported, available, occupied, offline, durationMinutes, computed) : null;
 			if (reported.signum() < 0 || reported.compareTo(HUNDRED) > 0) {
 				observations.add(Observation.PERCENT_OUT_OF_RANGE);
+			}
+			else if (zero != null) {
+				observations.add(zero);
 			}
 			else if (computed != null && reported.subtract(computed).abs().compareTo(PERCENT_TOLERANCE) > 0) {
 				observations.add(Observation.PERCENT_MISMATCH);
@@ -141,6 +168,15 @@ public final class MeasurementRules {
 		if (durationMinutes != null && !type.isExact() && Math.abs(durationMinutes - type.nominal().toMinutes()) > TOLERANCE_MINUTES) {
 			observations.add(Observation.WINDOW_DURATION_MISMATCH);
 		}
+		if (!values.statesReported()) {
+			// Solo porcentaje: sin estados no hay suma que comparar ni minutos que completar (FR-145).
+			if (reported.signum() < 0 || reported.compareTo(HUNDRED) > 0) {
+				observations.add(Observation.PERCENT_OUT_OF_RANGE);
+			}
+			boolean presentable = observations.stream().allMatch(Observation::validatable);
+			return new Assessment(null, null, null, null, List.copyOf(observations),
+					presentable ? reported.setScale(2, RoundingMode.HALF_UP) : null, UptimeBasis.REPORTED_PERCENT);
+		}
 		if (available == null || fault == null || offline == null || values.basis()==UptimeBasis.STATES && occupied==null) {
 			observations.add(Observation.DURATION_INVALID);
 		}
@@ -156,9 +192,39 @@ public final class MeasurementRules {
 		if (reported.signum() < 0 || reported.compareTo(HUNDRED) > 0) {
 			observations.add(Observation.PERCENT_OUT_OF_RANGE);
 		}
+		else if (available != null && fault != null && offline != null) {
+			long duration = durationMinutes != null ? durationMinutes : type.nominal().toMinutes();
+			// Sin Ocupado no hay tiempo evaluado: se compara con la duracion del periodo.
+			Observation zero = zeroRule(reported, available, occupied == null ? 0 : occupied, offline, duration,
+					UptimeFormula.percent(duration, offline));
+			if (zero != null) {
+				observations.add(zero);
+			}
+		}
 		boolean presentable = observations.stream().allMatch(Observation::validatable);
 		return new Assessment(available, occupied, fault, offline, List.copyOf(observations),
                 presentable ? reported.setScale(2, RoundingMode.HALF_UP) : null, values.basis());
+	}
+
+	/**
+	 * Relaciones deterministas del 0 % (Feature 012, FR-146): 0 % informado con tiempo Disponible u Ocupado, o
+	 * Fuera de linea igual a la duracion (con el margen de la suma) y un porcentaje mayor que 0. Se evaluan solo al
+	 * registrar o corregir; las lecturas guardadas conservan sus observaciones.
+	 */
+	private static Observation zeroRule(BigDecimal reported, int available, int occupied, int offline,
+			long durationMinutes, BigDecimal computed) {
+		// Un porcentaje que cuadra con los tiempos (redondeo dentro del margen) nunca es una inconsistencia.
+		if (computed == null || reported.subtract(computed).abs().compareTo(PERCENT_TOLERANCE) <= 0) {
+			return null;
+		}
+		if (reported.signum() == 0 && (available > 0 || occupied > 0)) {
+			return Observation.ZERO_PERCENT_WITH_UPTIME_STATES;
+		}
+		if (reported.signum() > 0 && durationMinutes > 0
+				&& Math.abs(offline - durationMinutes) <= sumTolerance(durationMinutes)) {
+			return Observation.FULL_OFFLINE_WITH_PERCENT;
+		}
+		return null;
 	}
 
 	/** En periodos largos el redondeo de las horas de Enerlink se acumula: se admite el 0,02 %. */

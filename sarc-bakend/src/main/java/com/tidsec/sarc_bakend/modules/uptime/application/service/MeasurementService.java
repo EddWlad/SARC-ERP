@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.MeasurementPeriod;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.PeriodType;
+import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.TemporalPrecision;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -126,6 +127,9 @@ public class MeasurementService {
 					latest.getEquipmentCode(), latest.getConnectorTypeLabel(), confirmedBy, confirmedAt, author, now,
 					UptimeBasis.STATES);
 		}
+		if (!statesReported(command, latest)) {
+			return percentOnlyCorrection(command, measurement, latest, confirmedBy, confirmedAt, author, now);
+		}
 		// Un informe semanal sin Ocupado se corrige igual: sin Ocupado sigue valiendo el uptime informado.
 		UptimeBasis basis = latest.getUptimeBasis() == UptimeBasis.REPORTED_PERCENT && command.occupiedMinutes() == null
 				? UptimeBasis.REPORTED_PERCENT : UptimeBasis.STATES;
@@ -145,6 +149,31 @@ public class MeasurementService {
 						command.offlineMinutes(), reported, null),
 				latest.getEquipmentLabel(), latest.getEquipmentCode(), latest.getConnectorTypeLabel(), confirmedBy,
 				confirmedAt, author, now, assessment.basis());
+	}
+
+	/** Sin indicarlo, una lectura de solo porcentaje lo sigue siendo mientras no se digiten estados (FR-145). */
+	private static boolean statesReported(CorrectMeasurementCommand command, MeasurementRevision latest) {
+		if (command.statesReported() != null) {
+			return command.statesReported();
+		}
+		return latest.isStatesReported() || !command.noStates();
+	}
+
+	private RevisionData percentOnlyCorrection(CorrectMeasurementCommand command, Measurement measurement,
+			MeasurementRevision latest, UUID confirmedBy, Instant confirmedAt, UUID author, Instant now) {
+		BigDecimal reported = command.reportedPercent() == null ? latest.getReportedPercent() : command.reportedPercent();
+		if (!command.noStates() || reported == null
+				|| measurement.getTemporalPrecision() != TemporalPrecision.REFERENCE_WEEK) {
+			throw new BusinessRuleException("UPTIME_STATES_NOT_REPORTED_INVALID",
+					"Sin estados informados, registra solo el porcentaje del informe semanal, sin horario real.");
+		}
+		MeasurementRules.Assessment assessment = MeasurementRules.assess(
+				MeasurementRules.Values.percentOnly(reported), measurement.getPeriod(), command.periodType());
+		return new RevisionData(ReadingClass.MEASURED, command.periodType(), null, null, null, null, reported,
+				assessment.observations(), command.justification(), MeasurementOrigin.MANUAL, null,
+				sourceValues(null, null, null, null, reported, null), latest.getEquipmentLabel(),
+				latest.getEquipmentCode(), latest.getConnectorTypeLabel(), confirmedBy, confirmedAt, author, now,
+				UptimeBasis.REPORTED_PERCENT, false);
 	}
 
 	private static void requireAllMinutes(CorrectMeasurementCommand command, UptimeBasis basis) {
@@ -296,10 +325,13 @@ public class MeasurementService {
 	}
 
 	private RevisionData revisionData(RegisterMeasurementCommand command, MeasurableConnector connector, Instant now) {
-		MeasurementRules.Assessment assessment = MeasurementRules.assess(
-				new MeasurementRules.Values(command.availableMinutes(), command.occupiedMinutes(),
-						command.faultMinutes(), command.offlineMinutes(), command.reportedPercent()),
-				capturePeriod(command), command.periodType());
+		requireStatesNotReportedValid(command);
+		MeasurementRules.Values values = command.statesReported()
+				? new MeasurementRules.Values(command.availableMinutes(), command.occupiedMinutes(),
+						command.faultMinutes(), command.offlineMinutes(), command.reportedPercent())
+				: MeasurementRules.Values.percentOnly(command.reportedPercent());
+		MeasurementRules.Assessment assessment = MeasurementRules.assess(values, capturePeriod(command),
+				command.periodType());
 		UUID author = actor.id().orElse(null);
 		return new RevisionData(ReadingClass.MEASURED, command.periodType(), assessment.available(),
 				assessment.occupied(), assessment.fault(), assessment.offline(), command.reportedPercent(),
@@ -308,19 +340,41 @@ public class MeasurementService {
 						command.offlineMinutes(), command.reportedPercent(), command.sourceText()),
 				connector.equipmentName(), connector.assignedCode(), connector.connectorTypeName(),
 				command.exactConfirmed() ? author : null, command.exactConfirmed() ? now : null, author, now,
-				UptimeBasis.STATES);
+				assessment.basis(), command.statesReported());
+	}
+
+	/**
+	 * «Enerlink solo informó el porcentaje» (FR-145): solo en el informe semanal sin horario real, con el porcentaje y
+	 * sin ningun estado. Nunca se completan minutos desconocidos.
+	 */
+	private static void requireStatesNotReportedValid(RegisterMeasurementCommand command) {
+		if (command.statesReported()) {
+			return;
+		}
+		boolean anyState = command.availableMinutes() != null || command.occupiedMinutes() != null
+				|| command.faultMinutes() != null || command.offlineMinutes() != null;
+		if (!command.weeklyReport() || command.periodStart() != null || command.reportedPercent() == null || anyState) {
+			throw new BusinessRuleException("UPTIME_STATES_NOT_REPORTED_INVALID",
+					"Sin estados informados, registra solo el porcentaje del informe semanal, sin horario real.");
+		}
 	}
 
 	/** Conserva lo digitado tal como llego, tambien en captura manual. */
 	private static Map<String, Object> sourceValues(BigDecimal available, BigDecimal occupied, BigDecimal fault,
 			BigDecimal offline, BigDecimal reportedPercent, String sourceText) {
 		Map<String, Object> values = new HashMap<>();
-		values.put("availableMinutes", available.toPlainString());
+		if (available != null) {
+			values.put("availableMinutes", available.toPlainString());
+		}
 		if (occupied != null) {
 			values.put("occupiedMinutes", occupied.toPlainString());
 		}
-		values.put("faultMinutes", fault.toPlainString());
-		values.put("offlineMinutes", offline.toPlainString());
+		if (fault != null) {
+			values.put("faultMinutes", fault.toPlainString());
+		}
+		if (offline != null) {
+			values.put("offlineMinutes", offline.toPlainString());
+		}
 		if (reportedPercent != null) {
 			values.put("reportedPercent", reportedPercent.toPlainString());
 		}

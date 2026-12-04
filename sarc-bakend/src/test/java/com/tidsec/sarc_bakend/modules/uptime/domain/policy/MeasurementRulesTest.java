@@ -216,4 +216,106 @@ class MeasurementRulesTest {
 				PeriodType.ROLLING_7D)).isInstanceOf(BusinessRuleException.class).extracting("code")
 				.isEqualTo("UPTIME_PERCENT_REQUIRED");
 	}
+
+	// Feature 012, US5: 0 % y caidas de varias semanas (FR-140 a FR-146).
+
+	private static final long WEEK = 10080;
+
+	private static Assessment week(Values values) {
+		return MeasurementRules.assess(values, WEEK, PeriodType.ROLLING_7D);
+	}
+
+	@Test
+	void fullWeekOfflineAtZeroPercentIsCoherentAndValidatable() {
+		Assessment result = week(values("0", "0", "0", "10080", "0"));
+
+		assertThat(result.observations()).isEmpty();
+		assertThat(result.percent()).isEqualByComparingTo("0.00");
+		assertThat(result.validatable()).isTrue();
+	}
+
+	@Test
+	void twoConsecutiveFullOfflineWeeksAreAssessedAlike() {
+		assertThat(week(values("0", "0", "0", "10080", "0"))).isEqualTo(week(values("0", "0", "0", "10080", "0")));
+	}
+
+	@Test
+	void partialWeekIsCalculatedWithItsOwnTimesWithoutForcingZero() {
+		Assessment result = week(values("2880", "0", "0", "7200", null));
+
+		assertThat(result.observations()).isEmpty();
+		assertThat(result.percent()).isEqualByComparingTo("28.57");
+	}
+
+	@Test
+	void percentOnlyReadingKeepsStatesUnreportedAndIsValidatable() {
+		Assessment result = MeasurementRules.assess(Values.percentOnly(BigDecimal.ZERO), WEEK, PeriodType.ROLLING_7D);
+
+		assertThat(result.observations()).doesNotContain(Observation.DURATION_INVALID).isEmpty();
+		assertThat(result.available()).isNull();
+		assertThat(result.occupied()).isNull();
+		assertThat(result.fault()).isNull();
+		assertThat(result.offline()).isNull();
+		assertThat(result.basis()).isEqualTo(UptimeBasis.REPORTED_PERCENT);
+		assertThat(result.percent()).isEqualByComparingTo("0.00");
+		assertThat(result.validatable()).isTrue();
+		assertThat(result.needsSourceValues()).isFalse();
+	}
+
+	@Test
+	void percentOnlyReadingStillRejectsAPercentOutOfRange() {
+		assertThat(MeasurementRules.assess(Values.percentOnly(new BigDecimal("101")), WEEK, PeriodType.ROLLING_7D)
+				.observations()).containsExactly(Observation.PERCENT_OUT_OF_RANGE);
+	}
+
+	@Test
+	void zeroPercentWithAvailableTimeIsNotValidatable() {
+		Assessment result = week(values("720", "0", "0", "9360", "0"));
+
+		assertThat(result.observations()).containsExactly(Observation.ZERO_PERCENT_WITH_UPTIME_STATES);
+		assertThat(result.validatable()).isFalse();
+		assertThat(result.percent()).isNull();
+	}
+
+	@Test
+	void zeroPercentWithOccupiedTimeIsNotValidatable() {
+		assertThat(week(values("0", "60", "0", "10020", "0")).observations())
+				.containsExactly(Observation.ZERO_PERCENT_WITH_UPTIME_STATES);
+	}
+
+	@Test
+	void fullOfflineWeekWithAPositivePercentIsNotValidatable() {
+		Assessment result = week(values("0", "0", "0", "10080", "40"));
+
+		assertThat(result.observations()).containsExactly(Observation.FULL_OFFLINE_WITH_PERCENT);
+		assertThat(result.validatable()).isFalse();
+	}
+
+	@Test
+	void fullOfflineToleratesTheSumMargin() {
+		assertThat(week(values("0", "0", "1", "10079", "40")).observations())
+				.containsExactly(Observation.FULL_OFFLINE_WITH_PERCENT);
+	}
+
+	@Test
+	void aPercentThatMatchesTheTimesIsNeverAZeroInconsistency() {
+		assertThat(day(values("1", "0", "0", "1439", "0.07")).observations()).isEmpty();
+		assertThat(week(values("1", "0", "0", "10079", "0")).observations()).isEmpty();
+	}
+
+	@Test
+	void reportedBasisAppliesBothZeroRules() {
+		assertThat(MeasurementRules.assess(reported("720", "0", "9360", "0"), WEEK, PeriodType.ROLLING_7D)
+				.observations()).containsExactly(Observation.ZERO_PERCENT_WITH_UPTIME_STATES);
+		assertThat(MeasurementRules.assess(reported("0", "0", "10080", "40"), WEEK, PeriodType.ROLLING_7D)
+				.observations()).containsExactly(Observation.FULL_OFFLINE_WITH_PERCENT);
+	}
+
+	@Test
+	void existingObservationsDoNotChange() {
+		assertThat(week(values("10000", "0", "0", "80", "50")).observations())
+				.containsExactly(Observation.PERCENT_MISMATCH);
+		assertThat(day(values("1000", "0", "0", "0", null)).observations())
+				.containsExactly(Observation.SUM_BELOW_DURATION);
+	}
 }

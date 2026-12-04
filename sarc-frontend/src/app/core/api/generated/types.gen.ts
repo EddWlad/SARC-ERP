@@ -38,7 +38,7 @@ export type UptimeImportRowResponse = {
     reportedPercent?: string | null;
     classification: 'NEW' | 'IDENTICAL' | 'CONFLICT' | 'INVALID' | 'PENDING_LINK';
     issues: Array<RowIssue>;
-    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH'>;
+    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH' | 'ZERO_PERCENT_WITH_UPTIME_STATES' | 'FULL_OFFLINE_WITH_PERCENT'>;
     approved: boolean;
     justification?: string | null;
     existingMeasurementId?: string | null;
@@ -47,6 +47,7 @@ export type UptimeImportRowResponse = {
     version: number;
     temporalPrecision: 'KNOWN_RANGE' | 'REFERENCE_WEEK' | 'REQUIRES_RECONCILIATION';
     referenceWeek?: string | null;
+    statesReported: boolean;
 };
 
 export type UpdateConnectorAliasRequest = {
@@ -575,15 +576,16 @@ export type RegisterMeasurementRequest = {
     periodEnd?: string | null;
     periodType?: 'ROLLING_24H' | 'ROLLING_7D' | 'ROLLING_30D' | 'EXACT_WEEK';
     exactConfirmed?: boolean;
-    availableMinutes: number;
-    occupiedMinutes: number;
-    faultMinutes: number;
-    offlineMinutes: number;
+    availableMinutes?: number | null;
+    occupiedMinutes?: number | null;
+    faultMinutes?: number | null;
+    offlineMinutes?: number | null;
     reportedPercent?: number;
     origin: 'MANUAL' | 'BLOCK' | 'FILE' | 'PASTE';
     sourceText?: string;
     referenceWeek?: string;
     captureMode?: 'RANGE' | 'WEEKLY_REPORT';
+    statesReported?: boolean | null;
 };
 
 export type MeasurementResponse = {
@@ -607,12 +609,23 @@ export type MeasurementResponse = {
     evaluatedMinutes?: number | null;
     uptimePercent?: string | null;
     reportedPercent?: string | null;
-    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH'>;
+    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH' | 'ZERO_PERCENT_WITH_UPTIME_STATES' | 'FULL_OFFLINE_WITH_PERCENT'>;
     validatable: boolean;
     excluded: boolean;
     uptimeBasis: 'STATES' | 'REPORTED_PERCENT';
     temporalPrecision: 'KNOWN_RANGE' | 'REFERENCE_WEEK' | 'REQUIRES_RECONCILIATION';
     referenceWeek?: string | null;
+    statesReported: boolean;
+    observationDetails: Array<ObservationDetailResponse>;
+};
+
+export type ObservationDetailResponse = {
+    code: 'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH' | 'ZERO_PERCENT_WITH_UPTIME_STATES' | 'FULL_OFFLINE_WITH_PERCENT';
+    validatable: boolean;
+    field?: string | null;
+    entered?: string | null;
+    expected?: string | null;
+    message: string;
 };
 
 export type ValidateMeasurementRequest = {
@@ -657,7 +670,7 @@ export type MeasurementDetailResponse = {
     evaluatedMinutes?: number | null;
     uptimePercent?: string | null;
     factLabel: FactLabel;
-    observations?: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH'> | null;
+    observations?: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH' | 'ZERO_PERCENT_WITH_UPTIME_STATES' | 'FULL_OFFLINE_WITH_PERCENT'> | null;
     validatable?: boolean | null;
     reportedPercent?: string | null;
     justification?: string | null;
@@ -666,6 +679,8 @@ export type MeasurementDetailResponse = {
     uptimeBasis: 'STATES' | 'REPORTED_PERCENT';
     temporalPrecision: 'KNOWN_RANGE' | 'REFERENCE_WEEK' | 'REQUIRES_RECONCILIATION';
     referenceWeek?: string | null;
+    statesReported: boolean;
+    observationDetails?: Array<ObservationDetailResponse> | null;
 };
 
 export type JustifiedVersionRequest = {
@@ -684,6 +699,7 @@ export type CorrectMeasurementRequest = {
     offlineMinutes?: number;
     reportedPercent?: number;
     justification: string;
+    statesReported?: boolean | null;
 };
 
 export type BatchValidationRequest = {
@@ -2009,7 +2025,7 @@ export type Revision = {
     faultMinutes?: number | null;
     offlineMinutes?: number | null;
     uptimePercent?: string | null;
-    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH'>;
+    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH' | 'ZERO_PERCENT_WITH_UPTIME_STATES' | 'FULL_OFFLINE_WITH_PERCENT'>;
     justification?: string | null;
     origin: 'MANUAL' | 'BLOCK' | 'FILE' | 'PASTE';
     enteredBy?: string | null;

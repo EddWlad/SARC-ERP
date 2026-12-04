@@ -150,11 +150,14 @@ class UptimeImportApiTest extends UptimeImportSupport {
 	}
 
 	private static void sheet(XSSFWorkbook book, String name, String connector) {
+		sheet(book, name, new Object[] { CHARGER, connector, 99.4, 1.01, 166.5, 0 });
+	}
+
+	private static void sheet(XSSFWorkbook book, String name, Object[] values) {
 		Sheet sheet = book.createSheet(name);
 		sheet.createRow(0).createCell(0).setCellValue("Uptime 05-10-2026 00:00:00 11-10-2026 23:59:59");
 		String[] header = { "Cargador", "Conector", "Uptime (%)", "Fuera de linea (hrs)", "Disponible (hrs)",
 				"En falla (hrs)" };
-		Object[] values = { CHARGER, connector, 99.4, 1.01, 166.5, 0 };
 		Row head = sheet.createRow(2);
 		Row data = sheet.createRow(3);
 		for (int index = 0; index < header.length; index++) {
@@ -162,10 +165,40 @@ class UptimeImportApiTest extends UptimeImportSupport {
 			if (values[index] instanceof Number number) {
 				data.createCell(index).setCellValue(number.doubleValue());
 			}
-			else {
+			else if (values[index] != null) {
 				data.createCell(index).setCellValue((String) values[index]);
 			}
 		}
+	}
+
+	/** 006 FR-008 y Feature 012 FR-145: una fila con el porcentaje y sin estados queda con estados «No informado». */
+	@Test
+	void aWeeklyRowWithOnlyThePercentIsImportedWithStatesNotReported() throws Exception {
+		byte[] file;
+		try (XSSFWorkbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+			sheet(book, "Uptime Electrolineras", new Object[] { CHARGER, "Conector 1", 0, null, null, null });
+			book.write(out);
+			file = out.toByteArray();
+		}
+		String body = mvc.perform(multipart("/api/v1/uptime/imports")
+				.file(new MockMultipartFile("file", "Solo_porcentaje.xlsx", "application/octet-stream", file))
+				.param("weekStart", "2026-10-19").cookie(analyst).with(WebSessions.xsrf()))
+				.andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+		String id = JsonPath.read(body, "$.id");
+		awaitStatus(id, "READY");
+
+		rows(id).andExpect(jsonPath("$.content[0].classification").value("NEW"))
+				.andExpect(jsonPath("$.content[0].statesReported").value(false))
+				.andExpect(jsonPath("$.content[0].observations").isEmpty())
+				.andExpect(jsonPath("$.content[0].offlineMinutes").doesNotExist());
+		confirm(id, false);
+
+		Map<String, Object> revision = jdbc.queryForMap("SELECT * FROM upt_measurement_revision");
+		assertThat(revision.get("states_reported")).isEqualTo(false);
+		assertThat(revision.get("uptime_basis")).isEqualTo("REPORTED_PERCENT");
+		assertThat(revision.get("offline_minutes")).isNull();
+		assertThat(revision.get("available_minutes")).isNull();
+		assertThat((java.math.BigDecimal) revision.get("reported_percent")).isEqualByComparingTo("0");
 	}
 
 	@Test

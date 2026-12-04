@@ -83,6 +83,10 @@ public class UptimeImportRow {
 	@Column(nullable = false, length = 20)
 	private UptimeBasis uptimeBasis;
 
+	/** Falso cuando la fila solo trae el porcentaje: estados «No informado» (Feature 012, FR-145; 006 FR-008). */
+	@Column(nullable = false)
+	private boolean statesReported = true;
+
 	@Column(updatable = false, length = 100)
 	private String sourceSheet;
 
@@ -178,6 +182,7 @@ public class UptimeImportRow {
 		offlineMinutes = assessment.offline();
 		reportedPercent = percent;
 		uptimeBasis = assessment.basis();
+		statesReported = !assessment.statesNotReported();
 		observations = assessment.observations();
 	}
 
@@ -247,6 +252,7 @@ public class UptimeImportRow {
 	public String getSourceSheet() { return sourceSheet; }
 	public Integer getSourceRow() { return sourceRow; }
 	public UptimeBasis getUptimeBasis() { return uptimeBasis; }
+	public boolean isStatesReported() { return statesReported; }
 	public String getSourceCharger() { return sourceCharger; }
 	public String getSourceConnector() { return sourceConnector; }
 	public UUID getEquipmentId() { return equipmentId; }

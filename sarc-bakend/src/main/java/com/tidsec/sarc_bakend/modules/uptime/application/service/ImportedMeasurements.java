@@ -69,7 +69,7 @@ class ImportedMeasurements {
 				justification, batch.getOrigin() == ImportOrigin.FILE ? MeasurementOrigin.FILE : MeasurementOrigin.PASTE,
 				batch.getId(), row.getSourceValues(), label, connector.assignedCode(), connector.connectorTypeName(),
 				exact ? batch.getExactConfirmedBy() : null, exact ? batch.getExactConfirmedAt() : null, author,
-				clock.instant(), row.getUptimeBasis());
+				clock.instant(), row.getUptimeBasis(), row.isStatesReported());
 	}
 
 	Measurement create(UptimeImportBatch batch, UptimeImportRow row, MeasurableConnector connector, RevisionData data) {

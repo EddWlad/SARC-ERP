@@ -27,10 +27,14 @@ class UptimeTemporalEvidenceTest {
     @MockitoBean FileStorage storage;
     private static final Instant START=Instant.parse("2026-10-26T05:00:00Z");
     private UptimeTemporalEvidence.Snapshot fixture(boolean exclude) throws Exception {
-        return fixture(Feature006Fixtures.weeklyWorkbook(),exclude);
+        return fixture(Feature006Fixtures.weeklyWorkbook(),exclude,1);
     }
     private UptimeTemporalEvidence.Snapshot fixture(byte[] file,boolean exclude) throws Exception {
-        var parsed=parser.inspectSource(reader.readSheets(file)).getFirst();
+        return fixture(file,exclude,0);
+    }
+    private UptimeTemporalEvidence.Snapshot fixture(byte[] file,boolean exclude,int index) throws Exception {
+        // En el libro semanal se usa la segunda fila (100 %): la primera es un 0 % con tiempo Disponible, que la Feature 012 deja sin validar (FR-146).
+        var parsed=parser.inspectSource(reader.readSheets(file)).get(index);
         UUID batchId=UUID.randomUUID();String reference="private/"+batchId;
         when(storage.readDocument(reference)).thenReturn(file);
         var batch=UptimeImportBatch.openWeekly(batchId,MeasurementSource.ENERLINK,START,START.plusSeconds(604800),"semanal.xlsx",ContentFingerprint.sha256(file),reference);

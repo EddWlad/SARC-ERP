@@ -21,10 +21,11 @@ import jakarta.validation.constraints.Size;
 public record RegisterMeasurementRequest(@NotNull UUID connectorId, @NotNull MeasurementSource source,
 		@Schema(nullable = true) OffsetDateTime periodStart, @Schema(nullable = true) OffsetDateTime periodEnd,
 		@Schema(nullable = true) PeriodType periodType,
-		boolean exactConfirmed, @NotNull BigDecimal availableMinutes, @NotNull BigDecimal occupiedMinutes,
-		@NotNull BigDecimal faultMinutes, @NotNull BigDecimal offlineMinutes, BigDecimal reportedPercent,
+		boolean exactConfirmed, @Schema(nullable = true) BigDecimal availableMinutes,
+		@Schema(nullable = true) BigDecimal occupiedMinutes, @Schema(nullable = true) BigDecimal faultMinutes,
+		@Schema(nullable = true) BigDecimal offlineMinutes, BigDecimal reportedPercent,
 		@NotNull MeasurementOrigin origin, @Size(max = 4000) String sourceText, LocalDate referenceWeek,
-		@Schema(nullable = true) CaptureMode captureMode) {
+		@Schema(nullable = true) CaptureMode captureMode, @Schema(nullable = true) Boolean statesReported) {
 
 	/** {@code RANGE} (por defecto) es la captura de siempre; {@code WEEKLY_REPORT} es el informe semanal oficial. */
 	public enum CaptureMode {
@@ -49,11 +50,24 @@ public record RegisterMeasurementRequest(@NotNull UUID connectorId, @NotNull Mea
 		return periodStart != null && periodEnd != null && periodType != null;
 	}
 
+	/** Los cuatro tiempos son obligatorios salvo que la fuente solo haya informado el porcentaje (FR-145). */
+	@JsonIgnore
+	@Schema(hidden = true)
+	@AssertTrue(message = "Ingrese los cuatro tiempos")
+	public boolean isStatesPresent() {
+		return !reportsStates() || availableMinutes != null && occupiedMinutes != null && faultMinutes != null
+				&& offlineMinutes != null;
+	}
+
+	private boolean reportsStates() {
+		return statesReported == null || statesReported;
+	}
+
 
 	public RegisterMeasurementCommand toCommand() {
 		return new RegisterMeasurementCommand(connectorId, source, periodStart == null ? null : periodStart.toInstant(),
 				periodEnd == null ? null : periodEnd.toInstant(), weekly() ? PeriodType.ROLLING_7D : periodType,
 				exactConfirmed, availableMinutes, occupiedMinutes, faultMinutes, offlineMinutes, reportedPercent, origin,
-				sourceText, referenceWeek, weekly());
+				sourceText, referenceWeek, weekly(), reportsStates());
 	}
 }

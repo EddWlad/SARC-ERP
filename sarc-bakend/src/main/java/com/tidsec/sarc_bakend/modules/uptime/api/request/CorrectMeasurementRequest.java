@@ -14,11 +14,12 @@ import jakarta.validation.constraints.Size;
 public record CorrectMeasurementRequest(@NotNull Long version, ReadingClass readingClass,
 		@NotNull PeriodType periodType, boolean exactConfirmed, BigDecimal availableMinutes,
 		BigDecimal occupiedMinutes, BigDecimal faultMinutes, BigDecimal offlineMinutes, BigDecimal reportedPercent,
-		@NotBlank @Size(max = 500) String justification) {
+		@NotBlank @Size(max = 500) String justification,
+		@io.swagger.v3.oas.annotations.media.Schema(nullable = true) Boolean statesReported) {
 
 	public CorrectMeasurementCommand toCommand() {
 		return new CorrectMeasurementCommand(version, readingClass == null ? ReadingClass.MEASURED : readingClass,
 				periodType, exactConfirmed, availableMinutes, occupiedMinutes, faultMinutes, offlineMinutes,
-				reportedPercent, justification.strip());
+				reportedPercent, justification.strip(), statesReported);
 	}
 }

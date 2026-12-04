@@ -28,7 +28,8 @@ public record MeasurementResponse(UUID id, long version, String result, UUID con
 		@Schema(nullable = true) Long evaluatedMinutes, @Schema(nullable = true) String uptimePercent,
 		@Schema(nullable = true) String reportedPercent, List<Observation> observations, boolean validatable,
 		boolean excluded, UptimeBasis uptimeBasis, TemporalPrecision temporalPrecision,
-        @Schema(nullable=true) LocalDate referenceWeek) {
+        @Schema(nullable=true) LocalDate referenceWeek, boolean statesReported,
+		List<ObservationDetailResponse> observationDetails) {
 
 	public static MeasurementResponse from(MeasurementView view, String result) {
 		Measurement measurement = view.measurement();
@@ -41,7 +42,8 @@ public record MeasurementResponse(UUID id, long version, String result, UUID con
 				revision.getReviewState(), revision.getAvailableMinutes(), revision.getOccupiedMinutes(),
 				revision.getFaultMinutes(), revision.getOfflineMinutes(), measurement.getTemporalPrecision()==TemporalPrecision.KNOWN_RANGE?revision.evaluatedMinutes():null,
 				text(uptime(measurement,revision)), reported(revision.getReportedPercent()), revision.getObservations(),
-				revision.isValidatable(), measurement.isExcluded(), revision.getUptimeBasis(), measurement.getTemporalPrecision(), measurement.getReferenceWeek());
+				revision.isValidatable(), measurement.isExcluded(), revision.getUptimeBasis(), measurement.getTemporalPrecision(), measurement.getReferenceWeek(),
+				revision.isStatesReported(), ObservationDetailResponse.of(measurement, revision));
 	}
 
     static BigDecimal uptime(Measurement measurement,MeasurementRevision revision) {

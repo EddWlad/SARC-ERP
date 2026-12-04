@@ -65,6 +65,10 @@ public class MeasurementRevision {
 	@Column(nullable = false, updatable = false, length = 20)
 	private UptimeBasis uptimeBasis;
 
+	/** Falso cuando la fuente solo informo el porcentaje: los cuatro estados son «No informado» (Feature 012, FR-145). */
+	@Column(nullable = false, updatable = false)
+	private boolean statesReported = true;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
 	private ReviewState reviewState;
@@ -132,6 +136,7 @@ public class MeasurementRevision {
 		this.offlineMinutes = data.offlineMinutes();
 		this.reportedPercent = data.reportedPercent();
 		this.uptimeBasis = data.uptimeBasis();
+		this.statesReported = data.statesReported();
 		this.reviewState = ReviewState.PENDING;
 		this.observations = List.copyOf(data.observations());
 		this.justification = data.justification();
@@ -162,7 +167,8 @@ public class MeasurementRevision {
 	/** Misma lectura: conserva los originales que no cupieron en minutos (FR-020). */
 	public boolean sameReading(RevisionData other) {
 		return readingClass == other.readingClass() && periodType == other.periodType()
-				&& uptimeBasis == other.uptimeBasis() && Objects.equals(availableMinutes, other.availableMinutes())
+				&& uptimeBasis == other.uptimeBasis() && statesReported == other.statesReported()
+				&& Objects.equals(availableMinutes, other.availableMinutes())
 				&& Objects.equals(occupiedMinutes, other.occupiedMinutes())
 				&& Objects.equals(faultMinutes, other.faultMinutes())
 				&& Objects.equals(offlineMinutes, other.offlineMinutes()) && samePercent(other.reportedPercent())
@@ -181,7 +187,7 @@ public class MeasurementRevision {
 	}
 
 	private boolean hasMissingMinutes() {
-		return readingClass == ReadingClass.MEASURED && (availableMinutes == null || faultMinutes == null
+		return readingClass == ReadingClass.MEASURED && statesReported && (availableMinutes == null || faultMinutes == null
 				|| offlineMinutes == null || (uptimeBasis == UptimeBasis.STATES && occupiedMinutes == null));
 	}
 
@@ -264,6 +270,10 @@ public class MeasurementRevision {
 
 	public UptimeBasis getUptimeBasis() {
 		return uptimeBasis;
+	}
+
+	public boolean isStatesReported() {
+		return statesReported;
 	}
 
 	public ReviewState getReviewState() {
