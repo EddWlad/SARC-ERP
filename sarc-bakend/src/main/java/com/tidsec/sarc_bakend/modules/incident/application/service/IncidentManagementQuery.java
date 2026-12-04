@@ -37,6 +37,9 @@ import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.Ticket;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.TicketEvent;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.TicketState;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.Visit;
+import com.tidsec.sarc_bakend.modules.incident.domain.model.ticketless.TicketlessConnector;
+import com.tidsec.sarc_bakend.modules.incident.domain.model.ticketless.TicketlessIncident;
+import com.tidsec.sarc_bakend.modules.incident.domain.model.ticketless.TicketlessOutcome;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.VisitStage;
 import com.tidsec.sarc_bakend.modules.incident.domain.policy.IncidentKpiCalculator;
 import com.tidsec.sarc_bakend.modules.incident.domain.policy.IncidentKpiCalculator.EpisodeFact;
@@ -49,6 +52,7 @@ import com.tidsec.sarc_bakend.modules.incident.domain.policy.TicketStateAt;
 import com.tidsec.sarc_bakend.modules.incident.domain.policy.TicketStateAt.Span;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.CommunicationRepository;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketEventRepository;
+import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketlessIncidentRepository;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketRepository;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.VisitRepository;
 import com.tidsec.sarc_bakend.shared.catalog.IncidentAsset;
@@ -98,10 +102,11 @@ public class IncidentManagementQuery {
 	private final IncidentReportQuery base;
 	private final IncidentStaffDirectory staff;
 	private final OperatingZone zone;
+	private final TicketlessIncidentRepository ticketless;
 
 	IncidentManagementQuery(TicketRepository tickets, TicketEventRepository events, CommunicationRepository communications,
 			VisitRepository visits, ReferenceCatalog references, IncidentReportQuery base, IncidentStaffDirectory staff,
-			OperatingZone zone) {
+			OperatingZone zone, TicketlessIncidentRepository ticketless) {
 		this.tickets = tickets;
 		this.events = events;
 		this.communications = communications;
@@ -110,6 +115,7 @@ public class IncidentManagementQuery {
 		this.base = base;
 		this.staff = staff;
 		this.zone = zone;
+		this.ticketless = ticketless;
 	}
 
 	/** Los eventos que cambian una cifra: el escalamiento (referencia) y las etapas de visita. */
@@ -267,7 +273,62 @@ public class IncidentManagementQuery {
 				.collect(Collectors.toCollection(TreeSet::new)).stream().collect(Collectors.joining(", "));
 		return new ManagementData(cutOff, selection.from(), selection.to(), selection.network(), selection.elementClass(),
 				selection.incidentType(), selection.priority(), IncidentKpiCalculator.compute(facts, visitFacts, zone.zone()),
-				openAtCutOff, ticketLines, lines, eventLines, communicationLines, visitLines, versionCodes);
+				openAtCutOff, ticketLines, lines, eventLines, communicationLines, visitLines, versionCodes,
+				ticketless(selection, start, end, cutOff));
+	}
+
+	/**
+	 * Bloque sin ticket (research R6): aviso en {@code [start, end)}, existente al corte y ni anulado ni convertido en
+	 * ese momento, con los filtros de red, clase y tipo. Con filtro de prioridad vale cero.
+	 */
+	private ManagementData.Ticketless ticketless(Selection selection, Instant start, Instant end, Instant cutOff) {
+		if (selection.priority() != null) {
+			return ManagementData.Ticketless.withoutPriority();
+		}
+		List<TicketlessIncident> counted = ticketless.findReportedBetween(start, end).stream()
+				.filter(incident -> standingAt(incident, cutOff) && matches(incident, selection)).toList();
+		int resolved = (int) counted.stream().filter(incident -> incident.getOutcome() == TicketlessOutcome.RESOLVED)
+				.count();
+		Map<String, Integer> byType = new java.util.LinkedHashMap<>();
+		counted.stream().collect(Collectors.groupingBy(incident -> incident.getIncidentType().name(), Collectors.counting()))
+				.entrySet().stream()
+				.sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+				.forEach(entry -> byType.put(entry.getKey(), entry.getValue().intValue()));
+		Map<UUID, String> names = staff.namesOf(counted.stream().map(TicketlessIncident::getCreatedBy)
+				.filter(java.util.Objects::nonNull).collect(Collectors.toSet()));
+		List<ManagementData.TicketlessLine> lines = counted.stream().map(incident -> ticketlessLine(incident, names))
+				.toList();
+		return new ManagementData.Ticketless(counted.size(), resolved, counted.size() - resolved, byType,
+				ManagementData.Ticketless.NOTE, lines);
+	}
+
+	private static boolean standingAt(TicketlessIncident incident, Instant cutOff) {
+		return incident.getCreatedAt() != null && !incident.getCreatedAt().isAfter(cutOff)
+				&& (incident.getAnnulledAt() == null || incident.getAnnulledAt().isAfter(cutOff))
+				&& (incident.getConvertedAt() == null || incident.getConvertedAt().isAfter(cutOff));
+	}
+
+	private static boolean matches(TicketlessIncident incident, Selection selection) {
+		return (selection.network() == null
+				|| selection.network().equals(incident.toAffectedElement().networkAtT0()))
+				&& (selection.elementClass() == null || selection.elementClass() == incident.getElementClass())
+				&& (selection.incidentType() == null || selection.incidentType() == incident.getIncidentType());
+	}
+
+	private static ManagementData.TicketlessLine ticketlessLine(TicketlessIncident incident, Map<UUID, String> names) {
+		List<Integer> positions = incident.getConnectors().stream().map(TicketlessConnector::getPositionAtReport)
+				.sorted().toList();
+		boolean resolved = incident.getOutcome() == TicketlessOutcome.RESOLVED;
+		String detail = incident.getReportOriginDetail();
+		String origin = IncidentLabels.origin(incident.getReportOrigin())
+				+ (detail == null || detail.isBlank() ? "" : " · " + detail);
+		return new ManagementData.TicketlessLine(incident.getReportedAt(),
+				ElementLabelComposer.atReport(incident.toAffectedElement(), positions),
+				IncidentLabels.network(incident.toAffectedElement().networkAtT0()),
+				IncidentLabels.type(incident.getIncidentType()), origin, resolved,
+				resolved ? incident.getActionTaken() : null,
+				resolved ? incident.getResolutionConfirmation() : incident.getNoActionReason(),
+				resolved ? incident.getResolvedAt() : null, names.get(incident.getCreatedBy()));
 	}
 
 	private static boolean matches(Ticket ticket, Selection selection) {

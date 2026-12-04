@@ -3,6 +3,7 @@ package com.tidsec.sarc_bakend.modules.incident.application.result;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.ElementClass;
@@ -18,7 +19,7 @@ import com.tidsec.sarc_bakend.modules.incident.domain.policy.IncidentKpiCalculat
 public record ManagementData(Instant cutOff, LocalDate from, LocalDate to, String network, ElementClass elementClass,
 		IncidentType incidentType, Priority priority, Kpis kpis, int openTicketsAtCutOff, List<TicketLine> tickets,
 		List<EpisodeLine> episodes, List<EventLine> events, List<CommunicationLine> communications,
-		List<VisitLine> visits, String referenceVersions) {
+		List<VisitLine> visits, String referenceVersions, Ticketless ticketless) {
 
 	/** Un ticket con al menos un episodio en el periodo. */
 	public record TicketLine(String code, String currentState, String stateAtPeriodEnd, String elementClass,
@@ -40,6 +41,27 @@ public record ManagementData(Instant cutOff, LocalDate from, LocalDate to, Strin
 
 	public record CommunicationLine(String code, String channel, String kind, Instant sentAt, Instant recordedAt,
 			String author, boolean retroactive, boolean annulled) {
+	}
+
+	/**
+	 * Incidencias sin ticket con la hora del aviso en el periodo, segun su estado al corte (FR-116 a FR-118). Es un bloque
+	 * propio: no entra en tickets unicos, episodios ni promedios. {@code byType} va por codigo de tipo, de mayor a menor.
+	 */
+	public record Ticketless(int total, int resolved, int noActionRequired, Map<String, Integer> byType, String note,
+			List<TicketlessLine> lines) {
+
+		public static final String NOTE = "Las incidencias sin ticket no forman parte de los indicadores de tiempo de tickets.";
+		public static final String PRIORITY_NOTE = "Las incidencias sin ticket no tienen prioridad";
+
+		/** Con filtro de prioridad el bloque vale cero: una incidencia sin ticket no tiene prioridad. */
+		public static Ticketless withoutPriority() {
+			return new Ticketless(0, 0, 0, Map.of(), PRIORITY_NOTE, List.of());
+		}
+	}
+
+	/** Una fila de la hoja «Sin ticket» del Excel (contracts/reports.md §1.2). */
+	public record TicketlessLine(Instant reportedAt, String element, String network, String incidentType, String origin,
+			boolean resolved, String actionTaken, String confirmationOrReason, Instant resolvedAt, String registeredBy) {
 	}
 
 	public record VisitLine(String code, String provider, String stage, Instant at, String note, UUID visitId) {

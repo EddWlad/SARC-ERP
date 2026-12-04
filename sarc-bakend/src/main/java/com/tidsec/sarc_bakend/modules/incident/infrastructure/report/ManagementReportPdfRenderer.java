@@ -114,7 +114,9 @@ class ManagementReportPdfRenderer implements ManagementReportRenderer {
 						String.valueOf(visits.cancelledOrPostponed()), String.valueOf(visits.executed()))),
 				new float[] { 1, 1, 1, 1 });
 
-		section(pdf, "7. Detalle por ticket y episodio");
+		ticketless(pdf, data.ticketless());
+
+		section(pdf, "8. Detalle por ticket y episodio");
 		pdf.note("Marcas: R registrado · R* retroactivo · N/A no aplica · S/D sin dato · — pendiente. Los tiempos van en minutos;"
 				+ " vacío significa que falta un hito, nunca cero.");
 		if (data.episodes().isEmpty()) {
@@ -127,16 +129,33 @@ class ManagementReportPdfRenderer implements ManagementReportRenderer {
 					new float[] { 1.6f, 0.7f, 3.2f, 2.2f, 1.4f, 1.4f, 1.4f, 1.4f, 1.4f, 1.4f, 1, 1, 1, 1, 1, 2.2f });
 		}
 
-		section(pdf, "8. Fuentes externas");
+		section(pdf, "9. Fuentes externas");
 		ManagementLabels.EXTERNAL.forEach(pdf::note);
 		pdf.note("Este informe no muestra cifras de disponibilidad: no se recalculan aquí ni se presentan estimaciones como"
 				+ " oficiales.");
 
-		section(pdf, "9. Metodología");
+		section(pdf, "10. Metodología");
 		for (String note : methodology()) {
 			pdf.note(note);
 		}
 		return pdf.finish();
+	}
+
+	/** Bloque propio de las incidencias sin ticket, con su nota: no entra en los indicadores de tickets (FR-116). */
+	private static void ticketless(CorporatePdf pdf, ManagementData.Ticketless block) {
+		section(pdf, "7. Incidencias sin ticket");
+		pdf.kpis(List.of(new Kpi(ManagementLabels.TICKETLESS_TOTAL, String.valueOf(block.total())),
+				new Kpi(ManagementLabels.TICKETLESS_RESOLVED, String.valueOf(block.resolved())),
+				new Kpi(ManagementLabels.TICKETLESS_NO_ACTION, String.valueOf(block.noActionRequired()))));
+		pdf.note(ManagementLabels.TICKETLESS_TOTAL + ": " + block.total() + " · " + ManagementLabels.TICKETLESS_RESOLVED
+				+ ": " + block.resolved() + " · " + ManagementLabels.TICKETLESS_NO_ACTION + ": "
+				+ block.noActionRequired());
+		if (!block.byType().isEmpty()) {
+			pdf.table(List.of("Tipo", "Incidencias sin ticket"), block.byType().entrySet().stream()
+					.map(entry -> List.of(ManagementLabels.key("type", entry.getKey()), String.valueOf(entry.getValue())))
+					.toList(), new float[] { 6, 2 });
+		}
+		pdf.note(block.note());
 	}
 
 	/** El titulo de una seccion nunca queda solo al pie de una pagina: se reserva espacio para su primer bloque. */

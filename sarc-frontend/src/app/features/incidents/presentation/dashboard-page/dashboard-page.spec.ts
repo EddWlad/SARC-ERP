@@ -72,6 +72,21 @@ describe('DashboardPage', () => {
     expect(content).toContain('Recuperados en observación (con T3)');
   });
 
+  it('muestra las incidencias sin ticket en un bloque propio, separado de los indicadores de tiempo', async () => {
+    const fixture = setup();
+    await load(fixture);
+
+    const host = fixture.nativeElement as HTMLElement;
+    const block = host.querySelector('[aria-labelledby="ticketless-title"]') as HTMLElement;
+    const content = block.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(content).toMatch(/Incidencias sin ticket ?3/);
+    expect(content).toMatch(/Resueltas ?2/);
+    expect(content).toMatch(/Sin acción requerida ?1/);
+    expect(content).toMatch(/Conector retenido en el vehículo ?2/);
+    expect(content).toContain('no forman parte de los indicadores de tiempo de tickets');
+    expect(block.contains(host.querySelector('#times-title'))).toBe(false);
+  });
+
   it('cada promedio lleva su denominador y un periodo sin datos no se muestra como cero', async () => {
     const fixture = setup();
     await load(

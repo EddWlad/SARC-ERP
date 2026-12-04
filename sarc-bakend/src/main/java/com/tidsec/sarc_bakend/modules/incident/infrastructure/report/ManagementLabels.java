@@ -20,6 +20,9 @@ final class ManagementLabels {
 	static final String TITLE = "Gestión de incidencias";
 	static final String LEGEND = "Referencia operativa, no SLA contractual";
 	static final String NO_DATA = "Sin datos en el período";
+	static final String TICKETLESS_TOTAL = "Incidencias sin ticket";
+	static final String TICKETLESS_RESOLVED = "Resueltas";
+	static final String TICKETLESS_NO_ACTION = "Sin acción requerida";
 	static final List<String> EXTERNAL = List.of(
 			"Uptime: disponibilidad oficial validada por cargador. Consulte el módulo Uptime (/uptime).",
 			"Intermitencias: tiempo fuera de línea y disponibilidad estimada de prueba. Consulte el módulo Intermitencias"

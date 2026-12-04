@@ -20,6 +20,9 @@ public interface TicketlessIncidentRepository {
 
 	Optional<TicketlessIncident> findByClientRequestId(UUID clientRequestId);
 
+	/** Las incidencias con la hora del aviso en {@code [from, to)}, en cualquier estado: el corte se aplica despues. */
+	List<TicketlessIncident> findReportedBetween(java.time.Instant from, java.time.Instant to);
+
 	TicketlessEvent saveEvent(TicketlessEvent event);
 
 	List<TicketlessEvent> findEvents(UUID incidentId);

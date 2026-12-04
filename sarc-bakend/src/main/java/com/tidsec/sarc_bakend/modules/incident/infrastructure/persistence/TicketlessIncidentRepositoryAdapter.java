@@ -50,6 +50,11 @@ class TicketlessIncidentRepositoryAdapter implements TicketlessIncidentRepositor
 	}
 
 	@Override
+	public List<TicketlessIncident> findReportedBetween(java.time.Instant from, java.time.Instant to) {
+		return incidents.findByReportedAtGreaterThanEqualAndReportedAtLessThanOrderByReportedAtAsc(from, to);
+	}
+
+	@Override
 	public TicketlessEvent saveEvent(TicketlessEvent event) {
 		return events.save(event);
 	}
@@ -81,6 +86,9 @@ interface TicketlessIncidentJpaRepository extends JpaRepository<TicketlessIncide
 	Optional<TicketlessIncident> findForUpdateById(UUID id);
 
 	Optional<TicketlessIncident> findByClientRequestId(UUID clientRequestId);
+
+	List<TicketlessIncident> findByReportedAtGreaterThanEqualAndReportedAtLessThanOrderByReportedAtAsc(
+			java.time.Instant from, java.time.Instant to);
 }
 
 interface TicketlessEventJpaRepository extends JpaRepository<TicketlessEvent, UUID> {

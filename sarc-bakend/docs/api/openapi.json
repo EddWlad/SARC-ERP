@@ -16211,9 +16211,39 @@
           },
           "referenceVersions" : {
             "type" : "string"
+          },
+          "ticketless" : {
+            "$ref" : "#/components/schemas/IncidentTicketless"
           }
         },
-        "required" : [ "byClass", "byDay", "byEquipment", "byNetwork", "byOrigin", "byPriority", "byType", "cutOff", "deviations", "from", "measures", "openTicketsAtCutOff", "referenceVersions", "references", "repeaters", "to", "totals", "validation", "visits", "withoutReference" ]
+        "required" : [ "byClass", "byDay", "byEquipment", "byNetwork", "byOrigin", "byPriority", "byType", "cutOff", "deviations", "from", "measures", "openTicketsAtCutOff", "referenceVersions", "references", "repeaters", "ticketless", "to", "totals", "validation", "visits", "withoutReference" ]
+      },
+      "IncidentTicketless" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "resolved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "noActionRequired" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "byType" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/IncidentCount"
+            }
+          },
+          "note" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "byType", "noActionRequired", "note", "resolved", "total" ]
       },
       "IncidentTimeMeasure" : {
         "type" : "object",

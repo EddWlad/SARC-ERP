@@ -46,6 +46,16 @@ export function summaryResponse(
     visits: { requested: 2, confirmed: 1, cancelledOrPostponed: 1, executed: 1 },
     repeaters: [{ key: 'Equipo Norte', count: 4 }],
     referenceVersions: 'V1',
+    ticketless: {
+      total: 3,
+      resolved: 2,
+      noActionRequired: 1,
+      byType: [
+        { key: 'CONNECTOR_STUCK', count: 2 },
+        { key: 'CHATBOT_SERVICE_FAILURE', count: 1 },
+      ],
+      note: 'Las incidencias sin ticket no forman parte de los indicadores de tiempo de tickets.',
+    },
     ...overrides,
   };
 }

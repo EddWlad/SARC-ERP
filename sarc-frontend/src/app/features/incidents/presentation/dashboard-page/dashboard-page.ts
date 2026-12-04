@@ -214,6 +214,38 @@ type Dimension = 'type' | 'priority' | 'class' | 'origin' | 'network' | 'equipme
         </section>
       }
 
+      @if (summary.ticketless; as ticketless) {
+        <section class="panel" aria-labelledby="ticketless-title">
+          <h2 id="ticketless-title">Incidencias sin ticket</h2>
+          <ul>
+            <li class="metric-row">
+              <span>Incidencias sin ticket</span>
+              <strong>{{ ticketless.total }}</strong>
+            </li>
+            <li class="metric-row">
+              <span>Resueltas</span>
+              <strong>{{ ticketless.resolved }}</strong>
+            </li>
+            <li class="metric-row">
+              <span>Sin acción requerida</span>
+              <strong>{{ ticketless.noActionRequired }}</strong>
+            </li>
+          </ul>
+          @if (ticketless.byType.length > 0) {
+            <h3>Por tipo</h3>
+            <ul>
+              @for (item of ticketless.byType; track item.key) {
+                <li class="metric-row">
+                  <span>{{ typeLabel(item.key) }}</span>
+                  <strong>{{ item.count }}</strong>
+                </li>
+              }
+            </ul>
+          }
+          <p class="dashboard-note">{{ ticketless.note }}</p>
+        </section>
+      }
+
       <section class="panel" aria-labelledby="times-title">
         <h2 id="times-title">Indicadores de tiempo</h2>
         <div class="table-wrap">

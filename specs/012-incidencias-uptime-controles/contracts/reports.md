@@ -20,6 +20,8 @@ Regla común: tablero, PDF y Excel leen el mismo objeto de datos (`ManagementDat
 | Por tipo | `ticketless.byType[]` | tabla corta | hoja «Resumen», una fila por tipo |
 | Nota | `ticketless.note` | «Las incidencias sin ticket no forman parte de los indicadores de tiempo de tickets.» | misma nota en «Resumen» |
 
+En el PDF es la sección «7. Incidencias sin ticket», después de «6. Visitas técnicas»; las siguientes se renumeran (8 a 10).
+
 Con filtro de prioridad: valores 0 y nota «Las incidencias sin ticket no tienen prioridad».
 
 ### 1.2 Hoja «Sin ticket» del Excel [FR-118]
@@ -45,7 +47,7 @@ Tickets únicos, episodios, promedios T0–T4, denominadores, prioridades, refer
 
 ### 1.4 Huella
 
-La huella del informe archivado incluye el bloque `ticketless` y la hoja «Sin ticket». Un informe emitido antes de 012 conserva su huella; uno nuevo con el mismo período y sin incidencias sin ticket muestra el bloque con 0.
+La emisión archivada guarda, además de `rowsSha256` (sin cambios), `ticketlessCount` y `ticketlessSha256`: la huella del bloque `ticketless` y de la hoja «Sin ticket» (hora del aviso, tipo, resultado y hora de la solución). Se reconstruye con el mismo corte. Un informe emitido antes de 012 conserva su huella; uno nuevo con el mismo período y sin incidencias sin ticket muestra el bloque con 0.
 
 ---
 

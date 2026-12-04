@@ -2489,6 +2489,15 @@ export type IncidentSummaryResponse = {
     visits: IncidentVisits;
     repeaters: Array<IncidentCount>;
     referenceVersions: string;
+    ticketless: IncidentTicketless;
+};
+
+export type IncidentTicketless = {
+    total: number;
+    resolved: number;
+    noActionRequired: number;
+    byType: Array<IncidentCount>;
+    note: string;
 };
 
 export type IncidentTimeMeasure = {

@@ -256,16 +256,16 @@ description: "Lista de tareas de Feature 012: incidencias con ticket opcional, U
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T090 [P] [US6] Escribir `{INCT}/application/service/TicketlessCountsTest.java` (Testcontainers): incidencias con hora del aviso en `[from, to)`; no cuenta las anuladas o convertidas antes del corte y sí las anuladas o convertidas después; filtros de red, clase y tipo; con filtro de prioridad 0 y la nota «Las incidencias sin ticket no tienen prioridad»; invariantes `total = resolved + noActionRequired` y `Σ byType = total`
-- [ ] T091 [P] [US6] Ampliar `{INCT}/api/ManagementReportApiTest.java`: `GET /summary` con `ticketless`; PDF con «Incidencias sin ticket: 3», «Resueltas: 2», «Sin acción requerida: 1», reparto por tipo y la nota «Las incidencias sin ticket no forman parte de los indicadores de tiempo de tickets.»; Excel con las filas en «Resumen» y la hoja «Sin ticket» con las columnas de `{SPEC}/contracts/reports.md` §1.2 y tantas filas como `total`; tickets únicos, episodios, promedios T0–T4, denominadores y prioridades iguales a los de un período sin sin ticket; la huella incluye el bloque; un informe archivado antes conserva la suya
-- [ ] T092 [P] [US6] Escribir la prueba de `{FINC}/presentation/dashboard-page/dashboard-page.ts` (`dashboard-page.spec.ts`) y `{FINC}/application/dashboard-facade.spec.ts`: bloque «Incidencias sin ticket» separado de los indicadores de tiempo, con resultado, tipo y nota
+- [X] T090 [P] [US6] Escribir `{INCT}/application/service/TicketlessCountsTest.java` (Testcontainers): incidencias con hora del aviso en `[from, to)`; no cuenta las anuladas o convertidas antes del corte y sí las anuladas o convertidas después; filtros de red, clase y tipo; con filtro de prioridad 0 y la nota «Las incidencias sin ticket no tienen prioridad»; invariantes `total = resolved + noActionRequired` y `Σ byType = total`
+- [X] T091 [P] [US6] Ampliar `{INCT}/api/ManagementReportApiTest.java`: `GET /summary` con `ticketless`; PDF con «Incidencias sin ticket: 3», «Resueltas: 2», «Sin acción requerida: 1», reparto por tipo y la nota «Las incidencias sin ticket no forman parte de los indicadores de tiempo de tickets.»; Excel con las filas en «Resumen» y la hoja «Sin ticket» con las columnas de `{SPEC}/contracts/reports.md` §1.2 y tantas filas como `total`; tickets únicos, episodios, promedios T0–T4, denominadores y prioridades iguales a los de un período sin sin ticket; la huella incluye el bloque; un informe archivado antes conserva la suya
+- [X] T092 [P] [US6] Escribir la prueba de `{FINC}/presentation/dashboard-page/dashboard-page.ts` (`dashboard-page.spec.ts`) y `{FINC}/application/dashboard-facade.spec.ts`: bloque «Incidencias sin ticket» separado de los indicadores de tiempo, con resultado, tipo y nota
 
 ### Implementation for User Story 6
 
-- [ ] T093 [US6] Agregar `TicketlessCounts` a `ManagementData` y calcularlo en `{INC}/application/service/IncidentManagementQuery.java` con el mismo `cutOff` y la transacción `REPEATABLE READ`; agregar `ticketless` a `{INC}/api/response/IncidentSummaryResponse.java`. Hace pasar T090
-- [ ] T094 [US6] Modificar `{INC}/infrastructure/report/ManagementReportPdfRenderer.java` y `ManagementReportExcelRenderer.java` (bloque, nota, filas de «Resumen», hoja «Sin ticket» con `ElementLabelComposer`) y la huella del informe. Hace pasar T091
-- [ ] T095 [US6] Actualizar el contrato OpenAPI y los tipos; modificar `{FINC}/application/dashboard-facade.ts` y `{FINC}/presentation/dashboard-page/dashboard-page.ts`. Hace pasar T092
-- [ ] T096 [US6] Cierre de US6: `code-review`, evidencia en `{SPEC}/evidencias/us6.md` (A16)
+- [X] T093 [US6] Agregar `TicketlessCounts` a `ManagementData` y calcularlo en `{INC}/application/service/IncidentManagementQuery.java` con el mismo `cutOff` y la transacción `REPEATABLE READ`; agregar `ticketless` a `{INC}/api/response/IncidentSummaryResponse.java`. Hace pasar T090
+- [X] T094 [US6] Modificar `{INC}/infrastructure/report/ManagementReportPdfRenderer.java` y `ManagementReportExcelRenderer.java` (bloque, nota, filas de «Resumen», hoja «Sin ticket» con `ElementLabelComposer`) y la huella del informe. Hace pasar T091
+- [X] T095 [US6] Actualizar el contrato OpenAPI y los tipos; modificar `{FINC}/application/dashboard-facade.ts` y `{FINC}/presentation/dashboard-page/dashboard-page.ts`. Hace pasar T092
+- [X] T096 [US6] Cierre de US6: `code-review`, evidencia en `{SPEC}/evidencias/us6.md` (A16)
 
 **Checkpoint**: conteo coherente en las tres salidas.
 
