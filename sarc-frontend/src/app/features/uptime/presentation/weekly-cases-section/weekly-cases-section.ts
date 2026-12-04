@@ -220,7 +220,7 @@ const REASON_LABELS: Readonly<Record<WeeklyReason, string>> = {
                             [disabled]="facade.busy()"
                             (click)="keep(item)"
                           >
-                            Mantener provisional
+                            Dejar fuera del informe semanal
                           </button>
                         }
                       </div>
@@ -420,8 +420,8 @@ export class WeeklyCasesSection {
 
   protected async keep(item: WeeklyCaseItem): Promise<void> {
     const result = await this.ask({
-      title: 'Mantener como provisional',
-      action: 'Mantener',
+      title: 'Dejar fuera del informe semanal',
+      action: 'Dejar fuera',
       message: 'La lectura queda fuera de lo oficial y no vuelve a la revisión mientras no cambie.',
     });
     if (result) await this.facade.keepProvisional(item, result.justification);

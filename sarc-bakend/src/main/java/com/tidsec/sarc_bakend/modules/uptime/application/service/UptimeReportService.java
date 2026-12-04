@@ -194,7 +194,7 @@ public class UptimeReportService {
 	}
 
 	private static String label(PeriodType type) {
-		return type.isExact() ? "Semanas oficiales" : "Ventana provisional";
+		return type.isExact() ? "Semanas oficiales" : "Ventana de captura";
 	}
 
 	private static String equipmentName(UptimeView view, UptimeFilter filter) {

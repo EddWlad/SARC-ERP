@@ -28,7 +28,7 @@ class UptimeExcelRenderer implements UptimeReportRenderer {
 			"Procedencia", "Vía", "Horario real", "Disponible (min)", "Ocupado (min)", "Falla (min)",
 			"Fuera de línea (min)", "Método");
 	private static final String OFFICIAL = "Oficial";
-	private static final String PROVISIONAL = "PROVISIONAL";
+	private static final String CAPTURE_WINDOW = UptimeLabels.CAPTURE_WINDOW;
 
 	private final CorporateBranding branding;
 	private final DateTimeFormatter dateTime;
@@ -55,7 +55,7 @@ class UptimeExcelRenderer implements UptimeReportRenderer {
 				.sheet("Semanas oficiales", "Cifras oficiales por semana exacta",
 						List.of("Semana desde", "Uptime (%)", "Fuera de línea (h)", "Con falla (h)", "Equipos evaluados",
 								"Conectores incluidos", "Conectores evaluables"), weeks(report))
-				.sheet("Provisionales", "Ventana provisional: no es una semana oficial", PERIOD_HEADERS, provisional(report))
+				.sheet(UptimeLabels.CAPTURE_WINDOW, "Ventana móvil, aparte de las semanas oficiales", PERIOD_HEADERS, provisional(report))
 				.sheet("Por conector", "Resultado por conector, de menor a mayor uptime",
 						List.of("Período", "#", "Equipo", "Código", "Red", "Tipo", "Conector", "Uptime (%)",
 								"Fuera de línea (min)", "Con falla (min)", "Evaluado (min)"), connectors(report))
@@ -118,8 +118,8 @@ class UptimeExcelRenderer implements UptimeReportRenderer {
 			rows.addAll(block("oficial", "oficiales", report.official().kpis()));
 		}
 		if (report.provisional() != null) {
-			rows.add(List.of("Ventana provisional", UptimeLabels.of(report.provisional().periodType())));
-			rows.addAll(block("provisional", "provisionales", report.provisional().kpis()));
+			rows.add(List.of(UptimeLabels.CAPTURE_WINDOW, UptimeLabels.of(report.provisional().periodType())));
+			rows.addAll(block("de la ventana", "de la ventana", report.provisional().kpis()));
 		}
 		rows.add(List.of("Cobertura (%)", value(report.coverage()==null?null:report.coverage().percent())));
 		if (report.weeklyOfficial() != null) {
@@ -174,7 +174,7 @@ class UptimeExcelRenderer implements UptimeReportRenderer {
 			report.official().connectors().forEach(item -> rows.add(connector(OFFICIAL, item)));
 		}
 		if (report.provisional() != null) {
-			report.provisional().connectors().forEach(item -> rows.add(connector(PROVISIONAL, item)));
+			report.provisional().connectors().forEach(item -> rows.add(connector(CAPTURE_WINDOW, item)));
 		}
         report.referenceConnectors().forEach(item->rows.add(connector("Informe sin horario real / "+report.referenceReport().referenceWeek()+" / REPORT_MEAN",item)));
 		return rows;
@@ -193,7 +193,7 @@ class UptimeExcelRenderer implements UptimeReportRenderer {
 			report.official().equipment().forEach(item -> rows.add(equipment(OFFICIAL, item)));
 		}
 		if (report.provisional() != null) {
-			report.provisional().equipment().forEach(item -> rows.add(equipment(PROVISIONAL, item)));
+			report.provisional().equipment().forEach(item -> rows.add(equipment(CAPTURE_WINDOW, item)));
 		}
         report.referenceEquipment().forEach(item->rows.add(equipment("Informe sin horario real / "+report.referenceReport().referenceWeek()+" / REPORT_MEAN",item)));
 		return rows;

@@ -15,9 +15,9 @@ export type ObservationCode =
   | 'FULL_OFFLINE_WITH_PERCENT';
 
 export const PERIOD_TYPE_LABELS: Readonly<Record<PeriodType, string>> = {
-  ROLLING_24H: 'Últimas 24 horas (provisional)',
-  ROLLING_7D: 'Últimos 7 días (provisional)',
-  ROLLING_30D: 'Últimos 30 días (provisional)',
+  ROLLING_24H: 'Últimas 24 horas',
+  ROLLING_7D: 'Últimos 7 días',
+  ROLLING_30D: 'Últimos 30 días',
   EXACT_WEEK: 'Semana exacta',
 };
 
@@ -90,5 +90,5 @@ export const WEEKLY_LABELS = {
   noRealSchedule: 'Horario real no informado',
   sourceReportFile: 'Excel semanal',
   sourceCapture: 'Captura',
-  provisional: 'PROVISIONAL',
+  captureWindow: 'Ventana de captura',
 } as const;

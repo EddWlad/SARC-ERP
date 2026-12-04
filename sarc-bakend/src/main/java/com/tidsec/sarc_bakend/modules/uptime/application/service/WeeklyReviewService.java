@@ -193,7 +193,7 @@ public class WeeklyReviewService {
 						.orElse(review.candidates().get(0));
 				if (review.week() == null) {
 					throw new BusinessRuleException("UPTIME_WEEKLY_CHOICE_INVALID",
-							"Asigne primero la semana de referencia antes de mantenerla como provisional.");
+							"Asigne primero la semana de referencia antes de dejarla fuera del informe semanal.");
 				}
 				save(review, kept, DecisionAction.KEEP_PROVISIONAL, review.week(), justification, null, now);
 			}

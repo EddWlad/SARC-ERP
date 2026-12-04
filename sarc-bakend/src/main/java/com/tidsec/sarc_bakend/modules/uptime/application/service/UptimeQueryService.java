@@ -211,7 +211,7 @@ public class UptimeQueryService {
 			throw new BusinessRuleException("UPTIME_RANGE_TOO_LONG", "El rango no puede superar 366 dias.");
 		}
 		if (filter.periodKind() == Kind.PROVISIONAL && (filter.periodType() == null || filter.periodType().isExact())) {
-			throw new BusinessRuleException("UPTIME_PERIOD_TYPE_REQUIRED", "Elige el tipo de ventana provisional.");
+			throw new BusinessRuleException("UPTIME_PERIOD_TYPE_REQUIRED", "Elige el tipo de ventana.");
 		}
 		if (filter.periodKind() == Kind.OFFICIAL && filter.from() != null
 				&& (filter.from().getDayOfWeek() != DayOfWeek.MONDAY || filter.to().getDayOfWeek() != DayOfWeek.MONDAY)) {

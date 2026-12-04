@@ -15,6 +15,7 @@ import { toProblem } from '../../../core/http/problem';
 import { ReportFormat } from '../../../shared/reports/report-format';
 import { WeekOption, weekOfDay } from '../../../shared/ui/week-select/week-option';
 import { UptimeApi, UptimeFilters } from '../data-access/uptime-api';
+import { PERIOD_TYPE_LABELS, WEEKLY_LABELS } from '../domain/uptime-labels';
 
 export type { UptimeFilters };
 
@@ -86,9 +87,18 @@ export class DashboardFacade {
     const summary = this.summary();
     const official = summary?.resolvedPeriod.kind === 'OFFICIAL';
     const block = official ? summary?.official : summary?.provisional;
-    return block ? { label: official ? 'OFICIAL' : 'PROVISIONAL', ...block } : null;
+    if (!block) return null;
+    // Las ventanas de captura se nombran por su período, sin «provisional» (CC-PRD-012, 2026-12-04).
+    const type = summary?.resolvedPeriod.periodType;
+    const window = type ? PERIOD_TYPE_LABELS[type] : WEEKLY_LABELS.captureWindow;
+    return {
+      official,
+      label: official ? 'OFICIAL' : window.toUpperCase(),
+      kpiLabel: official ? 'Uptime oficial' : 'Uptime',
+      ...block,
+    };
   });
-  /** El apartado secundario: una cifra provisional nunca se mezcla con la oficial. */
+  /** El apartado secundario: la cifra de la ventana de captura nunca se mezcla con la oficial. */
   readonly secondary = computed(() => {
     const summary = this.summary();
     return summary?.resolvedPeriod.kind === 'OFFICIAL' ? (summary.provisional ?? null) : null;

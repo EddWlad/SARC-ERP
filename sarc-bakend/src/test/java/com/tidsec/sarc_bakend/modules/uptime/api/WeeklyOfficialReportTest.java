@@ -123,7 +123,7 @@ class WeeklyOfficialReportTest extends UptimeReportSupport {
 				"Calculado con los cuatro estados entregados por Enerlink", "Horario real");
 		// La captura conserva sus segundos y la lectura de solo semana lo dice.
 		assertThat(text).contains("08:00:05").contains("Horario real no informado");
-		assertThat(text).doesNotContain("PROVISIONAL · Últimos 7 días");
+		assertThat(text).doesNotContain("Últimos 7 días · Ventana de captura").doesNotContainIgnoringCase("provisional");
 	}
 
 	@Test

@@ -58,7 +58,7 @@ class UptimeReportConsistencyTest extends UptimeReportSupport {
         java.nio.file.Files.write(java.nio.file.Path.of("target/feature006-report-full.xlsx"), excel);
         java.nio.file.Files.write(java.nio.file.Path.of("target/feature006-report-full.pdf"), report(manager,"PDF"));
 		assertThat(Double.valueOf(indicator(excel, "Uptime oficial (%)"))).isEqualTo(Double.valueOf(official));
-		assertThat(Double.valueOf(indicator(excel, "Uptime provisional (%)"))).isEqualTo(Double.valueOf(provisional));
+		assertThat(Double.valueOf(indicator(excel, "Uptime de la ventana (%)"))).isEqualTo(Double.valueOf(provisional));
 		assertThat(Double.valueOf(indicator(excel, "Horas fuera de línea oficiales")))
 				.isEqualTo(Double.valueOf(offline));
 	}

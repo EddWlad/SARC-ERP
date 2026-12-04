@@ -106,7 +106,10 @@ describe('DashboardFacade', () => {
   it('rotula la cifra con el tipo y el rango real', async () => {
     await answer(summary());
 
-    expect(facade.headline()?.label).toBe('PROVISIONAL');
+    // Sin «provisional»: la ventana se nombra por su período (CC-PRD-012).
+    expect(facade.headline()?.label).toBe('ÚLTIMOS 7 DÍAS');
+    expect(facade.headline()?.kpiLabel).toBe('Uptime');
+    expect(facade.headline()?.official).toBe(false);
     expect(facade.headline()?.uptimePercent).toBe('97.29');
     expect(facade.rangeLabel()).toContain('24/10/2026');
     expect(facade.rangeLabel()).toContain('America/Guayaquil');

@@ -15,7 +15,7 @@ import com.tidsec.sarc_bakend.shared.report.CorporatePdf;
 import com.tidsec.sarc_bakend.shared.report.Kpi;
 import com.tidsec.sarc_bakend.shared.report.ReportFormat;
 
-/** PDF de disponibilidad: oficial y provisional siempre en apartados separados y rotulados. */
+/** PDF de disponibilidad: lo oficial y la ventana de captura siempre en apartados separados y rotulados. */
 @Component
 class UptimePdfRenderer implements UptimeReportRenderer {
 
@@ -46,8 +46,8 @@ class UptimePdfRenderer implements UptimeReportRenderer {
 			pdf.note(range(report.official()), 8).kpis(kpis(report.official().kpis()));
 		}
 		if (report.provisional() != null) {
-			pdf.section("PROVISIONAL · " + UptimeLabels.of(report.provisional().periodType()))
-					.note(range(report.provisional()) + ". Ventana móvil: no es una semana oficial.", 8)
+			pdf.section(UptimeLabels.of(report.provisional().periodType()) + " · " + UptimeLabels.CAPTURE_WINDOW)
+					.note(range(report.provisional()) + ". Ventana móvil, aparte de las semanas oficiales.", 8)
 					.kpis(kpis(report.provisional().kpis()));
 		}
 		weekly(pdf, report.weeklyOfficial());
@@ -62,7 +62,7 @@ class UptimePdfRenderer implements UptimeReportRenderer {
 			pdf.table(List.of("Período", "Fuera de línea (h)", "Con falla (h)"), hours, new float[] { 3, 1.5f, 1.5f });
 		}
 		results(pdf, "oficial", report.official());
-		results(pdf, "provisional", report.provisional());
+		results(pdf, "ventana de captura", report.provisional());
         coverage(pdf, report);
         if(report.referenceReport()!=null) {
             var reference=report.referenceReport();
@@ -141,7 +141,7 @@ class UptimePdfRenderer implements UptimeReportRenderer {
 			rows.add(hours("Oficial", report.official().kpis()));
 		}
 		if (report.provisional() != null) {
-			rows.add(hours("PROVISIONAL", report.provisional().kpis()));
+			rows.add(hours(UptimeLabels.of(report.provisional().periodType()), report.provisional().kpis()));
 		}
 		return rows;
 	}

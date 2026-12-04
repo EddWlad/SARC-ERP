@@ -30,7 +30,8 @@ final class UptimeLabels {
 	static final String NO_REAL_SCHEDULE = "Horario real no informado";
 	static final String SOURCE_REPORT_FILE = "Excel semanal";
 	static final String SOURCE_CAPTURE = "Captura";
-	static final String PROVISIONAL = "PROVISIONAL";
+	/** Las ventanas de 24 horas, 7 y 30 días se nombran por su período; ya no se rotulan «provisional». */
+	static final String CAPTURE_WINDOW = "Ventana de captura";
 
 	/** Los mismos rotulos por clave, para compararlos con el frontend. */
 	static final Map<String, String> WEEKLY = Map.ofEntries(Map.entry("officialReport", OFFICIAL_REPORT),
@@ -38,7 +39,7 @@ final class UptimeLabels {
 			Map.entry("derivedFromStates", DERIVED_FROM_STATES), Map.entry("noMeasurement", NO_MEASUREMENT),
 			Map.entry("inReview", IN_REVIEW), Map.entry("notReported", NOT_REPORTED),
 			Map.entry("noRealSchedule", NO_REAL_SCHEDULE), Map.entry("sourceReportFile", SOURCE_REPORT_FILE),
-			Map.entry("sourceCapture", SOURCE_CAPTURE), Map.entry("provisional", PROVISIONAL));
+			Map.entry("sourceCapture", SOURCE_CAPTURE), Map.entry("captureWindow", CAPTURE_WINDOW));
 
 	/** Orden de presentacion de la cobertura. */
 	static final List<UnitState> STATES = List.of(UnitState.VALIDATED, UnitState.PENDING_REVIEW, UnitState.NO_DATA,

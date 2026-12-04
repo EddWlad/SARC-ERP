@@ -67,7 +67,7 @@
 
   <p class="period-line">
     @if (facade.headline(); as headline) {
-      <span class="badge" [class.badge-accent]="headline.label === 'PROVISIONAL'">
+      <span class="badge" [class.badge-accent]="!headline.official">
         {{ headline.label }}
       </span>
     }
@@ -81,7 +81,7 @@
           <span class="kpi-value">
             {{ quantities.decimal(headline.uptimePercent) }}<span class="kpi-unit">%</span>
           </span>
-          <span class="kpi-label">Uptime {{ headline.label.toLowerCase() }}</span>
+          <span class="kpi-label">{{ headline.kpiLabel }}</span>
         </li>
         <li class="kpi-tile">
           <span class="kpi-value">
@@ -111,11 +111,11 @@
     </div>
   }
 
-  @if (facade.secondary(); as provisional) {
+  @if (facade.secondary(); as window) {
     <p class="dashboard-note secondary">
-      Provisional, fuera de la cifra oficial:
-      {{ quantities.percentage(provisional.uptimePercent) }} ·
-      {{ provisional.connectorsIncluded }} de {{ provisional.connectorsInScope }} conectores.
+      {{ labels.captureWindow }}, aparte de la cifra oficial:
+      {{ quantities.percentage(window.uptimePercent) }} ·
+      {{ window.connectorsIncluded }} de {{ window.connectorsInScope }} conectores.
     </p>
   }
 

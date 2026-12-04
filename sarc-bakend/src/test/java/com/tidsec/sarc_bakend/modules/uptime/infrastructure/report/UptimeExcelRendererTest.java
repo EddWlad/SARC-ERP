@@ -14,12 +14,12 @@ class UptimeExcelRendererTest {
 	@Test
 	void hasTheSevenContractSheets() throws Exception {
 		assertThat(UptimeReportSamples.sheets(render(UptimeReportSamples.full()))).containsExactly("Resumen",
-				"Semanas oficiales", "Provisionales", "Por conector", "Por equipo", "Cobertura y exclusiones", "Gráficos");
+				"Semanas oficiales", "Ventana de captura", "Por conector", "Por equipo", "Cobertura y exclusiones", "Gráficos");
 	}
 
 	@Test
 	void labelsPeriodsAndUsesCurrentNames() throws Exception {
-		assertThat(UptimeReportSamples.cells(render(UptimeReportSamples.full())).replace(',', '.')).contains("Oficial", "PROVISIONAL",
+		assertThat(UptimeReportSamples.cells(render(UptimeReportSamples.full())).replace(',', '.')).contains("Oficial", "Ventana de captura",
 				"Últimos 7 días", "Electrolinera Actual", "EL-01", "97.29", "88.1");
 	}
 

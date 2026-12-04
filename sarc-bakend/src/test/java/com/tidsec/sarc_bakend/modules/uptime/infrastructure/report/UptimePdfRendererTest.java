@@ -12,13 +12,15 @@ class UptimePdfRendererTest {
 	}
 
 	@Test
-	void separatesOfficialAndProvisionalWithLabels() throws Exception {
+	void separatesOfficialAndCaptureWindowWithLabels() throws Exception {
 		String text = render(UptimeReportSamples.full());
 
-		assertThat(text).contains("Semanas oficiales", "PROVISIONAL", "Últimos 7 días", "97,29 %", "88,10 %",
+		assertThat(text).contains("Semanas oficiales", "Últimos 7 días · Ventana de captura", "97,29 %", "88,10 %",
 				"Tendencia de semanas oficiales", "Horas fuera de línea y con falla",
 				"Cobertura y exclusiones", "Sin datos");
-		assertThat(text.indexOf("Semanas oficiales")).isLessThan(text.indexOf("PROVISIONAL"));
+		assertThat(text.indexOf("Semanas oficiales")).isLessThan(text.indexOf("Ventana de captura"));
+		// Sin «provisional» en informes nuevos (CC-PRD-012, 2026-12-04).
+		assertThat(text).doesNotContainIgnoringCase("provisional");
 	}
 
 	@Test
