@@ -24,7 +24,7 @@ Las decisiones están en [research.md](research.md) (R1 a R17); el modelo en [da
 | Aclaraciones resueltas | 5/5 integradas en la spec (sesión 2026-11-30) |
 | Checklist de calidad de la spec | 16/16; la nota desactualizada se corrige en esta etapa |
 | Contradicciones funcionales con efectos distintos para el usuario | Ninguna encontrada (ver «Revisión de contradicciones») |
-| Migración más reciente | V022; esta feature usa V023 y V024 |
+| Migración más reciente | V023 (Feature 014, Enerlink); esta feature usa V024 y V025 |
 | ADR más reciente | 0015 (`sarc-bakend/docs/adr/`); se proponen 0016 y 0017 |
 | Hooks de Spec Kit | No existe `.specify/extensions.yml`; sin hooks |
 
@@ -57,8 +57,8 @@ Sin `NEEDS CLARIFICATION`.
 | Regla | Antes del diseño | Después del diseño | Evidencia |
 |-------|------------------|--------------------|-----------|
 | I. Especificación antes del cambio | Cumple: spec 012 con escenarios y SC | Cumple | `spec.md` |
-| II. Reglas de negocio explícitas | Cumple: cada regla del plan cita su FR | Cumple: las tres reglas nuevas que surgieron del diseño (habilitación del reconocimiento, «mismo porcentaje» a dos decimales, conteo con filtro de prioridad) se agregaron a la spec como [Propuesta] en FR-126, FR-124 y FR-116. Los `CHECK` de V023/V024 solo repiten reglas de la spec | `data-model.md` §1.1, §2.1, §2.2 |
-| III. Migraciones inmutables | Cumple | Cumple: V023 y V024 nuevas y aditivas; `ck_inc_event_type` se recrea en V023 sin tocar V021 | `data-model.md` |
+| II. Reglas de negocio explícitas | Cumple: cada regla del plan cita su FR | Cumple: las tres reglas nuevas que surgieron del diseño (habilitación del reconocimiento, «mismo porcentaje» a dos decimales, conteo con filtro de prioridad) se agregaron a la spec como [Propuesta] en FR-126, FR-124 y FR-116. Los `CHECK` de V024/V025 solo repiten reglas de la spec | `data-model.md` §1.1, §2.1, §2.2 |
+| III. Migraciones inmutables | Cumple | Cumple: V024 y V025 nuevas y aditivas; `ck_inc_event_type` se recrea en V024 sin tocar V021 | `data-model.md` |
 | D06 continuidad del conector | No aplica cambios | Cumple: los pares conector-semana usan el UUID de la posición | R8 |
 | D07 reemplazo | No aplica cambios | Cumple: el alcance usa la regla vigente de 005 | — |
 | D09 hojas del Excel | Excepción vigente del informe semanal | Cumple: la importación no cambia; solo se reconoce lo ya importado | R8 |
@@ -78,7 +78,7 @@ specs/012-incidencias-uptime-controles/
 ├── spec.md
 ├── plan.md                         # este archivo
 ├── research.md                     # R1–R17
-├── data-model.md                   # V023, V024, políticas y proyecciones
+├── data-model.md                   # V024, V025, políticas y proyecciones
 ├── quickstart.md                   # validación de punta a punta
 ├── contracts/
 │   ├── incidents-registry-api.md   # sin ticket, apertura de ticket, Registro
@@ -95,8 +95,8 @@ Rutas relativas a `sarc-bakend/src/main/java/com/tidsec/sarc_bakend/modules/` y 
 
 ```text
 sarc-bakend/src/main/resources/db/migration/
-├── V023__incidencias_sin_ticket.sql            # nuevo
-└── V024__uptime_informe_semanal_oficial.sql    # nuevo
+├── V024__incidencias_sin_ticket.sql            # nuevo (antes V023)
+└── V025__uptime_informe_semanal_oficial.sql    # nuevo (antes V024)
 
 modules/incident/
 ├── domain/model/ticketless/                    # nuevo: TicketlessIncident, TicketlessOutcome, TicketlessStatus,
@@ -210,12 +210,12 @@ sarc-frontend/src/app/
 
 | Bloque | Contenido | FR | Historias | SC | Contrato |
 |--------|-----------|----|-----------|----|----------|
-| W1. Esquema de incidencias | V023: tablas sin ticket, `source_ticketless_id`, `PRIOR_HANDLING` | FR-103a, FR-104–FR-106, FR-113 | US1, US2 | SC-102 | data-model §1 |
+| W1. Esquema de incidencias | V024: tablas sin ticket, `source_ticketless_id`, `PRIOR_HANDLING` | FR-103a, FR-104–FR-106, FR-113 | US1, US2 | SC-102 | data-model §1 |
 | W2. Registro sin ticket | agregado, servicio, API, diálogo con elección explícita | FR-101–FR-107, FR-114, FR-119 | US1 | SC-101, SC-102 | incidents-registry-api §1–2, ui-controls §6 |
 | W3. Registro unificado | consulta, API, lista con filtro, detalle sin ticket | FR-108–FR-110, FR-115 | US2 | SC-103 | §4–5, ui-controls §5 |
 | W4. Abrir ticket | conversión transaccional, idempotencia, concurrencia, cronología | FR-111–FR-113 | US2 | SC-102, SC-103 | §3, ui-controls §7 |
 | W5. Conteo y reportes de Incidencias | `TicketlessCounts`, tablero, PDF, Excel | FR-116–FR-118 | US6 | SC-104 | reports §1 |
-| W6. Esquema de Uptime | V024: `states_reported`, decisiones, ejecuciones, libro | FR-121, FR-124, FR-126, FR-145 | US3–US5 | SC-105–SC-107 | data-model §2 |
+| W6. Esquema de Uptime | V025: `states_reported`, decisiones, ejecuciones, libro | FR-121, FR-124, FR-126, FR-145 | US3–US5 | SC-105–SC-107 | data-model §2 |
 | W7. Política y cifras oficiales | `WeeklyOfficialPolicy`, calculadora, vista, apertura, tendencia | FR-120, FR-125, FR-129–FR-135 | US3 | SC-106, SC-108, SC-110 | uptime-weekly §3, §6 |
 | W8. Captura semanal | `captureMode`, semana del selector, horario opcional, 24 h intacta | FR-127, FR-128, FR-136 | US3 | SC-111 | §2 |
 | W9. Revisión semanal | casos, decisiones individuales y en lote, instantánea | FR-123–FR-125, FR-137 | US4 | SC-106 | §4, ui-controls §8 |
@@ -244,9 +244,9 @@ Orden sugerido para tareas: W1 → W2 → W3 → W4 → W5 (incidencias, entrega
 
 ## Migraciones, ensayo y reversión
 
-- **V023** (aditiva): tablas `inc_ticketless_*`, columna `inc_ticket.source_ticketless_id` con `UNIQUE`, `ck_inc_event_type` recreada con `PRIOR_HANDLING`. Reversión: volver a la imagen anterior; las tablas nuevas quedan sin uso y la columna nula no afecta a 010. Si ya existen tickets convertidos, conservan su número y su cronología; el evento `PRIOR_HANDLING` lo muestra la versión nueva y la anterior lo ignora (la interfaz de 010 debe tolerar un tipo de evento desconocido; se verifica en el ensayo).
-- **V024** (aditiva): `states_reported` con valor por defecto `TRUE`, tablas de revisión, ejecuciones y libro. Reversión: volver a la imagen anterior; una lectura con `states_reported = FALSE` registrada en la versión nueva se ve en la anterior con estados vacíos y `DURATION_INVALID` solo si se vuelve a evaluar (no se reevalúa al leer).
-- **Ensayo**: V023, V024 y la simulación del reconocimiento sobre una copia restaurada en un PostgreSQL 18 desechable, nunca sobre la base de `compose` (quickstart §B2).
+- **V024** (aditiva, antes V023): tablas `inc_ticketless_*`, columna `inc_ticket.source_ticketless_id` con `UNIQUE`, `ck_inc_event_type` recreada con `PRIOR_HANDLING`. Reversión: volver a la imagen anterior; las tablas nuevas quedan sin uso y la columna nula no afecta a 010. Si ya existen tickets convertidos, conservan su número y su cronología; el evento `PRIOR_HANDLING` lo muestra la versión nueva y la anterior lo ignora (la interfaz de 010 debe tolerar un tipo de evento desconocido; se verifica en el ensayo).
+- **V025** (aditiva, antes V024): `states_reported` con valor por defecto `TRUE`, tablas de revisión, ejecuciones y libro. Reversión: volver a la imagen anterior; una lectura con `states_reported = FALSE` registrada en la versión nueva se ve en la anterior con estados vacíos y `DURATION_INVALID` solo si se vuelve a evaluar (no se reevalúa al leer).
+- **Ensayo**: V024, V025 y la simulación del reconocimiento sobre una copia restaurada en un PostgreSQL 18 desechable, nunca sobre la base de `compose` (quickstart §B2).
 - **Reconocimiento en producción**: lo ejecuta un Administrador después de publicar; hasta entonces la vista es la de 006 (FR-126).
 
 ## Riesgos

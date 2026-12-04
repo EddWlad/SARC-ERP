@@ -2,13 +2,13 @@
 
 **Feature**: `012-incidencias-uptime-controles` | **Date**: 2026-11-30 | **Plan**: [plan.md](plan.md) | **Research**: [research.md](research.md)
 
-Dos migraciones nuevas y **aditivas**: `V023__incidencias_sin_ticket.sql` y `V024__uptime_informe_semanal_oficial.sql`. Ninguna modifica ni reescribe datos existentes, y no se edita ninguna migración aplicada (Principio III). Los nombres son de diseño; la etapa de tareas puede ajustarlos sin cambiar reglas.
+Dos migraciones nuevas y **aditivas**: `V024__incidencias_sin_ticket.sql` y `V025__uptime_informe_semanal_oficial.sql` (renumeradas el 2026-12-04: la V023 de `main` es la de Enerlink, Feature 014). Ninguna modifica ni reescribe datos existentes, y no se edita ninguna migración aplicada (Principio III). Los nombres son de diseño; la etapa de tareas puede ajustarlos sin cambiar reglas.
 
 Convenciones heredadas de V021 y V013: identificadores `UUID` generados en la aplicación, `TIMESTAMPTZ` en UTC con presentación en `America/Guayaquil`, auditoría `created_*`/`updated_*`, `version BIGINT` para bloqueo optimista, `CHECK` con nombres `ck_<tabla>_<regla>` y restricciones que repiten las reglas del dominio, con una prueba que compara ambas.
 
 ---
 
-## 1. Incidencias (V023)
+## 1. Incidencias (V024)
 
 ### 1.1 `inc_ticketless_incident` — Incidencia sin ticket
 
@@ -120,7 +120,7 @@ Excluye `CONVERTED` siempre (aparece solo el ticket) y `ANNULLED` para usuarios 
 
 ---
 
-## 2. Uptime (V024)
+## 2. Uptime (V025)
 
 ### 2.1 Cambios en `upt_measurement_revision` y `upt_import_row`
 

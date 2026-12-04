@@ -6,7 +6,7 @@
 ## Decisión
 
 1. **Agregado propio, no un ticket sin número.** `TicketlessIncident` vive en el módulo `incident` con tablas
-   `inc_ticketless_*` (migración V023, aditiva). `inc_ticket.ticket_number` sigue `NOT NULL` y ninguna consulta de 010
+   `inc_ticketless_*` (migración V024, aditiva). `inc_ticket.ticket_number` sigue `NOT NULL` y ninguna consulta de 010
    (Control de tickets, tablero, KPI, estado al corte) cambia ni necesita excluir registros sin número. Reutiliza los
    tipos de dominio de 010 (`AffectedElement`, `ElementClass`, `IncidentType.allowedFor`, `ReportOrigin`,
    `DuplicateKey`) y copia sus `CHECK` por clase.

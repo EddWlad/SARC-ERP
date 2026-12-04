@@ -23,7 +23,7 @@ import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.ElementCla
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.IncidentType;
 import com.tidsec.sarc_bakend.shared.storage.FileStorage;
 
-/** Esquema de V023 sobre PostgreSQL 18: lo que la base garantiza por si sola (feature 012, FR-104, FR-113). */
+/** Esquema de V024 sobre PostgreSQL 18: lo que la base garantiza por si sola (feature 012, FR-104, FR-113). */
 @SpringBootTest(properties = "sarc.security.bcrypt-strength=4")
 @Import(TestcontainersConfiguration.class)
 class TicketlessMigrationTest {
@@ -53,7 +53,7 @@ class TicketlessMigrationTest {
 
 	@Test
 	void createsTheTicketlessTablesAndKeepsV021Intact() {
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE version = '023' AND success",
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE version = '024' AND success",
 				Integer.class)).isEqualTo(1);
 		assertThat(tables()).contains("inc_ticketless_incident", "inc_ticketless_connector", "inc_ticketless_event",
 				"inc_ticketless_evidence");

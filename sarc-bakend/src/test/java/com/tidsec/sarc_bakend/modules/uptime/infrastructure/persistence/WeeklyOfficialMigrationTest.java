@@ -20,7 +20,7 @@ import com.tidsec.sarc_bakend.TestcontainersConfiguration;
 import com.tidsec.sarc_bakend.shared.storage.FileStorage;
 import com.tidsec.sarc_bakend.support.Feature005Fixtures;
 
-/** Esquema de V024 sobre PostgreSQL 18: lo que la base garantiza por si sola (feature 012, FR-121 a FR-126). */
+/** Esquema de V025 sobre PostgreSQL 18: lo que la base garantiza por si sola (feature 012, FR-121 a FR-126). */
 @SpringBootTest(properties = "sarc.security.bcrypt-strength=4")
 @Import(TestcontainersConfiguration.class)
 class WeeklyOfficialMigrationTest {
@@ -57,7 +57,7 @@ class WeeklyOfficialMigrationTest {
 
 	@Test
 	void createsTheWeeklyTablesAndLeavesPreviousRowsWithStatesReported() {
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE version = '024' AND success",
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE version = '025' AND success",
 				Integer.class)).isEqualTo(1);
 		assertThat(jdbc.queryForList(
 				"SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'", String.class))

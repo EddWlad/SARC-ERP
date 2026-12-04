@@ -29,13 +29,13 @@ Siete hallazgos: tres importantes corregidos (aceptar una lectura fuera de marge
 - asignar semana y elegir comparten la única ranura por conector y semana;
 - el sondeo del avance no se pausa con la pestaña oculta (inocuo: la aplicación es síncrona).
 
-## Revisión de migraciones (`migration`, V023 y V024)
+## Revisión de migraciones (`migration`, V024 y V025; antes V023 y V024)
 
-- **Aditivas**: V024 solo agrega `states_reported` (`NOT NULL DEFAULT TRUE`, sin reescribir la tabla) con su restricción y cuatro tablas nuevas; no modifica valores de `upt_measurement*`, `upt_import_row` ni `report_issued` (ensayo: huellas md5 iguales).
+- **Aditivas**: V025 (antes V024) solo agrega `states_reported` (`NOT NULL DEFAULT TRUE`, sin reescribir la tabla) con su restricción y cuatro tablas nuevas; no modifica valores de `upt_measurement*`, `upt_import_row` ni `report_issued` (ensayo: huellas md5 iguales).
 - **Compatibles hacia atrás**: la versión anterior de la aplicación ignora las columnas y tablas nuevas y puede insertar (el valor por defecto cubre la columna nueva).
 - **Reversión funcional**: sin migración «down»; el camino es `revoke` (la vista vuelve a la presentación de 006 sin tocar lecturas) o restaurar la copia previa. Las tablas nuevas pueden quedar vacías sin efecto.
 - **Procedimiento repetible**: simulación → aplicar con clave → `retry` o `revoke`; ensayado completo en una copia de producción (T080).
-- **Pendiente de coordinación**: la Feature 014 (rama `codex/014-consumo-instancias-enerlink`) ya trae `V023__consumo_enerlink_instancias.sql`. Quien publique segundo debe renumerar sus migraciones (las de 012 no están publicadas, así que se pueden renombrar) y repetir el ensayo de migración.
+- **Coordinación resuelta (2026-12-04)**: la Feature 014 se publicó primero con `V023__consumo_enerlink_instancias.sql`. Las migraciones de 012 se renumeraron a V024 y V025 y el ensayo se repite sobre una base que ya tiene la V023 de Enerlink.
 
 ## Crítica de diseño (`impeccable`, solo código)
 
