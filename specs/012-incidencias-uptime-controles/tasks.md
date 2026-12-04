@@ -281,13 +281,13 @@ description: "Lista de tareas de Feature 012: incidencias con ticket opcional, U
 
 ### Tests for User Story 7 ⚠️
 
-- [ ] T097 [P] [US7] Escribir `{FUPT}/presentation/uptime-filter-bar/uptime-filter-bar.spec.ts`: «Últimos 7 días» muestra `sarc-week-select` con `defaultWeek` (la más reciente con datos para los filtros, FR-151) y ya no el `input type="date"`; la apertura con «Más reciente» sigue tomando la semana de FR-134 que devuelve `GET /summary`, aunque difiera de `defaultWeek`; el chip activo tiene `aria-selected="true"` y el texto del período aplicado debajo; `mat-date-range-input` solo con «Personalizado» y límite de 366 días; «Semanas oficiales» muestra «Desde la semana» y «Hasta la semana»; cambiar de semana son dos acciones con teclado
-- [ ] T098 [P] [US7] Ampliar `{FUPT}/application/dashboard-facade.spec.ts`: al cambiar los filtros se recarga la lista de semanas; si la elegida desaparece se selecciona la más reciente y se anuncia en la región `aria-live`; lista vacía deshabilita el selector
+- [X] T097 [P] [US7] Escribir `{FUPT}/presentation/uptime-filter-bar/uptime-filter-bar.spec.ts`: «Últimos 7 días» muestra `sarc-week-select` con `defaultWeek` (la más reciente con datos para los filtros, FR-151) y ya no el `input type="date"`; la apertura con «Más reciente» sigue tomando la semana de FR-134 que devuelve `GET /summary`, aunque difiera de `defaultWeek`; el chip activo tiene `aria-selected="true"` y el texto del período aplicado debajo; `mat-date-range-input` solo con «Personalizado» y límite de 366 días; «Semanas oficiales» muestra «Desde la semana» y «Hasta la semana»; cambiar de semana son dos acciones con teclado
+- [X] T098 [P] [US7] Ampliar `{FUPT}/application/dashboard-facade.spec.ts`: al cambiar los filtros se recarga la lista de semanas; si la elegida desaparece se selecciona la más reciente y se anuncia en la región `aria-live`; lista vacía deshabilita el selector
 
 ### Implementation for User Story 7
 
-- [ ] T099 [US7] Modificar `{FUPT}/presentation/uptime-filter-bar/uptime-filter-bar.ts` y `{FUPT}/application/dashboard-facade.ts` según ui-controls §1 y §2 (chips como `mat-chip-listbox` de selección única con `aria-label="Período"`, `sarc-week-select` con `purpose=DASHBOARD` y filtros activos, rango de semanas para «Semanas oficiales»). Hace pasar T097 y T098
-- [ ] T100 [US7] Cierre de US7: `code-review`, verificación en navegador a 360, 390, 768, 1024 y 1440 px en claro y oscuro (sin desplazamiento horizontal a 360 px), evidencia en `{SPEC}/evidencias/us7.md`
+- [X] T099 [US7] Modificar `{FUPT}/presentation/uptime-filter-bar/uptime-filter-bar.ts` y `{FUPT}/application/dashboard-facade.ts` según ui-controls §1 y §2 (chips como `mat-chip-listbox` de selección única con `aria-label="Período"`, `sarc-week-select` con `purpose=DASHBOARD` y filtros activos, rango de semanas para «Semanas oficiales»). Hace pasar T097 y T098
+- [X] T100 [US7] Cierre de US7: `code-review`, verificación en navegador a 360, 390, 768, 1024 y 1440 px en claro y oscuro (sin desplazamiento horizontal a 360 px), evidencia en `{SPEC}/evidencias/us7.md`
 
 **Checkpoint**: tablero de Uptime con selector compacto.
 

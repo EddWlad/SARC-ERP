@@ -39,6 +39,9 @@ class FilterBarStub {
   readonly filters = input<unknown>();
   readonly scope = input<unknown>();
   readonly hasFilters = input<boolean>();
+  readonly weeks = input<unknown>();
+  readonly weeksLoading = input<boolean>();
+  readonly applied = input<string>();
 }
 
 function summary(overrides: Record<string, unknown> = {}): UptimeSummaryResponse {
@@ -109,6 +112,10 @@ describe('DashboardPage · informe semanal oficial', () => {
       headline: signal(null),
       secondary: signal(null),
       rangeLabel: signal(''),
+      weeks: signal([]),
+      weeksLoading: signal(false),
+      appliedLabel: signal(''),
+      announcement: signal(''),
       trendAvailable: signal(trendAvailable),
       connectors: signal([]),
       equipment: signal([]),

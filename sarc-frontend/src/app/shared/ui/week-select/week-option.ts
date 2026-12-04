@@ -41,3 +41,9 @@ export function isClosedMonday(day: Date, today: Date): boolean {
   const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return day.getDay() === 1 && nextMonday.getTime() <= startOfToday.getTime();
 }
+
+/** La semana del lunes ISO dado, para rotular un período ya elegido. */
+export function weekOfDay(isoMonday: string): WeekOption {
+  const [year, month, day] = isoMonday.split('-').map(Number);
+  return weekOptionOf(new Date(year, month - 1, day));
+}

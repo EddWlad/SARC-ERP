@@ -223,4 +223,112 @@ describe('DashboardFacade', () => {
     expect(facade.refreshFailed()).toBe(true);
     expect(facade.summary()?.cutOff).toBe('2026-11-02T17:00:00Z');
   });
+
+  describe('semanas del selector (US7)', () => {
+    const week = (weekStart: string, label: string) => ({
+      weekStart,
+      weekEnd: weekStart,
+      label,
+      hasReadings: true,
+      officialStatus: 'OFFICIAL' as const,
+    });
+    const weeks = (list: ReturnType<typeof week>[], defaultWeek?: string) => ({
+      weeks: list,
+      defaultWeek: defaultWeek ?? list[0]?.weekStart ?? null,
+    });
+
+    function flushWeeks(body: object, network?: string) {
+      const request = http.expectOne((item) => item.url === `${BASE}/weeks`);
+      expect(request.request.params.get('purpose')).toBe('DASHBOARD');
+      expect(request.request.params.get('network')).toBe(network ?? null);
+      expect(request.request.params.has('periodType')).toBe(false);
+      request.flush(body);
+    }
+
+    async function flushSummary() {
+      await vi.waitFor(() => {
+        http.expectOne((item) => item.url === `${BASE}/summary`).flush(summary());
+      });
+      await vi.waitFor(() => {
+        http.match(() => true).forEach((request) => request.flush(page()));
+        expect(facade.loading()).toBe(false);
+      });
+    }
+
+    it('«Últimos 7 días» toma la semana por defecto antes de pedir las cifras', async () => {
+      facade.updateFilters({ periodKind: 'PROVISIONAL', periodType: 'ROLLING_7D' });
+      flushWeeks(
+        weeks([
+          week('2026-11-23', '23 nov – 29 nov 2026'),
+          week('2026-11-16', '16 nov – 22 nov 2026'),
+        ]),
+      );
+      await vi.waitFor(() => expect(facade.filters().referenceWeek).toBe('2026-11-23'));
+      await vi.waitFor(() => {
+        const request = http.expectOne((item) => item.url === `${BASE}/summary`);
+        expect(request.request.params.get('referenceWeek')).toBe('2026-11-23');
+        request.flush(summary());
+      });
+      await vi.waitFor(() => {
+        http.match(() => true).forEach((request) => request.flush(page()));
+        expect(facade.loading()).toBe(false);
+      });
+      expect(facade.appliedLabel()).toBe('Semana 23 nov – 29 nov 2026');
+      expect(facade.announcement()).toBe('');
+    });
+
+    it('al cambiar los filtros recarga la lista; si la semana desaparece elige la más reciente y lo anuncia', async () => {
+      facade.updateFilters({
+        periodKind: 'PROVISIONAL',
+        periodType: 'ROLLING_7D',
+        referenceWeek: '2026-11-16',
+      });
+      flushWeeks(
+        weeks([
+          week('2026-11-23', '23 nov – 29 nov 2026'),
+          week('2026-11-16', '16 nov – 22 nov 2026'),
+        ]),
+      );
+      await flushSummary();
+      expect(facade.filters().referenceWeek).toBe('2026-11-16');
+
+      facade.updateFilters({ network: 'JAC' });
+      flushWeeks(weeks([week('2026-11-23', '23 nov – 29 nov 2026')]), 'JAC');
+      await vi.waitFor(() => expect(facade.filters().referenceWeek).toBe('2026-11-23'));
+      expect(facade.announcement()).toBe(
+        'La semana 16 nov – 22 nov 2026 no tiene datos con estos filtros. Se muestra la más reciente, 23 nov – 29 nov 2026.',
+      );
+      await flushSummary();
+    });
+
+    it('con la misma lista de filtros no vuelve a pedir semanas; lista vacía queda vacía', async () => {
+      facade.updateFilters({ periodKind: 'PROVISIONAL', periodType: 'ROLLING_7D' });
+      flushWeeks(weeks([]));
+      await flushSummary();
+      expect(facade.weeks()).toEqual([]);
+      expect(facade.filters().referenceWeek).toBeUndefined();
+
+      facade.updateFilters({ periodKind: 'PROVISIONAL', periodType: 'ROLLING_7D' });
+      http.expectNone((item) => item.url === `${BASE}/weeks`);
+      await flushSummary();
+    });
+
+    it('«Semanas oficiales» rotula el rango aplicado', async () => {
+      facade.updateFilters({ periodKind: 'OFFICIAL' });
+      flushWeeks(
+        weeks([
+          week('2026-11-23', '23 nov – 29 nov 2026'),
+          week('2026-11-02', '2 nov – 8 nov 2026'),
+        ]),
+      );
+      await flushSummary();
+      expect(facade.appliedLabel()).toBe(
+        'Desde el primer informe semanal oficial hasta la última semana cerrada',
+      );
+
+      facade.updateFilters({ from: '2026-11-02', to: '2026-11-30' });
+      await flushSummary();
+      expect(facade.appliedLabel()).toBe('Semanas del 2 nov – 8 nov 2026 al 23 nov – 29 nov 2026');
+    });
+  });
 });

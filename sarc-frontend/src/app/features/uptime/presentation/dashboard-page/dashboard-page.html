@@ -29,10 +29,20 @@
   [filters]="facade.filters()"
   [scope]="facade.scope()"
   [hasFilters]="facade.hasFilters()"
+  [weeks]="facade.weeks()"
+  [weeksLoading]="facade.weeksLoading()"
+  [applied]="facade.appliedLabel()"
   (filtersChange)="facade.updateFilters($event)"
   (cleared)="facade.clearFilters()"
   (searched)="facade.searchScope($event)"
 />
+
+<!-- Región persistente: anuncia cuando la semana elegida se reemplaza por la más reciente. -->
+<div role="status" aria-live="polite">
+  @if (facade.announcement(); as message) {
+    <p class="dashboard-note notice">{{ message }}</p>
+  }
+</div>
 
 <div class="progress" aria-hidden="true">
   @if (facade.loading()) {

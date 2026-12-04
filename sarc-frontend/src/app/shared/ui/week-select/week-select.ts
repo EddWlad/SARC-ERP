@@ -34,6 +34,8 @@ const OTHER = '__other__';
         [attr.aria-busy]="loading()"
         (selectionChange)="onChange($event.value)"
       >
+        <!-- El campo muestra solo el rango; la nota queda en la lista para que no se corte. -->
+        <mat-select-trigger>{{ selectedLabel() }}</mat-select-trigger>
         @for (week of options(); track week.weekStart) {
           <mat-option [value]="week.weekStart">
             <span class="range">{{ week.label }}</span>
@@ -65,19 +67,18 @@ const OTHER = '__other__';
       position: relative;
     }
 
+    /* Ancho fijo: varios selectores en fila quedan alineados aunque sus ayudas tengan largos distintos. */
     .field {
-      min-width: 220px;
-      max-width: 280px;
+      width: 260px;
     }
 
     .field.wide {
-      min-width: 0;
-      max-width: none;
       width: 100%;
     }
 
     :host:has(.wide) {
       display: block;
+      width: 100%;
     }
 
     .range {
@@ -123,6 +124,10 @@ export class WeekSelect {
     const added = this.extra().filter((week) => !known.has(week.weekStart));
     return [...this.weeks(), ...added].sort((a, b) => b.weekStart.localeCompare(a.weekStart));
   });
+
+  protected readonly selectedLabel = computed(
+    () => this.options().find((week) => week.weekStart === this.value())?.label ?? '',
+  );
 
   protected readonly disabled = computed(
     () => this.loading() || (this.options().length === 0 && !this.allowOther()),
