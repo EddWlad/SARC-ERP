@@ -18,6 +18,7 @@ import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.ReadingCla
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.RevisionData;
 import com.tidsec.sarc_bakend.modules.uptime.domain.policy.PeriodRules;
 import com.tidsec.sarc_bakend.modules.uptime.domain.repository.MeasurementRepository;
+import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.RecognitionTrigger;
 import com.tidsec.sarc_bakend.shared.audit.AuditTrail;
 import com.tidsec.sarc_bakend.shared.catalog.MeasurableConnector;
 import com.tidsec.sarc_bakend.shared.importing.batch.ImportOrigin;
@@ -34,8 +35,11 @@ class ImportedMeasurements {
 	private final AuditTrail audit;
 	private final OperatingZone zone;
 	private final Clock clock;
+	private final WeeklyRecognitionLedger recognition;
 
-	ImportedMeasurements(MeasurementRepository measurements, AuditTrail audit, OperatingZone zone, Clock clock) {
+	ImportedMeasurements(MeasurementRepository measurements, AuditTrail audit, OperatingZone zone, Clock clock,
+			WeeklyRecognitionLedger recognition) {
+		this.recognition = recognition;
 		this.measurements = measurements;
 		this.audit = audit;
 		this.zone = zone;
@@ -77,6 +81,7 @@ class ImportedMeasurements {
 		audit.record("UPTIME_MEASUREMENT_CREATED", "UPTIME_MEASUREMENT", measurement.getId(),
 				Map.of("connectorId", connector.connectorId().toString(), "batchId", batch.getId().toString(),
 						"observations", data.observations().toString()));
+		recognition.record(measurement, revision, RecognitionTrigger.IMPORT_CONFIRMED);
 		return measurement;
 	}
 
@@ -87,5 +92,6 @@ class ImportedMeasurements {
 		measurements.saveRevision(revision);
 		audit.record("UPTIME_MEASUREMENT_CORRECTED", "UPTIME_MEASUREMENT", measurement.getId(),
 				Map.of("batchId", batch.getId().toString(), "revision", String.valueOf(revision.getRevision())));
+		recognition.record(measurement, revision, RecognitionTrigger.IMPORT_CONFIRMED);
 	}
 }

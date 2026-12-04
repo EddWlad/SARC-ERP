@@ -36,7 +36,12 @@ public record TicketDetailResponse(TicketSummaryResponse summary, String descrip
 		@Schema(nullable = true) String mapsUrl, @Schema(nullable = true) TicketReferenceVersion referenceVersion,
 		List<TicketEpisode> episodes, List<TicketRelationResponse> relations, List<TicketEventResponse> timeline,
 		List<TicketVisitResponse> visits, List<TicketEvidenceResponse> evidence,
-		List<TicketCommunicationResponse> communications, List<String> allowedActions) {
+		List<TicketCommunicationResponse> communications, List<String> allowedActions,
+		@Schema(nullable = true) SourceTicketless sourceTicketless) {
+
+	/** La incidencia registrada sin ticket de la que nace este ticket. */
+	public record SourceTicketless(UUID id, Instant registeredAt, @Schema(nullable = true) String registeredBy) {
+	}
 
 	/** Una visita tecnica registrada a mano, con su etapa actual. */
 	public record TicketVisitResponse(UUID id, int episodeOrdinal, @Schema(nullable = true) String providerName,
@@ -152,6 +157,8 @@ public record TicketDetailResponse(TicketSummaryResponse summary, String descrip
 				view.communications().stream().map(c -> new TicketCommunicationResponse(c.id(), c.channel(), c.channelDetail(),
 						c.kind(), c.sentAt(), c.retroactive(), c.justification(), c.recordedBy(), c.recordedByName(),
 						c.recordedAt(), c.annulled(), c.annulReason())).toList(),
-				view.allowedActions());
+				view.allowedActions(), view.sourceTicketless() == null ? null
+						: new SourceTicketless(view.sourceTicketless().id(), view.sourceTicketless().registeredAt(),
+								view.sourceTicketless().registeredBy()));
 	}
 }

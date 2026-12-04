@@ -2,7 +2,9 @@ package com.tidsec.sarc_bakend.modules.uptime.application.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,7 @@ import com.tidsec.sarc_bakend.modules.uptime.domain.policy.MeasurementRules;
 import com.tidsec.sarc_bakend.modules.uptime.domain.policy.PeriodRules;
 import com.tidsec.sarc_bakend.modules.uptime.domain.policy.UptimeScope;
 import com.tidsec.sarc_bakend.modules.uptime.domain.repository.MeasurementRepository;
+import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.RecognitionTrigger;
 import com.tidsec.sarc_bakend.shared.audit.AuditTrail;
 import com.tidsec.sarc_bakend.shared.catalog.ConnectorDirectory;
 import com.tidsec.sarc_bakend.shared.catalog.ConnectorQuery;
@@ -60,10 +63,12 @@ public class MeasurementService {
 	private final Clock clock;
 	private final TransactionTemplate transactions;
 	private final MeasurementBlockParser blockParser;
+	private final WeeklyRecognitionLedger recognition;
 
 	MeasurementService(MeasurementRepository measurements, ConnectorDirectory connectors, AuditTrail audit,
 			CurrentActor actor, OperatingZone zone, Clock clock, TransactionTemplate transactions,
-			MeasurementBlockParser blockParser) {
+			MeasurementBlockParser blockParser, WeeklyRecognitionLedger recognition) {
+		this.recognition = recognition;
 		this.measurements = measurements;
 		this.connectors = connectors;
 		this.audit = audit;
@@ -106,6 +111,7 @@ public class MeasurementService {
 		measurements.saveRevision(revision);
 		audit.record("UPTIME_MEASUREMENT_CORRECTED", "UPTIME_MEASUREMENT", id,
 				Map.of("previous", summary(latest), "current", summary(revision)));
+		recognition.record(measurement, revision, RecognitionTrigger.CORRECTION);
 		return new MeasurementView(measurement, revision);
 	}
 
@@ -209,8 +215,8 @@ public class MeasurementService {
 		capturePeriod(command).validate(command.periodType(),command.exactConfirmed(),now);
 		MeasurableConnector connector = measurable(command.connectorId());
 		RevisionData data = revisionData(command, connector, now);
-		return measurements.findByIdentity(command.connectorId(), command.source(), command.periodStart(),
-				command.periodEnd()).map(existing -> compare(existing, data, command.referenceWeek()))
+		return measurements.findByIdentity(command.connectorId(), command.source(), capturePeriod(command))
+				.map(existing -> compare(existing, data, command.referenceWeek()))
 				.orElseGet(() -> create(command, connector, data));
 	}
 
@@ -218,7 +224,7 @@ public class MeasurementService {
 		MeasurableConnector connector = measurable(command.connectorId());
 		RevisionData data = revisionData(command, connector, clock.instant());
 		Measurement existing = measurements.findByIdentity(command.connectorId(), command.source(),
-				command.periodStart(), command.periodEnd()).orElseThrow(() -> new ConflictException(
+				capturePeriod(command)).orElseThrow(() -> new ConflictException(
 						"DATA_INTEGRITY_VIOLATION", "La medición no se pudo registrar."));
 		return compare(existing, data, command.referenceWeek());
 	}
@@ -264,10 +270,30 @@ public class MeasurementService {
 	}
 
     private MeasurementPeriod capturePeriod(RegisterMeasurementCommand command) {
+        if (command.weeklyReport()) return weeklyPeriod(command);
         if (command.periodType() == PeriodType.ROLLING_7D && command.referenceWeek() == null)
             throw new BusinessRuleException("UPTIME_REFERENCE_REQUIRED","Indica la semana de referencia del informe.");
         return MeasurementPeriod.known(command.periodStart(),command.periodEnd(),zone.zone().getId(),command.referenceWeek());
     }
+
+	/**
+	 * Informe semanal oficial (FR-127): la semana va de lunes a domingo y ya esta cerrada. Con horario real se guarda el
+	 * rango con su semana; sin el, solo la semana, y no se generan horas.
+	 */
+	private MeasurementPeriod weeklyPeriod(RegisterMeasurementCommand command) {
+		LocalDate week = command.referenceWeek();
+		if (week == null || week.getDayOfWeek() != DayOfWeek.MONDAY) {
+			throw new BusinessRuleException("UPTIME_WEEK_NOT_ALIGNED", "La semana del informe debe comenzar en lunes.");
+		}
+		if (week.plusWeeks(1).isAfter(LocalDate.now(clock.withZone(zone.zone())))) {
+			throw new BusinessRuleException("UPTIME_WEEK_NOT_CLOSED",
+					"Esa semana aún no termina: registre el informe cuando haya cerrado.");
+		}
+		if (command.periodStart() == null) {
+			return MeasurementPeriod.reference(week, zone.zone().getId());
+		}
+		return MeasurementPeriod.known(command.periodStart(), command.periodEnd(), zone.zone().getId(), week);
+	}
 
 	private RevisionData revisionData(RegisterMeasurementCommand command, MeasurableConnector connector, Instant now) {
 		MeasurementRules.Assessment assessment = MeasurementRules.assess(

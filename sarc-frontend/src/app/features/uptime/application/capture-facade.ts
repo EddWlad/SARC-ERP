@@ -2,13 +2,16 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { GridRowResponse, MeasurementResponse } from '../../../core/api/generated';
+import { WeekOption } from '../../../shared/ui/week-select/week-option';
 import { toProblem } from '../../../core/http/problem';
 import { UptimeApi } from '../data-access/uptime-api';
-import { dayEndInstant, dayStartInstant } from '../domain/uptime-time';
+import { dayEndInstant, dayStartInstant, toOperatingInstant } from '../domain/uptime-time';
 import { OBSERVATION_LABELS, PeriodType } from '../domain/uptime-labels';
 
 export interface CapturePeriod {
   readonly referenceWeek?: string;
+  /** «Informe semanal oficial»: horario real opcional y semana cerrada (FR-127). */
+  readonly weeklyReport?: boolean;
   readonly periodType: PeriodType;
   readonly periodStart: string;
   readonly periodEnd: string;
@@ -48,6 +51,9 @@ export class CaptureFacade {
   readonly showInactive = signal(false);
   readonly equipmentId = signal('');
   readonly rows = signal<GridRowResponse[]>([]);
+  /** Ultimas semanas cerradas para elegir la del informe, con o sin lecturas (FR-151). */
+  readonly weeks = signal<readonly WeekOption[]>([]);
+  readonly weeksLoading = signal(false);
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -64,6 +70,18 @@ export class CaptureFacade {
 
   setPeriod(period: CapturePeriod): void {
     this.period.set(period);
+  }
+
+  /** Las semanas del selector; si no cargan, la persona aun puede elegir otra desde el calendario. */
+  async loadWeeks(): Promise<void> {
+    this.weeksLoading.set(true);
+    try {
+      this.weeks.set((await firstValueFrom(this.api.weeks('CAPTURE'))).weeks);
+    } catch {
+      this.weeks.set([]);
+    } finally {
+      this.weeksLoading.set(false);
+    }
   }
 
   async load(): Promise<void> {
@@ -138,7 +156,12 @@ export class CaptureFacade {
     const current = this.current();
     if (!period || !current) return false;
     const draft = this.draft();
-    if (period.referenceWeek && (!draft.periodStart || !draft.periodEnd)) {
+    if (period.weeklyReport) {
+      if (!!draft.periodStart !== !!draft.periodEnd) {
+        this.error.set('Indique Desde y Hasta del horario real, o deje ambos vacíos.');
+        return false;
+      }
+    } else if (period.referenceWeek && (!draft.periodStart || !draft.periodEnd)) {
       this.error.set('Indique las fechas Desde y Hasta de este conector.');
       return false;
     }
@@ -151,10 +174,25 @@ export class CaptureFacade {
         this.api.register({
           connectorId: current.connectorId,
           source: 'ENERLINK',
-          periodStart: draft.periodStart ? dayStartInstant(draft.periodStart) : period.periodStart,
-          periodEnd: draft.periodEnd ? dayEndInstant(draft.periodEnd) : period.periodEnd,
+          ...(period.weeklyReport
+            ? {
+                captureMode: 'WEEKLY_REPORT' as const,
+                // Sin horario real solo viaja la semana: no se generan horas (FR-127).
+                ...(draft.periodStart
+                  ? {
+                      periodStart: toOperatingInstant(draft.periodStart),
+                      periodEnd: toOperatingInstant(draft.periodEnd),
+                    }
+                  : {}),
+              }
+            : {
+                periodStart: draft.periodStart
+                  ? dayStartInstant(draft.periodStart)
+                  : period.periodStart,
+                periodEnd: draft.periodEnd ? dayEndInstant(draft.periodEnd) : period.periodEnd,
+                periodType: period.periodType,
+              }),
           ...(period.referenceWeek ? { referenceWeek: period.referenceWeek } : {}),
-          periodType: period.periodType,
           exactConfirmed: false,
           availableMinutes: Number(draft.available),
           occupiedMinutes: Number(draft.occupied),

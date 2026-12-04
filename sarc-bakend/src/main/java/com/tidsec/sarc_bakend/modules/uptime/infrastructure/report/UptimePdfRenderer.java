@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import com.tidsec.sarc_bakend.modules.uptime.application.port.UptimeReportRenderer;
 import com.tidsec.sarc_bakend.modules.uptime.application.result.UptimeReport;
+import com.tidsec.sarc_bakend.modules.uptime.application.result.WeeklyOfficialView;
 import com.tidsec.sarc_bakend.modules.uptime.domain.policy.UptimeCalculator;
 import com.tidsec.sarc_bakend.shared.report.CorporateBranding;
 import com.tidsec.sarc_bakend.shared.report.CorporatePdf;
@@ -49,6 +50,7 @@ class UptimePdfRenderer implements UptimeReportRenderer {
 					.note(range(report.provisional()) + ". Ventana móvil: no es una semana oficial.", 8)
 					.kpis(kpis(report.provisional().kpis()));
 		}
+		weekly(pdf, report.weeklyOfficial());
 		pdf.ensureSpace(UptimePdfCharts.TREND_SPACE).section("Tendencia de semanas oficiales");
 		UptimePdfCharts.trend(pdf, report);
 		pdf.section("Horas fuera de línea y con falla");
@@ -86,6 +88,38 @@ class UptimePdfRenderer implements UptimeReportRenderer {
         if(report.referenceReport()!=null)
             pdf.note("REPORT_MEAN: promedio de porcentajes fuente validados, incluidos ceros. No se calcula duración evaluada ni se pondera por horas supuestas.");
         return pdf.finish();
+	}
+
+	/**
+	 * «Informe semanal oficial · Porcentaje informado por Enerlink» (contrato de reportes §2.1 y §2.3): la cifra del
+	 * rango, su cobertura y los casos en revision, una tabla de tendencia con la cifra de cada semana (0,00 %, «Sin
+	 * medición» o «En revisión») y el detalle por conector con su procedencia, via y horario real.
+	 */
+	private void weekly(CorporatePdf pdf, WeeklyOfficialView view) {
+		if (view == null) {
+			return;
+		}
+		var kpi = view.kpi();
+		pdf.ensureSpace(200).section(UptimeLabels.OFFICIAL_SECTION);
+		pdf.note(view.fromWeek() == null ? UptimeLabels.NO_OFFICIAL
+				: "Semanas del " + UptimeLabels.week(view.fromWeek()) + " al " + UptimeLabels.week(view.toWeek())
+						+ ". Media de todos los pares conector-semana oficiales.", 8)
+				.kpis(List.of(new Kpi("Informe semanal oficial", UptimeLabels.percent(kpi.value())),
+						new Kpi("Cobertura", kpi.coverage() + " %"),
+						new Kpi("Pares oficiales", kpi.pairs() + " de " + kpi.expectedPairs()),
+						new Kpi("En revisión", String.valueOf(kpi.inReview()))));
+		pdf.table(List.of("Semana", "Uptime", "Método"),
+				view.weeks().stream().map(week -> List.of(UptimeLabels.week(week.weekStart()),
+						UptimeLabels.point(week.value(), week.status()), UptimeLabels.OFFICIAL_REPORT)).toList(),
+				new float[] { 3, 1.5f, 2.5f });
+		if (!view.connectors().isEmpty()) {
+			pdf.table(List.of("Semana", "Equipo", "Conector", "Uptime", "Procedencia", "Vía", "Horario real"),
+					view.connectors().stream().map(row -> List.of(UptimeLabels.week(row.weekStart()), row.equipmentName(),
+							"Conector " + row.ordinal(), UptimeLabels.percent(row.value()),
+							UptimeLabels.provenance(row.provenance()), UptimeLabels.route(row.route()),
+							UptimeLabels.realWindow(row.realStart(), row.realEnd(), branding.zone()))).toList(),
+					new float[] { 2.5f, 2.5f, 1.5f, 1.3f, 3, 1.5f, 3 });
+		}
 	}
 
 	private String range(UptimeReport.Section section) {

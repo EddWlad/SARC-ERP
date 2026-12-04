@@ -46,6 +46,11 @@ class TicketRepositoryAdapter implements TicketRepository {
 	}
 
 	@Override
+	public Optional<Ticket> findBySourceTicketlessId(UUID ticketlessId) {
+		return jpa.findBySourceTicketlessId(ticketlessId);
+	}
+
+	@Override
 	public List<Ticket> findCreatedUntil(java.time.Instant cutOff) {
 		return jpa.findByCreatedAtLessThanEqualOrderByTicketNumberAsc(cutOff);
 	}
@@ -139,6 +144,8 @@ class MilestoneRevisionRepositoryAdapter implements MilestoneRevisionRepository 
 interface TicketJpaRepository extends JpaRepository<Ticket, UUID> {
 
 	Optional<Ticket> findByClientRequestId(UUID clientRequestId);
+
+	Optional<Ticket> findBySourceTicketlessId(UUID ticketlessId);
 
 	List<Ticket> findByCreatedAtLessThanEqualOrderByTicketNumberAsc(java.time.Instant cutOff);
 

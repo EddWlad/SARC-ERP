@@ -5,6 +5,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { LucideChevronDown, LucideChevronUp, LucideTriangleAlert } from '@lucide/angular';
@@ -12,7 +13,11 @@ import { LucideChevronDown, LucideChevronUp, LucideTriangleAlert } from '@lucide
 import { SessionStore } from '../../../../core/auth/session-store';
 import { Notifier } from '../../../../core/notifications/notifier';
 import { guardUnsavedChanges } from '../../../../shared/ui/unsaved-changes';
-import { TicketCreateFacade } from '../../application/ticket-create-facade';
+import {
+  RegistrationChoice,
+  TicketCreateFacade,
+  TicketlessOutcome,
+} from '../../application/ticket-create-facade';
 import {
   INCIDENT_TYPES_BY_CLASS,
   INCIDENT_TYPE_LABELS,
@@ -27,10 +32,12 @@ import {
   ReportOrigin,
 } from '../../domain/incident-labels';
 import { INCIDENT_NUMBERING } from '../../domain/incident-permissions';
-import { isRetroactiveLocal, operatingInstant } from '../../domain/incident-time';
+import { isRetroactiveLocal, localInput, operatingInstant } from '../../domain/incident-time';
 import { ElementPicker } from '../element-picker/element-picker';
 
 interface TicketFormValue {
+  /** Abrir ticket o guardar sin ticket: nace sin valor y no se preselecciona (FR-102). */
+  choice: RegistrationChoice | '';
   incidentType: IncidentType | '';
   description: string;
   reportOrigin: ReportOrigin;
@@ -41,13 +48,22 @@ interface TicketFormValue {
   t0: string;
   t0Reason: string;
   overrideReason: string;
+  /** Solo sin ticket: la hora del aviso, `aaaa-mm-ddThh:mm` en la zona operativa. */
+  reportedAt: string;
+  outcome: TicketlessOutcome | '';
+  actionTaken: string;
+  resolutionConfirmation: string;
+  /** Propuesta con la hora actual al elegir «Resuelta». */
+  resolvedAt: string;
+  noActionReason: string;
 }
 
 export { operatingInstant };
 
 /**
- * Registrar un ticket en un diálogo, como «Nuevo equipo» en Inventario: el elemento afectado, el tipo y la descripción
- * (FR-010, SC-001). «Más datos» despliega el origen, la prioridad, T0 y la evidencia inicial. Si el elemento ya tiene
+ * Registrar una incidencia en un diálogo, como «Nuevo equipo» en Inventario. Primero se elige, sin opción
+ * preseleccionada, si se abre un ticket o se guarda sin ticket ya cerrada (FR-102): el elemento afectado, el tipo y la
+ * descripción son los mismos (FR-010, SC-001); sin ticket se agregan la hora del aviso y el resultado (FR-104). «Más datos» despliega el origen, la prioridad, T0 y la evidencia inicial. Si el elemento ya tiene
  * tickets abiertos, avisa en línea y ofrece agregar el seguimiento a uno de ellos o crear de todos modos con un motivo
  * (FR-016). Al crear cierra y abre el detalle del ticket nuevo.
  */
@@ -60,6 +76,7 @@ export { operatingInstant };
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
+    MatRadioModule,
     MatSelectModule,
     RouterLink,
     LucideChevronDown,
@@ -69,13 +86,32 @@ export { operatingInstant };
   ],
   providers: [TicketCreateFacade],
   template: `
-    <h2 mat-dialog-title>Registrar ticket</h2>
+    <h2 mat-dialog-title>Registrar incidencia</h2>
     <form novalidate (submit)="onSubmit($event)">
       <mat-dialog-content class="fields">
         <p class="note">
           Qué se ve afectado, el tipo de incidencia y una descripción breve. El resto se completa
           solo.
         </p>
+
+        <fieldset class="choice">
+          <legend id="choice-legend">¿Abre un ticket?</legend>
+          <mat-radio-group aria-labelledby="choice-legend" [formField]="ticketForm.choice">
+            <mat-radio-button value="TICKET">
+              Abrir ticket
+              <span class="choice-hint">Revisión técnica, visita o seguimiento formal.</span>
+            </mat-radio-button>
+            <mat-radio-button value="TICKETLESS">
+              Sin ticket
+              <span class="choice-hint">Se guarda ya cerrada y no consume número.</span>
+            </mat-radio-button>
+          </mat-radio-group>
+          @if (ticketForm.choice().touched()) {
+            @for (error of ticketForm.choice().errors(); track error.kind) {
+              <p class="field-error" role="alert">{{ error.message }}</p>
+            }
+          }
+        </fieldset>
 
         @if (facade.numberingBlock(); as block) {
           <div class="form-alert" role="alert">
@@ -121,11 +157,11 @@ export { operatingInstant };
               }
             </ul>
             <mat-checkbox [checked]="createAnyway()" (change)="onCreateAnyway($event.checked)">
-              Crear de todos modos
+              {{ anywayLabel() }}
             </mat-checkbox>
             @if (createAnyway()) {
               <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Motivo para crear otro ticket</mat-label>
+                <mat-label>{{ anywayReasonLabel() }}</mat-label>
                 <input matInput autocomplete="off" [formField]="ticketForm.overrideReason" />
                 @for (error of ticketForm.overrideReason().errors(); track error.kind) {
                   <mat-error>{{ error.message }}</mat-error>
@@ -156,6 +192,72 @@ export { operatingInstant };
           }
         </mat-form-field>
 
+        @if (model().choice === 'TICKETLESS') {
+          <section class="ticketless" aria-label="Resultado de la incidencia">
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Hora del aviso</mat-label>
+              <input matInput type="datetime-local" [formField]="ticketForm.reportedAt" />
+              <mat-hint>Hora de Ecuador.</mat-hint>
+              @for (error of ticketForm.reportedAt().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Resultado</mat-label>
+              <mat-select [formField]="ticketForm.outcome">
+                <mat-option value="RESOLVED">Resuelta</mat-option>
+                <mat-option value="NO_ACTION_REQUIRED">Sin acción requerida</mat-option>
+              </mat-select>
+              @for (error of ticketForm.outcome().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
+            </mat-form-field>
+
+            @if (model().outcome === 'RESOLVED') {
+              <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Acción realizada</mat-label>
+                <textarea matInput rows="2" [formField]="ticketForm.actionTaken"></textarea>
+                <mat-hint align="end">{{ model().actionTaken.length }} / 500</mat-hint>
+                @for (error of ticketForm.actionTaken().errors(); track error.kind) {
+                  <mat-error>{{ error.message }}</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Cómo se confirmó la solución</mat-label>
+                <input
+                  matInput
+                  autocomplete="off"
+                  [formField]="ticketForm.resolutionConfirmation"
+                />
+                <mat-hint align="end">{{ model().resolutionConfirmation.length }} / 300</mat-hint>
+                @for (error of ticketForm.resolutionConfirmation().errors(); track error.kind) {
+                  <mat-error>{{ error.message }}</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Hora de la solución</mat-label>
+                <input matInput type="datetime-local" [formField]="ticketForm.resolvedAt" />
+                <mat-hint>Propuesta: la hora actual. Hora de Ecuador.</mat-hint>
+                @for (error of ticketForm.resolvedAt().errors(); track error.kind) {
+                  <mat-error>{{ error.message }}</mat-error>
+                }
+              </mat-form-field>
+            } @else if (model().outcome === 'NO_ACTION_REQUIRED') {
+              <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Motivo</mat-label>
+                <textarea matInput rows="2" [formField]="ticketForm.noActionReason"></textarea>
+                <mat-hint align="end">{{ model().noActionReason.length }} / 500</mat-hint>
+                @for (error of ticketForm.noActionReason().errors(); track error.kind) {
+                  <mat-error>{{ error.message }}</mat-error>
+                }
+              </mat-form-field>
+            }
+          </section>
+        }
+
         <button
           class="more-toggle"
           matButton
@@ -184,16 +286,18 @@ export { operatingInstant };
                 </mat-select>
               </mat-form-field>
 
-              <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Prioridad</mat-label>
-                <mat-select [formField]="ticketForm.priority">
-                  <mat-option value="">Propuesta según el tipo</mat-option>
-                  @for (priority of priorities; track priority) {
-                    <mat-option [value]="priority">{{ priorityLabels[priority] }}</mat-option>
-                  }
-                </mat-select>
-                <mat-hint>Cambiarla exige un motivo.</mat-hint>
-              </mat-form-field>
+              @if (model().choice !== 'TICKETLESS') {
+                <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Prioridad</mat-label>
+                  <mat-select [formField]="ticketForm.priority">
+                    <mat-option value="">Propuesta según el tipo</mat-option>
+                    @for (priority of priorities; track priority) {
+                      <mat-option [value]="priority">{{ priorityLabels[priority] }}</mat-option>
+                    }
+                  </mat-select>
+                  <mat-hint>Cambiarla exige un motivo.</mat-hint>
+                </mat-form-field>
+              }
             </div>
 
             @if (model().reportOrigin === 'OTHER') {
@@ -206,7 +310,7 @@ export { operatingInstant };
               </mat-form-field>
             }
 
-            @if (model().priority !== '') {
+            @if (model().choice !== 'TICKETLESS' && model().priority !== '') {
               <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Motivo de la prioridad</mat-label>
                 <input matInput autocomplete="off" [formField]="ticketForm.priorityReason" />
@@ -216,11 +320,13 @@ export { operatingInstant };
               </mat-form-field>
             }
 
-            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Hora de detección (T0)</mat-label>
-              <input matInput type="datetime-local" [formField]="ticketForm.t0" />
-              <mat-hint>Vacía, es el momento de creación. Hora de Ecuador.</mat-hint>
-            </mat-form-field>
+            @if (model().choice !== 'TICKETLESS') {
+              <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Hora de detección (T0)</mat-label>
+                <input matInput type="datetime-local" [formField]="ticketForm.t0" />
+                <mat-hint>Vacía, es el momento de creación. Hora de Ecuador.</mat-hint>
+              </mat-form-field>
+            }
 
             @if (retroactive()) {
               <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
@@ -272,8 +378,12 @@ export { operatingInstant };
         <button matButton type="button" [disabled]="facade.submitting()" (click)="unsaved.cancel()">
           Cancelar
         </button>
-        <button matButton="filled" type="submit" [disabled]="facade.submitting() || blocked()">
-          {{ facade.submitting() ? 'Creando…' : 'Crear ticket' }}
+        <button
+          matButton="filled"
+          type="submit"
+          [disabled]="facade.submitting() || blocked() || model().choice === ''"
+        >
+          {{ submitLabel() }}
         </button>
       </mat-dialog-actions>
     </form>
@@ -302,6 +412,44 @@ export { operatingInstant };
 
     .more-toggle {
       align-self: flex-start;
+    }
+
+    .choice {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sarc-space-1);
+      margin: 0;
+      padding: 0;
+      border: 0;
+
+      legend {
+        padding: 0;
+        margin-block-end: var(--sarc-space-1);
+        font: var(--mat-sys-label-large);
+      }
+
+      mat-radio-group {
+        display: flex;
+        flex-direction: column;
+      }
+    }
+
+    .choice-hint {
+      display: block;
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+    }
+
+    .field-error {
+      margin: 0;
+      color: var(--mat-sys-error);
+      font: var(--mat-sys-body-small);
+    }
+
+    .ticketless {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sarc-space-3);
     }
 
     .evidence {
@@ -397,6 +545,7 @@ export class TicketCreateDialog {
   protected readonly evidenceError = signal('');
 
   protected readonly model = signal<TicketFormValue>({
+    choice: '',
     incidentType: '',
     description: '',
     reportOrigin: 'PLATFORM',
@@ -406,17 +555,79 @@ export class TicketCreateDialog {
     t0: '',
     t0Reason: '',
     overrideReason: '',
+    reportedAt: '',
+    outcome: '',
+    actionTaken: '',
+    resolutionConfirmation: '',
+    resolvedAt: '',
+    noActionReason: '',
   });
 
   /** T0 es mas de un minuto anterior a ahora: exige un motivo (FR-018). */
   protected readonly retroactive = computed(() => {
-    return isRetroactiveLocal(this.model().t0);
+    return this.model().choice !== 'TICKETLESS' && isRetroactiveLocal(this.model().t0);
   });
+
+  protected readonly submitLabel = computed(() => {
+    if (this.facade.submitting()) {
+      return this.model().choice === 'TICKETLESS' ? 'Guardando…' : 'Creando…';
+    }
+    switch (this.model().choice) {
+      case 'TICKET':
+        return 'Crear ticket';
+      case 'TICKETLESS':
+        return 'Guardar sin ticket';
+      default:
+        return 'Guardar';
+    }
+  });
+  protected readonly anywayLabel = computed(() =>
+    this.model().choice === 'TICKETLESS'
+      ? 'Registrar sin ticket de todos modos'
+      : 'Crear de todos modos',
+  );
+  protected readonly anywayReasonLabel = computed(() =>
+    this.model().choice === 'TICKETLESS'
+      ? 'Motivo para registrar sin ticket'
+      : 'Motivo para crear otro ticket',
+  );
 
   /** Con tickets abiertos, solo se crea eligiendo «Crear de todos modos». */
   protected readonly blocked = computed(() => this.facade.hasMatches() && !this.createAnyway());
 
   protected readonly ticketForm = form(this.model, (path) => {
+    required(path.choice, { message: 'Elija si abre un ticket o la registra sin ticket' });
+    required(path.reportedAt, {
+      when: ({ valueOf }) => valueOf(path.choice) === 'TICKETLESS',
+      message: 'Indique la hora del aviso',
+    });
+    required(path.outcome, {
+      when: ({ valueOf }) => valueOf(path.choice) === 'TICKETLESS',
+      message: 'Elija el resultado de la incidencia',
+    });
+    required(path.actionTaken, {
+      when: ({ valueOf }) =>
+        valueOf(path.choice) === 'TICKETLESS' && valueOf(path.outcome) === 'RESOLVED',
+      message: 'Indique la acción realizada',
+    });
+    maxLength(path.actionTaken, 500, { message: 'Máximo 500 caracteres' });
+    required(path.resolutionConfirmation, {
+      when: ({ valueOf }) =>
+        valueOf(path.choice) === 'TICKETLESS' && valueOf(path.outcome) === 'RESOLVED',
+      message: 'Indique cómo se confirmó la solución',
+    });
+    maxLength(path.resolutionConfirmation, 300, { message: 'Máximo 300 caracteres' });
+    required(path.resolvedAt, {
+      when: ({ valueOf }) =>
+        valueOf(path.choice) === 'TICKETLESS' && valueOf(path.outcome) === 'RESOLVED',
+      message: 'Indique la hora de la solución',
+    });
+    required(path.noActionReason, {
+      when: ({ valueOf }) =>
+        valueOf(path.choice) === 'TICKETLESS' && valueOf(path.outcome) === 'NO_ACTION_REQUIRED',
+      message: 'Indique el motivo',
+    });
+    maxLength(path.noActionReason, 500, { message: 'Máximo 500 caracteres' });
     required(path.incidentType, { message: 'Seleccione el tipo de incidencia' });
     required(path.description, { message: 'Escriba una descripción breve' });
     maxLength(path.description, 500, { message: 'Máximo 500 caracteres' });
@@ -425,7 +636,7 @@ export class TicketCreateDialog {
       message: 'Indique el detalle del origen',
     });
     required(path.priorityReason, {
-      when: ({ valueOf }) => valueOf(path.priority) !== '',
+      when: ({ valueOf }) => valueOf(path.choice) !== 'TICKETLESS' && valueOf(path.priority) !== '',
       message: 'Indique el motivo de la prioridad',
     });
     required(path.t0Reason, {
@@ -451,6 +662,15 @@ export class TicketCreateDialog {
             : { ...value, incidentType: equipment ? '' : allowed[0] },
         );
         this.createAnyway.set(false);
+      });
+    });
+    // Al elegir «Resuelta» la hora de la solución se propone con la hora actual (FR-104).
+    effect(() => {
+      const resolved = this.model().outcome === 'RESOLVED';
+      untracked(() => {
+        if (resolved && this.model().resolvedAt === '') {
+          this.model.update((value) => ({ ...value, resolvedAt: localInput(new Date()) }));
+        }
       });
     });
   }
@@ -479,11 +699,48 @@ export class TicketCreateDialog {
     this.dialogRef.close();
   }
 
+  /** Guarda la incidencia sin ticket y abre su detalle; no consume número (FR-106). */
+  private async saveWithoutTicket(incidentType: IncidentType): Promise<void> {
+    const value = this.model();
+    const reportedAt = operatingInstant(value.reportedAt);
+    if (reportedAt === null || value.outcome === '') return;
+    const created = await this.facade.submitTicketless(
+      {
+        incidentType,
+        description: value.description,
+        reportOrigin: value.reportOrigin,
+        reportOriginDetail: value.reportOrigin === 'OTHER' ? value.reportOriginDetail : undefined,
+        duplicateOverrideReason: this.createAnyway() ? value.overrideReason : undefined,
+      },
+      {
+        reportedAt,
+        outcome: value.outcome,
+        actionTaken: value.actionTaken,
+        resolutionConfirmation: value.resolutionConfirmation,
+        resolvedAt: operatingInstant(value.resolvedAt) ?? undefined,
+        noActionReason: value.noActionReason,
+      },
+    );
+    if (created === null) return;
+    this.notifier.success('Incidencia registrada sin ticket');
+    if (this.facade.evidenceWarning() !== '') {
+      this.notifier.error(
+        `La evidencia inicial no se pudo cargar: ${this.facade.evidenceWarning()} Adjúntela desde el detalle de la incidencia.`,
+      );
+    }
+    this.dialogRef.close(created.id);
+    await this.router.navigate(['/incidencias/registro/sin-ticket', created.id]);
+  }
+
   protected onSubmit(event: Event): void {
     event.preventDefault();
     void submit(this.ticketForm, async () => {
       const value = this.model();
-      if (value.incidentType === '') return;
+      if (value.incidentType === '' || value.choice === '') return;
+      if (value.choice === 'TICKETLESS') {
+        await this.saveWithoutTicket(value.incidentType);
+        return;
+      }
       const created = await this.facade.submit({
         incidentType: value.incidentType,
         description: value.description,

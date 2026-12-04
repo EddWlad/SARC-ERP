@@ -1,6 +1,7 @@
 package com.tidsec.sarc_bakend.modules.uptime.infrastructure.report;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import com.tidsec.sarc_bakend.modules.uptime.application.port.UptimeReportRenderer;
 import com.tidsec.sarc_bakend.modules.uptime.application.result.UptimeReport;
+import com.tidsec.sarc_bakend.modules.uptime.application.result.WeeklyOfficialView;
 import com.tidsec.sarc_bakend.modules.uptime.application.result.UptimeView;
 import com.tidsec.sarc_bakend.modules.uptime.domain.policy.UptimeCalculator;
 import com.tidsec.sarc_bakend.shared.report.CorporateBranding;
@@ -22,6 +24,9 @@ class UptimeExcelRenderer implements UptimeReportRenderer {
 
 	private static final List<String> PERIOD_HEADERS = List.of("Tipo", "Desde", "Hasta", "Uptime (%)",
 			"Fuera de línea (h)", "Con falla (h)", "Equipos evaluados", "Equipos sin datos");
+	private static final List<String> WEEKLY_HEADERS = List.of("Semana", "Conector", "Equipo", "Red", "Uptime",
+			"Procedencia", "Vía", "Horario real", "Disponible (min)", "Ocupado (min)", "Falla (min)",
+			"Fuera de línea (min)", "Método");
 	private static final String OFFICIAL = "Oficial";
 	private static final String PROVISIONAL = "PROVISIONAL";
 
@@ -40,8 +45,13 @@ class UptimeExcelRenderer implements UptimeReportRenderer {
 
 	@Override
 	public byte[] render(UptimeReport report) {
-		return CorporateWorkbook.create(branding, report.scope(), report.cutOff())
-				.sheet("Resumen", "Uptime y disponibilidad - indicadores", List.of("Indicador", "Valor"), summary(report))
+		CorporateWorkbook workbook = CorporateWorkbook.create(branding, report.scope(), report.cutOff())
+				.sheet("Resumen", "Uptime y disponibilidad - indicadores", List.of("Indicador", "Valor"), summary(report));
+		if (report.weeklyOfficial() != null) {
+			workbook.sheet(UptimeLabels.OFFICIAL_REPORT, UptimeLabels.OFFICIAL_SECTION, WEEKLY_HEADERS,
+					weekly(report.weeklyOfficial()), new CorporateWorkbook.SheetOptions(0, Map.of(4, "0.00\" %\"")));
+		}
+		return workbook
 				.sheet("Semanas oficiales", "Cifras oficiales por semana exacta",
 						List.of("Semana desde", "Uptime (%)", "Fuera de línea (h)", "Con falla (h)", "Equipos evaluados",
 								"Conectores incluidos", "Conectores evaluables"), weeks(report))
@@ -58,6 +68,47 @@ class UptimeExcelRenderer implements UptimeReportRenderer {
 				.finish();
 	}
 
+	/**
+	 * La hoja del informe semanal oficial (contrato de reportes §2.2): una fila por par oficial, una por semana sin
+	 * cifra, una de media de pares por semana y una final del rango. Un 0 % es el numero 0; «Sin medición», «En
+	 * revisión» y «No informado» son texto.
+	 */
+	private List<List<Object>> weekly(WeeklyOfficialView view) {
+		List<List<Object>> rows = new ArrayList<>();
+		for (WeeklyOfficialView.Week week : view.weeks()) {
+			String label = UptimeLabels.week(week.weekStart());
+			List<WeeklyOfficialView.ConnectorRow> pairs = view.connectors().stream()
+					.filter(row -> row.weekStart().equals(week.weekStart())).toList();
+			for (WeeklyOfficialView.ConnectorRow row : pairs) {
+				rows.add(pair(label, row));
+			}
+			rows.add(summaryRow(label, "Media de pares de la semana", week.value(), week.status() == null ? null
+					: UptimeLabels.point(week.value(), week.status())));
+		}
+		rows.add(summaryRow(view.fromWeek() == null ? "" : UptimeLabels.week(view.fromWeek()) + " a "
+				+ UptimeLabels.week(view.toWeek()), "Media de pares del rango", view.kpi().value(),
+				UptimeLabels.NO_MEASUREMENT));
+		return rows;
+	}
+
+	private List<Object> pair(String week, WeeklyOfficialView.ConnectorRow row) {
+		var states = row.states();
+		boolean reported = states != null && states.reported();
+		return List.of(week, "Conector " + row.ordinal(), row.equipmentName(), row.network() == null ? "" : row.network(),
+				row.value(), UptimeLabels.provenance(row.provenance()), UptimeLabels.route(row.route()),
+				UptimeLabels.realWindow(row.realStart(), row.realEnd(), branding.zone()),
+				reported ? known(states.available()) : UptimeLabels.NOT_REPORTED,
+				reported ? known(states.occupied()) : UptimeLabels.NOT_REPORTED,
+				reported ? known(states.fault()) : UptimeLabels.NOT_REPORTED,
+				reported ? known(states.offline()) : UptimeLabels.NOT_REPORTED, UptimeLabels.OFFICIAL_REPORT);
+	}
+
+	/** Fila de totales: la cifra como numero, o el texto que dice por que no hay. */
+	private static List<Object> summaryRow(String week, String title, BigDecimal value, String missing) {
+		return List.of(week, title, "", "", value == null ? missing : value, "", "", "", "", "", "", "",
+				UptimeLabels.OFFICIAL_REPORT);
+	}
+
 	private static List<List<Object>> summary(UptimeReport report) {
 		List<List<Object>> rows = new ArrayList<>();
 		if (report.official() == null) {
@@ -71,6 +122,14 @@ class UptimeExcelRenderer implements UptimeReportRenderer {
 			rows.addAll(block("provisional", "provisionales", report.provisional().kpis()));
 		}
 		rows.add(List.of("Cobertura (%)", value(report.coverage()==null?null:report.coverage().percent())));
+		if (report.weeklyOfficial() != null) {
+			var kpi = report.weeklyOfficial().kpi();
+			rows.add(List.of(UptimeLabels.OFFICIAL_REPORT + " (%)", value(kpi.value())));
+			rows.add(List.of("Método del informe semanal oficial", UptimeLabels.REPORTED_PERCENT));
+			rows.add(List.of("Cobertura del informe semanal oficial (%)", kpi.coverage()));
+			rows.add(List.of("Pares oficiales", kpi.pairs()));
+			rows.add(List.of("Pares en revisión", kpi.inReview()));
+		}
         if(report.referenceReport()!=null) {
             var r=report.referenceReport();
             rows.add(List.of("Semana de referencia",r.referenceWeek().toString()));

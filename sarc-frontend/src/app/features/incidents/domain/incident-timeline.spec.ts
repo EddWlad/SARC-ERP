@@ -126,4 +126,30 @@ describe('eventSummary', () => {
     expect(eventSummary('TICKET_REOPENED', { episode: 2 })).toEqual(['Episodio 2']);
     expect(eventSummary('TICKET_REOPENED', {})).toEqual([]);
   });
+
+  it('la gestion previa sin ticket cuenta el resultado, la accion, la confirmacion y las evidencias', () => {
+    const lines = eventSummary('PRIOR_HANDLING', {
+      outcome: 'RESOLVED',
+      reportedAt: '2026-11-30T14:12:00Z',
+      actionTaken: 'Liberación remota',
+      resolutionConfirmation: 'El usuario confirmó',
+      resolvedAt: '2026-11-30T14:25:00Z',
+      evidenceCount: 2,
+    });
+    expect(lines[0]).toBe('Resultado: Resuelta');
+    expect(lines).toContain('Acción realizada: Liberación remota');
+    expect(lines).toContain('Cómo se confirmó la solución: El usuario confirmó');
+    expect(lines).toContain('Evidencias: 2');
+    expect(lines.some((line) => line.startsWith('Hora del aviso: '))).toBe(true);
+    expect(lines.some((line) => line.startsWith('Hora de la solución: '))).toBe(true);
+  });
+
+  it('la gestion previa de una incidencia sin accion requerida dice el motivo', () => {
+    expect(
+      eventSummary('PRIOR_HANDLING', {
+        outcome: 'NO_ACTION_REQUIRED',
+        noActionReason: 'Era una duda',
+      }),
+    ).toEqual(['Resultado: Sin acción requerida', 'Motivo: Era una duda']);
+  });
 });

@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -13,6 +13,7 @@ import { LucidePlus, LucideSearch } from '@lucide/angular';
 import { GridRowResponse } from '../../../../core/api/generated';
 import { injectIsHandset } from '../../../../shared/ui/handset';
 import { CapturePeriod, CaptureFacade } from '../../application/capture-facade';
+import { WeekSelect } from '../../../../shared/ui/week-select/week-select';
 import { PERIOD_TYPE_LABELS, PeriodType } from '../../domain/uptime-labels';
 import { toOperatingInstant } from '../../domain/uptime-time';
 import { MeasurementForm } from '../measurement-form/measurement-form';
@@ -41,6 +42,7 @@ const SITUATION_LABELS: Readonly<Record<string, string>> = {
     MatTableModule,
     LucidePlus,
     LucideSearch,
+    WeekSelect,
   ],
   providers: [CaptureFacade],
   template: `
@@ -58,14 +60,19 @@ const SITUATION_LABELS: Readonly<Record<string, string>> = {
           @for (type of types; track type) {
             <mat-option [value]="type">{{ labels[type] }}</mat-option>
           }
+          <mat-option value="WEEKLY_REPORT">Informe semanal oficial</mat-option>
         </mat-select>
       </mat-form-field>
-      @if (periodType() === 'ROLLING_7D') {
-        <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Semana de referencia del informe</mat-label>
-          <input matInput type="date" [(ngModel)]="referenceWeek" name="referenceWeek" required />
-          <mat-hint>Elija el lunes de la semana.</mat-hint>
-        </mat-form-field>
+      @if (isWeekly()) {
+        <sarc-week-select
+          label="Semana de referencia del informe"
+          [allowOther]="true"
+          [weeks]="facade.weeks()"
+          [loading]="facade.weeksLoading()"
+          [value]="referenceWeek() || null"
+          (valueChange)="referenceWeek.set($event ?? '')"
+          hint="Elija una semana cerrada de lunes a domingo."
+        />
       } @else {
         <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
           <mat-label>Desde</mat-label>
@@ -80,7 +87,7 @@ const SITUATION_LABELS: Readonly<Record<string, string>> = {
       <button
         matButton="filled"
         type="submit"
-        [disabled]="periodType() === 'ROLLING_7D' ? !referenceWeek() : !start() || !end()"
+        [disabled]="isWeekly() ? !referenceWeek() : !start() || !end()"
       >
         <svg lucideSearch [size]="18"></svg>
         Consultar
@@ -231,16 +238,24 @@ export class CapturePage {
   private readonly dialog = inject(MatDialog);
   protected readonly isHandset = injectIsHandset();
   protected readonly labels = PERIOD_TYPE_LABELS;
+  /** Tipo elegido en el selector: «Informe semanal oficial» es un modo de captura, no un tipo de ventana. */
   protected readonly situationLabels = SITUATION_LABELS;
   protected readonly columns = ['equipment', 'connector', 'situation', 'actions'];
   protected readonly types: PeriodType[] = ['ROLLING_24H', 'ROLLING_7D', 'ROLLING_30D'];
-  protected readonly periodType = signal<PeriodType>('ROLLING_7D');
+  protected readonly periodType = signal<PeriodType | 'WEEKLY_REPORT'>('ROLLING_7D');
+  protected readonly isWeekly = computed(
+    () => this.periodType() === 'ROLLING_7D' || this.periodType() === 'WEEKLY_REPORT',
+  );
   protected readonly referenceWeek = signal('');
   protected readonly start = signal('');
   protected readonly end = signal('');
   protected readonly showInactive = this.facade.showInactive;
   protected readonly loaded = signal(false);
   protected readonly dialogOpen = signal(false);
+
+  constructor() {
+    void this.facade.loadWeeks();
+  }
 
   protected badgeOf(row: GridRowResponse): string {
     switch (row.situation) {
@@ -261,11 +276,14 @@ export class CapturePage {
 
   protected async load(event: Event): Promise<void> {
     event.preventDefault();
+    const weekly = this.isWeekly();
+    const type = this.periodType();
     const period: CapturePeriod = {
-      periodType: this.periodType(),
-      periodStart: this.periodType() === 'ROLLING_7D' ? '' : toOperatingInstant(this.start()),
-      periodEnd: this.periodType() === 'ROLLING_7D' ? '' : toOperatingInstant(this.end()),
-      ...(this.periodType() === 'ROLLING_7D' ? { referenceWeek: this.referenceWeek() } : {}),
+      periodType: type === 'WEEKLY_REPORT' ? 'ROLLING_7D' : type,
+      periodStart: weekly ? '' : toOperatingInstant(this.start()),
+      periodEnd: weekly ? '' : toOperatingInstant(this.end()),
+      ...(weekly ? { referenceWeek: this.referenceWeek() } : {}),
+      ...(type === 'WEEKLY_REPORT' ? { weeklyReport: true } : {}),
     };
     this.facade.setPeriod(period);
     await this.facade.load();

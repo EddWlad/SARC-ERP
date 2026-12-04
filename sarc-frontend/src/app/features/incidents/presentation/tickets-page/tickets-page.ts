@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -18,31 +19,53 @@ import { SpanishPaginatorIntl } from '../../../../core/i18n/spanish-paginator-in
 import { WIDE_DIALOG } from '../../../../shared/ui/dialog-sizes';
 import { injectIsHandset } from '../../../../shared/ui/handset';
 import { RefreshStatusIndicator } from '../../../../shared/ui/refresh-status/refresh-status';
-import { TICKET_PAGE_SIZE, TicketSortField, TicketsFacade } from '../../application/tickets-facade';
+import {
+  REGISTRY_PAGE_SIZE,
+  RegistryFacade,
+  RegistryRecord,
+  RegistrySortField,
+} from '../../application/registry-facade';
 import {
   BEFORE_START_MESSAGE,
   INCIDENT_TYPE_LABELS,
   networkLabel,
   PRIORITY_LABELS,
   TICKET_CONDITION_LABELS,
-  TICKET_STATE_LABELS,
   Priority,
   IncidentType,
   TicketCondition,
 } from '../../domain/incident-labels';
 import { INCIDENT_EDITORS } from '../../domain/incident-permissions';
-import { ageText, formatInstant } from '../../domain/incident-time';
+import { formatInstant } from '../../domain/incident-time';
 import { MessageOptions } from '../../domain/incident-message';
 import { MessageDialog } from '../message-dialog/message-dialog';
 import { TicketCreateDialog } from '../ticket-create-dialog/ticket-create-dialog';
-import { TicketStateBadge } from '../ticket-state-badge/ticket-state-badge';
 
 interface Column {
-  readonly field: TicketSortField;
+  readonly field: RegistrySortField;
   readonly label: string;
 }
 
-/** Listado de tickets (FR-061): busqueda, filtros, orden por columna y pagina; tarjetas en pantallas angostas. */
+interface StateOption {
+  readonly value: string;
+  readonly label: string;
+  readonly ticket: boolean;
+  /** Solo la ven quienes pueden editar (FR-109). */
+  readonly editorsOnly?: boolean;
+}
+
+const STATE_OPTIONS: readonly StateOption[] = [
+  { value: 'OPEN', label: 'Abierto', ticket: true },
+  { value: 'CLOSED', label: 'Cerrado', ticket: true },
+  { value: 'TICKETLESS_RESOLVED', label: 'Sin ticket · Resuelta', ticket: false },
+  { value: 'TICKETLESS_NO_ACTION', label: 'Sin ticket · Sin acción requerida', ticket: false },
+  { value: 'ANNULLED', label: 'Anulada', ticket: false, editorsOnly: true },
+];
+
+/**
+ * El «Registro» (FR-108 a FR-110): una sola lista de tickets e incidencias sin ticket, con «Todas / Con ticket / Sin
+ * ticket», busqueda, filtros, orden por columna y pagina; tarjetas en pantallas angostas.
+ */
 @Component({
   selector: 'sarc-tickets-page',
   imports: [
@@ -50,6 +73,7 @@ interface Column {
     NgTemplateOutlet,
     LucideEllipsisVertical,
     MatButtonModule,
+    MatButtonToggleModule,
     MatFormFieldModule,
     MatInputModule,
     MatPaginatorModule,
@@ -60,25 +84,39 @@ interface Column {
     LucidePlus,
     LucideSearch,
     RefreshStatusIndicator,
-    TicketStateBadge,
   ],
-  providers: [TicketsFacade, { provide: MatPaginatorIntl, useClass: SpanishPaginatorIntl }],
+  providers: [RegistryFacade, { provide: MatPaginatorIntl, useClass: SpanishPaginatorIntl }],
   template: `
     <header class="page-header">
       <div>
-        <h1>Tickets</h1>
-        <p>Incidencias de equipos, del chatbot y de los elementos del sitio.</p>
+        <h1>Registro</h1>
+        <p>
+          Incidencias de equipos, del chatbot y de los elementos del sitio, con ticket o resueltas
+          sin ticket.
+        </p>
         <sarc-refresh-status [status]="facade.refresh" />
       </div>
       @if (canEdit) {
         <div class="header-actions">
           <button matButton="filled" type="button" (click)="createTicket()">
             <svg lucidePlus [size]="18" aria-hidden="true"></svg>
-            Nuevo ticket
+            Registrar incidencia
           </button>
         </div>
       }
     </header>
+
+    <mat-button-toggle-group
+      class="record-toggle"
+      aria-label="Casos del registro"
+      hideSingleSelectionIndicator
+      [value]="facade.record()"
+      (change)="facade.showRecord($event.value)"
+    >
+      @for (option of records; track option.value) {
+        <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
 
     <section class="filters" aria-label="Filtros">
       <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
@@ -99,8 +137,8 @@ interface Column {
           (selectionChange)="facade.filter('state', $event.value)"
         >
           <mat-option value="">Todos</mat-option>
-          @for (state of states; track state) {
-            <mat-option [value]="state">{{ stateLabels[state] }}</mat-option>
+          @for (option of stateOptions(); track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -127,6 +165,7 @@ interface Column {
             <mat-option [value]="priority">{{ priorityLabels[priority] }}</mat-option>
           }
         </mat-select>
+        <mat-hint>Solo tickets</mat-hint>
       </mat-form-field>
       <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
         <mat-label>Red</mat-label>
@@ -152,14 +191,17 @@ interface Column {
             <mat-option [value]="condition">{{ conditionLabels[condition] }}</mat-option>
           }
         </mat-select>
+        <mat-hint>Solo tickets</mat-hint>
       </mat-form-field>
       @if (facade.hasFilters()) {
         <button matButton type="button" (click)="facade.clearFilters()">Limpiar filtros</button>
       }
     </section>
 
-    @if (facade.notice() === 'TICKET_BEFORE_START') {
-      <p class="notice" role="status">{{ beforeStart }}</p>
+    @if (facade.notice(); as notice) {
+      <p class="notice" role="status">
+        {{ notice === 'TICKET_BEFORE_START' ? beforeStart : notice }}
+      </p>
     }
 
     @if (facade.refreshFailed()) {
@@ -169,9 +211,9 @@ interface Column {
       </div>
     }
 
-    <section class="results" aria-label="Tickets" [attr.aria-busy]="facade.loading()">
+    <section class="results" aria-label="Registro" [attr.aria-busy]="facade.loading()">
       @if (facade.loading()) {
-        <mat-progress-bar mode="indeterminate" aria-label="Cargando tickets" />
+        <mat-progress-bar mode="indeterminate" aria-label="Cargando el registro" />
       }
 
       @if (facade.failed()) {
@@ -181,29 +223,31 @@ interface Column {
         </div>
       } @else if (!facade.loading() && facade.items().length === 0) {
         <div class="state">
-          <p>No hay tickets que coincidan con los filtros.</p>
+          <p>No hay incidencias que coincidan con los filtros.</p>
         </div>
       } @else if (isHandset()) {
         <ul class="cards">
-          @for (ticket of facade.items(); track ticket.id) {
+          @for (item of facade.items(); track item.id) {
             <li class="card">
               <div class="card-head">
-                <a [routerLink]="['..', 'tickets', ticket.id]">
-                  <strong>{{ ticket.code }}</strong>
+                <a [routerLink]="link(item)">
+                  <strong>{{ item.numberLabel }}</strong>
                 </a>
-                <sarc-ticket-state-badge [state]="ticket.state" />
-                <ng-container
-                  [ngTemplateOutlet]="rowMenu"
-                  [ngTemplateOutletContext]="{ $implicit: ticket }"
-                />
+                <span class="badge" [class]="badge(item.state)">{{ item.stateLabel }}</span>
+                @if (item.kind === 'TICKET') {
+                  <ng-container
+                    [ngTemplateOutlet]="rowMenu"
+                    [ngTemplateOutletContext]="{ $implicit: item }"
+                  />
+                }
               </div>
-              <span>{{ ticket.elementLabel }}</span>
+              <span>{{ item.elementLabel }}</span>
               <span class="muted">
-                {{ ticket.incidentTypeLabel }} · {{ priorityLabels[ticket.priority] }} ·
-                {{ network(ticket.network) }}
+                {{ item.incidentTypeLabel }} · {{ priorityText(item.priority) }} ·
+                {{ network(item.network) }}
               </span>
               <span class="muted">
-                {{ ticket.responsible.name }} · {{ age(ticket.state, ticket.t0) }}
+                {{ item.responsibleName || 'Sin responsable' }} · {{ instant(item.reportedAt) }}
               </span>
             </li>
           }
@@ -221,31 +265,31 @@ interface Column {
                     }
                   </button>
                 </th>
-                <td mat-cell *matCellDef="let ticket">
+                <td mat-cell *matCellDef="let item">
                   @switch (column.field) {
-                    @case ('code') {
-                      <a [routerLink]="['..', 'tickets', ticket.id]">{{ ticket.code }}</a>
+                    @case ('CODE') {
+                      <a [routerLink]="link(item)">{{ item.numberLabel }}</a>
                     }
-                    @case ('type') {
-                      {{ ticket.incidentTypeLabel }}
+                    @case ('TYPE') {
+                      {{ item.incidentTypeLabel }}
                     }
-                    @case ('network') {
-                      {{ network(ticket.network) }}
+                    @case ('NETWORK') {
+                      {{ network(item.network) }}
                     }
-                    @case ('state') {
-                      <sarc-ticket-state-badge [state]="ticket.state" />
+                    @case ('STATE') {
+                      <span class="badge" [class]="badge(item.state)">{{ item.stateLabel }}</span>
                     }
-                    @case ('priority') {
-                      {{ priorityText(ticket.priority) }}
+                    @case ('PRIORITY') {
+                      {{ priorityText(item.priority) }}
                     }
-                    @case ('responsible') {
-                      {{ ticket.responsible.name }}
+                    @case ('RESPONSIBLE') {
+                      {{ item.responsibleName || '—' }}
                     }
-                    @case ('t0') {
-                      {{ age(ticket.state, ticket.t0) }}
+                    @case ('REPORTED_AT') {
+                      {{ instant(item.reportedAt) }}
                     }
-                    @case ('lastActivityAt') {
-                      {{ instant(ticket.lastActivityAt) }}
+                    @case ('LAST_ACTIVITY') {
+                      {{ instant(item.lastActivityAt) }}
                     }
                   }
                 </td>
@@ -253,15 +297,17 @@ interface Column {
             }
             <ng-container matColumnDef="element">
               <th mat-header-cell *matHeaderCellDef>Elemento</th>
-              <td mat-cell *matCellDef="let ticket">{{ ticket.elementLabel }}</td>
+              <td mat-cell *matCellDef="let item">{{ item.elementLabel }}</td>
             </ng-container>
             <ng-container matColumnDef="actions">
               <th mat-header-cell *matHeaderCellDef><span class="sr-only">Acciones</span></th>
-              <td mat-cell *matCellDef="let ticket">
-                <ng-container
-                  [ngTemplateOutlet]="rowMenu"
-                  [ngTemplateOutletContext]="{ $implicit: ticket }"
-                />
+              <td mat-cell *matCellDef="let item">
+                @if (item.kind === 'TICKET') {
+                  <ng-container
+                    [ngTemplateOutlet]="rowMenu"
+                    [ngTemplateOutletContext]="{ $implicit: item }"
+                  />
+                }
               </td>
             </ng-container>
             <tr mat-header-row *matHeaderRowDef="displayed"></tr>
@@ -276,7 +322,7 @@ interface Column {
           type="button"
           [matMenuTriggerFor]="actionsMenu"
           [matMenuTriggerData]="{ ticket }"
-          [attr.aria-label]="'Acciones de ' + ticket.code"
+          [attr.aria-label]="'Acciones de ' + ticket.numberLabel"
         >
           <svg lucideEllipsisVertical [size]="18" aria-hidden="true"></svg>
         </button>
@@ -301,10 +347,16 @@ interface Column {
   `,
   styles: `
     @use '../../../../shared/ui/list-page';
+    @use '../../../../shared/ui/badges';
 
     :host {
       display: block;
       --sarc-filter-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    }
+
+    .record-toggle {
+      margin-bottom: var(--sarc-space-3);
+      max-width: 100%;
     }
 
     .sort {
@@ -367,17 +419,18 @@ interface Column {
   `,
 })
 export class TicketsPage {
-  protected readonly facade = inject(TicketsFacade);
+  protected readonly facade = inject(RegistryFacade);
   private readonly dialog = inject(MatDialog);
   protected readonly isHandset = injectIsHandset();
   protected readonly canEdit = inject(SessionStore).hasAnyRole(INCIDENT_EDITORS);
 
-  protected readonly pageSize = TICKET_PAGE_SIZE;
+  protected readonly pageSize = REGISTRY_PAGE_SIZE;
+  protected readonly records: readonly { value: RegistryRecord; label: string }[] = [
+    { value: 'ALL', label: 'Todas' },
+    { value: 'TICKET', label: 'Con ticket' },
+    { value: 'TICKETLESS', label: 'Sin ticket' },
+  ];
   protected readonly beforeStart = BEFORE_START_MESSAGE;
-  protected readonly stateLabels = TICKET_STATE_LABELS;
-  protected readonly states = Object.keys(
-    TICKET_STATE_LABELS,
-  ) as (keyof typeof TICKET_STATE_LABELS)[];
   protected readonly typeLabels = INCIDENT_TYPE_LABELS;
   protected readonly types = Object.keys(INCIDENT_TYPE_LABELS) as IncidentType[];
   protected readonly priorityLabels = PRIORITY_LABELS;
@@ -388,25 +441,25 @@ export class TicketsPage {
 
   /** El elemento afectado no se ordena (FR-061). */
   protected readonly columns: readonly Column[] = [
-    { field: 'code', label: 'Código' },
-    { field: 'type', label: 'Tipo' },
-    { field: 'network', label: 'Red' },
-    { field: 'state', label: 'Estado' },
-    { field: 'priority', label: 'Prioridad' },
-    { field: 'responsible', label: 'Responsable' },
-    { field: 't0', label: 'Antigüedad' },
-    { field: 'lastActivityAt', label: 'Actualizado' },
+    { field: 'CODE', label: 'Número' },
+    { field: 'TYPE', label: 'Tipo' },
+    { field: 'NETWORK', label: 'Red' },
+    { field: 'STATE', label: 'Estado' },
+    { field: 'PRIORITY', label: 'Prioridad' },
+    { field: 'RESPONSIBLE', label: 'Responsable' },
+    { field: 'REPORTED_AT', label: 'Aviso' },
+    { field: 'LAST_ACTIVITY', label: 'Actualizado' },
   ];
   protected readonly displayed = [
-    'code',
+    'CODE',
     'element',
-    'type',
-    'network',
-    'state',
-    'priority',
-    'responsible',
-    't0',
-    'lastActivityAt',
+    'TYPE',
+    'NETWORK',
+    'STATE',
+    'PRIORITY',
+    'RESPONSIBLE',
+    'REPORTED_AT',
+    'LAST_ACTIVITY',
     'actions',
   ];
 
@@ -447,19 +500,37 @@ export class TicketsPage {
 
   protected trackById = (_: number, ticket: { id: string }) => ticket.id;
 
-  protected priorityText(priority: Priority): string {
-    return PRIORITY_LABELS[priority];
+  /** Una incidencia sin ticket no tiene prioridad. */
+  protected priorityText(priority: Priority | null | undefined): string {
+    return priority ? PRIORITY_LABELS[priority] : '—';
+  }
+
+  /** Los estados que se pueden filtrar segun lo que se esta viendo; «Anulada» solo para editores. */
+  protected stateOptions(): readonly StateOption[] {
+    const record = this.facade.record();
+    return STATE_OPTIONS.filter(
+      (option) =>
+        (!option.editorsOnly || this.canEdit) &&
+        (record === 'ALL' || (record === 'TICKET') === option.ticket),
+    );
+  }
+
+  /** Un ticket va a su detalle y una incidencia sin ticket al suyo. */
+  protected link(item: { kind: string; id: string }): string[] {
+    return item.kind === 'TICKET' ? ['..', 'tickets', item.id] : ['sin-ticket', item.id];
+  }
+
+  /** Abierto se destaca; cerrada o anulada, no; sin ticket resuelta es informativa. */
+  protected badge(state: string): string {
+    if (state === 'OPEN') return 'badge-warn';
+    if (state === 'CLOSED' || state === 'ANNULLED') return 'badge-off';
+    return 'badge-info';
   }
 
   protected network = networkLabel;
   protected instant = formatInstant;
 
-  /** La antigüedad solo tiene sentido en un ticket abierto: desde T0 hasta ahora. */
-  protected age(state: 'OPEN' | 'CLOSED', t0: string): string {
-    return state === 'OPEN' ? ageText(t0) : '—';
-  }
-
-  protected ariaSort(field: TicketSortField): 'ascending' | 'descending' | 'none' {
+  protected ariaSort(field: RegistrySortField): 'ascending' | 'descending' | 'none' {
     if (this.facade.sortField() !== field) return 'none';
     return this.facade.sortDescending() ? 'descending' : 'ascending';
   }

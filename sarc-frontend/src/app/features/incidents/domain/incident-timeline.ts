@@ -11,6 +11,8 @@ import {
   MILESTONE_STATUS_LABELS,
   MilestoneStatus,
   PRIORITY_LABELS,
+  TICKETLESS_OUTCOME_LABELS,
+  TicketlessOutcomeValue,
   Priority,
   REPORT_ORIGIN_LABELS,
   ReportOrigin,
@@ -152,6 +154,27 @@ export function eventSummary(
           .filter((part) => part !== undefined)
           .join(' · '),
       ];
+    }
+    case 'PRIOR_HANDLING': {
+      // La gestion previa de una incidencia registrada sin ticket: lo que ya se hizo antes de abrirlo (FR-111).
+      const outcome = label<TicketlessOutcomeValue>(
+        TICKETLESS_OUTCOME_LABELS,
+        text(details, 'outcome'),
+      );
+      const lines = [`Resultado: ${outcome ?? '—'}`];
+      const reportedAt = text(details, 'reportedAt');
+      if (reportedAt) lines.push(`Hora del aviso: ${formatInstant(reportedAt)}`);
+      const action = text(details, 'actionTaken');
+      if (action) lines.push(`Acción realizada: ${action}`);
+      const confirmation = text(details, 'resolutionConfirmation');
+      if (confirmation) lines.push(`Cómo se confirmó la solución: ${confirmation}`);
+      const resolvedAt = text(details, 'resolvedAt');
+      if (resolvedAt) lines.push(`Hora de la solución: ${formatInstant(resolvedAt)}`);
+      const reason = text(details, 'noActionReason');
+      if (reason) lines.push(`Motivo: ${reason}`);
+      const evidence = details['evidenceCount'];
+      if (typeof evidence === 'number' && evidence > 0) lines.push(`Evidencias: ${evidence}`);
+      return lines;
     }
     default:
       return [];

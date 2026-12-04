@@ -31,7 +31,12 @@ public record TicketDetailView(TicketSummaryView summary, String description, Re
 		String reportOriginDetail, EquipmentView equipment, List<ConnectorView> connectors, ChatbotScope chatbotScope,
 		SiteElementView siteElement, String location, String mapsUrl, ReferenceVersionView referenceVersion,
 		List<EpisodeView> episodes, List<RelationView> relations, List<EventView> timeline, List<VisitView> visits,
-		List<EvidenceView> evidence, List<CommunicationView> communications, List<String> allowedActions) {
+		List<EvidenceView> evidence, List<CommunicationView> communications, List<String> allowedActions,
+		SourceTicketlessView sourceTicketless) {
+
+	/** La incidencia registrada sin ticket de la que se abrio este ticket: cuando y quien la registro (FR-112). */
+	public record SourceTicketlessView(UUID id, Instant registeredAt, String registeredBy) {
+	}
 
 	/** Una visita tecnica con su etapa actual y, si se cancelo o aplazo, quien lo decidio y por que. */
 	public record VisitView(UUID id, int episodeOrdinal, String providerName, VisitStage stage, String cancelDecidedBy,

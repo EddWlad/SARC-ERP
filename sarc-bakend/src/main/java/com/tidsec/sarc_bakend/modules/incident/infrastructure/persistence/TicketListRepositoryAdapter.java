@@ -107,7 +107,7 @@ class TicketListRepositoryAdapter implements TicketListRepository {
 	}
 
 	/** FR-062: las condiciones se derivan de los hitos del episodio vigente, sin agregar estados. */
-	private static String condition(com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.TicketCondition condition) {
+	static String condition(com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.TicketCondition condition) {
 		return switch (condition) {
 			case RECOVERED_OBSERVING -> "t.state = 'OPEN' AND " + milestone("T3", "RECORDED");
 			case IN_ATTENTION -> "t.state = 'OPEN' AND " + milestone("T2", "RECORDED") + " AND " + milestone("T3", "PENDING");
@@ -126,7 +126,7 @@ class TicketListRepositoryAdapter implements TicketListRepository {
 		String expression = switch (sort.field()) {
 			case CODE -> "t.ticket_number";
 			case STATE -> "t.state";
-			case TYPE -> typeLabelExpression();
+			case TYPE -> typeLabelExpression("t.incident_type");
 			case NETWORK -> "coalesce(t.network_at_t0, 'ZZZ')";
 			case PRIORITY -> "CASE t.priority WHEN 'CRITICAL' THEN 3 WHEN 'HIGH' THEN 2 ELSE 1 END";
 			case RESPONSIBLE -> "lower(t.current_responsible_name)";
@@ -138,8 +138,8 @@ class TicketListRepositoryAdapter implements TicketListRepository {
 	}
 
 	/** El tipo se ordena por su etiqueta en español, no por su codigo (contracts/incidents-api.md). */
-	private static String typeLabelExpression() {
-		StringBuilder sql = new StringBuilder("CASE t.incident_type");
+	static String typeLabelExpression(String column) {
+		StringBuilder sql = new StringBuilder("CASE " + column);
 		for (IncidentType type : IncidentType.values()) {
 			sql.append(" WHEN '").append(type.name()).append("' THEN '")
 					.append(IncidentLabels.type(type).replace("'", "''")).append('\'');

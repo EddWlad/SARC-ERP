@@ -90,3 +90,32 @@
     font: var(--mat-sys-title-medium);
   }
 }
+
+// Informe semanal oficial: el bloque de cifras y la tabla accesible que acompana a cada grafica.
+.weekly-official {
+  margin-block: var(--sarc-space-4);
+}
+
+.weekly-scroll {
+  overflow-x: auto;
+}
+
+.weekly-table {
+  width: 100%;
+  margin-top: var(--sarc-space-3);
+  border-collapse: collapse;
+  font: var(--mat-sys-body-medium);
+
+  th,
+  td {
+    padding: var(--sarc-space-2) var(--sarc-space-3);
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-large);
+  }
+}

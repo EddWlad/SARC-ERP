@@ -5,8 +5,10 @@ import {
   CreateTicketRequest,
   IncidentAssetResponse,
   OpenMatchResponse,
+  RegisterTicketlessRequest,
   SiteElementRequest,
   TicketDetailResponse,
+  TicketlessDetailResponse,
 } from '../../../core/api/generated';
 import { toProblem } from '../../../core/http/problem';
 import { IncidentsApi, OpenMatchQuery } from '../data-access/incidents-api';
@@ -34,6 +36,23 @@ export interface TicketInput {
   readonly t0?: string;
   readonly t0Reason?: string;
   readonly duplicateOverrideReason?: string;
+}
+
+/** Lo que decide el analista al registrar: abrir un ticket o guardar la incidencia ya cerrada, sin ticket (FR-102). */
+export type RegistrationChoice = 'TICKET' | 'TICKETLESS';
+
+export type TicketlessOutcome = 'RESOLVED' | 'NO_ACTION_REQUIRED';
+
+/** Lo que se agrega al guardar sin ticket (FR-104): la hora del aviso y el resultado con sus campos. */
+export interface TicketlessInput {
+  /** Instante ISO de la hora del aviso. */
+  readonly reportedAt: string;
+  readonly outcome: TicketlessOutcome;
+  readonly actionTaken?: string;
+  readonly resolutionConfirmation?: string;
+  /** Instante ISO de la hora de la solución. */
+  readonly resolvedAt?: string;
+  readonly noActionReason?: string;
 }
 
 /** Por que la numeracion impide crear: sin configurar, o con el ambiente del servidor distinto (research R2). */
@@ -219,6 +238,70 @@ export class TicketCreateFacade {
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  /**
+   * Guarda la incidencia sin ticket (FR-103 a FR-107): no consume número y queda cerrada («Resuelta» o «Sin acción
+   * requerida»). Devuelve el detalle, o `null` si no se pudo; el motivo queda en `error` o en `matches`.
+   */
+  async submitTicketless(
+    input: TicketInput,
+    extra: TicketlessInput,
+  ): Promise<TicketlessDetailResponse | null> {
+    const missing = this.missingElement();
+    if (missing !== '') {
+      this.error.set(missing);
+      return null;
+    }
+    this.submitting.set(true);
+    this.error.set('');
+    this.numberingBlock.set(null);
+    try {
+      const created = await firstValueFrom(
+        this.api.registerTicketless(this.ticketlessRequest(input, extra)),
+      );
+      this.clientRequestId = crypto.randomUUID();
+      await this.attachTicketlessEvidence(created);
+      return created;
+    } catch (error) {
+      this.explain(error);
+      return null;
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+
+  private async attachTicketlessEvidence(created: TicketlessDetailResponse): Promise<void> {
+    const file = this.evidenceFile();
+    this.evidenceWarning.set('');
+    if (file === null) return;
+    try {
+      await firstValueFrom(this.api.uploadTicketlessEvidence(created.id, file));
+    } catch (error) {
+      this.evidenceWarning.set(toProblem(error).detail);
+    } finally {
+      this.evidenceFile.set(null);
+    }
+  }
+
+  private ticketlessRequest(input: TicketInput, extra: TicketlessInput): RegisterTicketlessRequest {
+    const resolved = extra.outcome === 'RESOLVED';
+    return {
+      clientRequestId: this.clientRequestId,
+      ...this.element(),
+      elementClass: this.elementClass(),
+      incidentType: input.incidentType,
+      description: input.description.trim(),
+      reportOrigin: input.reportOrigin,
+      reportOriginDetail: input.reportOriginDetail?.trim() || null,
+      reportedAt: extra.reportedAt,
+      outcome: extra.outcome,
+      actionTaken: resolved ? extra.actionTaken?.trim() || null : null,
+      resolutionConfirmation: resolved ? extra.resolutionConfirmation?.trim() || null : null,
+      resolvedAt: resolved ? extra.resolvedAt || null : null,
+      noActionReason: resolved ? null : extra.noActionReason?.trim() || null,
+      openTicketOverrideReason: input.duplicateOverrideReason?.trim() || null,
+    };
   }
 
   /**

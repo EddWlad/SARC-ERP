@@ -63,7 +63,24 @@ public interface MeasurementRepository {
 	List<MeasurementFact> findFacts(Instant from, Instant to);
 
     List<MeasurementFact> findReferenceFacts(LocalDate week, Collection<UUID> connectorIds);
+
+    /** Hechos de esas mediciones; sirve para las que una decision de revision asigno a una semana. */
+    List<MeasurementFact> findFactsByIds(Collection<UUID> measurementIds);
     Optional<LocalDate> latestIncludedReference();
+
+    /**
+     * Semanas lunes-domingo con al menos una lectura semanal (de referencia o de semana exacta) de esos conectores, de
+     * la mas reciente a la mas antigua. Las lecturas excluidas no cuentan (feature 012, FR-151).
+     */
+    List<WeekPresence> findWeeksWithReadings(Collection<UUID> connectorIds, java.time.ZoneId zone);
+
+    /**
+     * Una semana con lecturas. Los tres ultimos datos hablan solo de las lecturas del informe semanal (de referencia):
+     * cuantas hay, si todas estan validadas y si algun conector tiene mas de una (duplicado, FR-123).
+     */
+    record WeekPresence(LocalDate weekStart, int reportReadings, boolean allReportsValidated,
+            boolean hasDuplicates) {
+    }
     long countPendingLinksByReference(LocalDate week, TemporalPrecision section);
 
 	Instant lastValidatedAt();

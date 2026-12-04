@@ -65,6 +65,7 @@ import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketListRepos
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketNumberingRepository;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketRelationRepository;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketRepository;
+import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketlessIncidentRepository;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.VisitRepository;
 import com.tidsec.sarc_bakend.shared.catalog.IncidentAsset;
 import com.tidsec.sarc_bakend.shared.catalog.IncidentAssetDirectory;
@@ -83,6 +84,7 @@ import com.tidsec.sarc_bakend.shared.security.IncidentStaffDirectory;
 public class TicketReadService {
 
 	private final TicketRepository tickets;
+	private final TicketlessIncidentRepository ticketless;
 	private final TicketListRepository list;
 	private final TicketEventRepository events;
 	private final TicketRelationRepository relations;
@@ -97,12 +99,13 @@ public class TicketReadService {
 	private final CurrentActor actor;
 	private final Clock clock;
 
-	TicketReadService(TicketRepository tickets, TicketListRepository list, TicketEventRepository events,
+	TicketReadService(TicketRepository tickets, TicketlessIncidentRepository ticketless, TicketListRepository list, TicketEventRepository events,
 			TicketRelationRepository relations, VisitRepository visits, EvidenceRepository evidence,
 			CommunicationRepository communications,
 			TicketNumberingRepository numbering, ReferenceCatalog references, IncidentAssetDirectory assets,
 			IncidentStaffDirectory staff, IncidentReportQuery reportQuery, CurrentActor actor, Clock clock) {
 		this.tickets = tickets;
+		this.ticketless = ticketless;
 		this.list = list;
 		this.events = events;
 		this.relations = relations;
@@ -176,7 +179,20 @@ public class TicketReadService {
 				mapsUrl(ticket, equipment), referenceVersion(ticket), episodes(ticket, timeline),
 				related.stream().map(relation -> relationView(relation, id, otherTickets)).toList(),
 				timeline.stream().map(event -> eventView(event, names)).toList(), visitViews(ticket),
-				evidenceViews(id, timeline, names), communicationViews(id), allowedActions(ticket));
+				evidenceViews(id, timeline, names), communicationViews(id), allowedActions(ticket),
+				sourceTicketless(ticket));
+	}
+
+	/** Si el ticket nacio de una incidencia sin ticket, cuando y quien la registro (FR-112). */
+	private TicketDetailView.SourceTicketlessView sourceTicketless(Ticket ticket) {
+		if (ticket.getSourceTicketlessId() == null) {
+			return null;
+		}
+		return ticketless.findById(ticket.getSourceTicketlessId()).map(incident -> {
+			UUID author = incident.getCreatedBy();
+			String name = author == null ? null : staff.namesOf(Set.of(author)).getOrDefault(author, "Sin nombre");
+			return new TicketDetailView.SourceTicketlessView(incident.getId(), incident.getCreatedAt(), name);
+		}).orElse(null);
 	}
 
 	private List<VisitView> visitViews(Ticket ticket) {

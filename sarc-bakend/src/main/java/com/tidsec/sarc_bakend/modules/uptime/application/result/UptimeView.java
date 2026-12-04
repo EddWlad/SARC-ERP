@@ -18,7 +18,28 @@ public record UptimeView(ResolvedPeriod resolved, UptimeCalculator.Kpis official
 		List<Notice> notices, long pendingLink, Instant lastValidatedAt, Instant cutOff, Operations operations,
 		List<UptimeCalculator.Unit> officialUnits, List<UptimeCalculator.Unit> provisionalUnits, Selection selection, ReferenceReportKpis referenceReport,
         List<UptimeCalculator.Unit> referenceUnits, UptimeCalculator.Coverage provisionalCoverage,
-        StateComposition provisionalComposition,long referencePendingLink,long temporalReconciliationCount) {
+        StateComposition provisionalComposition,long referencePendingLink,long temporalReconciliationCount,
+        WeeklyOfficialView weeklyOfficial) {
+
+    /** Sin bloque oficial: el tablero de 006 (reconocimiento no habilitado). */
+    public UptimeView(ResolvedPeriod resolved, UptimeCalculator.Kpis official, UptimeCalculator.Kpis provisional,
+            UptimeCalculator.Coverage coverage, List<UptimeCalculator.Unit> units, List<TrendPoint> trend,
+            List<Notice> notices, long pendingLink, Instant lastValidatedAt, Instant cutOff, Operations operations,
+            List<UptimeCalculator.Unit> officialUnits, List<UptimeCalculator.Unit> provisionalUnits, Selection selection,
+            ReferenceReportKpis referenceReport, List<UptimeCalculator.Unit> referenceUnits,
+            UptimeCalculator.Coverage provisionalCoverage, StateComposition provisionalComposition,
+            long referencePendingLink, long temporalReconciliationCount) {
+        this(resolved,official,provisional,coverage,units,trend,notices,pendingLink,lastValidatedAt,cutOff,operations,
+            officialUnits,provisionalUnits,selection,referenceReport,referenceUnits,provisionalCoverage,
+            provisionalComposition,referencePendingLink,temporalReconciliationCount,null);
+    }
+
+    /** El mismo resumen con el bloque del informe semanal oficial. */
+    public UptimeView withWeeklyOfficial(WeeklyOfficialView weekly) {
+        return new UptimeView(resolved,official,provisional,coverage,units,trend,notices,pendingLink,lastValidatedAt,
+            cutOff,operations,officialUnits,provisionalUnits,selection,referenceReport,referenceUnits,
+            provisionalCoverage,provisionalComposition,referencePendingLink,temporalReconciliationCount,weekly);
+    }
 
     public enum SelectionBasis {ACTUAL_RANGE,REFERENCE_WEEK,NONE}
     public record Selection(SelectionBasis basis,LocalDate referenceWeek,PeriodType periodType,String timeZone,

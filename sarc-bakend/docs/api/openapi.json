@@ -588,6 +588,161 @@
         }
       }
     },
+    "/api/v1/uptime/weekly-official/recognition" : {
+      "post" : {
+        "tags" : [ "uptime-recognition-controller" ],
+        "operationId" : "apply",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "fromWeek",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "toWeek",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecognitionRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uptime/weekly-official/recognition/{runId}/revoke" : {
+      "post" : {
+        "tags" : [ "uptime-recognition-controller" ],
+        "operationId" : "revoke",
+        "parameters" : [ {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RevokeRecognitionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecognitionRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uptime/weekly-official/recognition/{runId}/retry" : {
+      "post" : {
+        "tags" : [ "uptime-recognition-controller" ],
+        "operationId" : "retry",
+        "parameters" : [ {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecognitionRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uptime/weekly-cases/decisions" : {
+      "post" : {
+        "tags" : [ "uptime-weekly-controller" ],
+        "operationId" : "decide_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WeeklySingleDecision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/uptime/weekly-cases/decisions/batch" : {
+      "post" : {
+        "tags" : [ "uptime-weekly-controller" ],
+        "operationId" : "decideBatch",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WeeklyBatchDecision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WeeklyBatchResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/uptime/pending-links/{rowId}/link" : {
       "post" : {
         "tags" : [ "uptime-pending-link-controller" ],
@@ -1144,7 +1299,7 @@
     "/api/v1/uptime/imports/{id}/retry" : {
       "post" : {
         "tags" : [ "uptime-import-controller" ],
-        "operationId" : "retry",
+        "operationId" : "retry_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1845,7 +2000,7 @@
     "/api/v1/intermittency/import-batches/{id}/rows/{rowId}/decision" : {
       "post" : {
         "tags" : [ "intermittency-import-controller" ],
-        "operationId" : "decide_2",
+        "operationId" : "decide_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1890,7 +2045,7 @@
     "/api/v1/intermittency/import-batches/{id}/retry" : {
       "post" : {
         "tags" : [ "intermittency-import-controller" ],
-        "operationId" : "retry_1",
+        "operationId" : "retry_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -2696,6 +2851,195 @@
         }
       }
     },
+    "/api/v1/incidents/ticketless" : {
+      "post" : {
+        "tags" : [ "ticketless-incident-controller" ],
+        "operationId" : "register_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterTicketlessRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TicketlessDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/ticketless/{id}/open-ticket" : {
+      "post" : {
+        "tags" : [ "ticketless-incident-controller" ],
+        "operationId" : "openTicket",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OpenTicketFromTicketlessRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TicketDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/ticketless/{id}/evidence" : {
+      "post" : {
+        "tags" : [ "ticketless-incident-controller" ],
+        "operationId" : "addEvidence",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "description",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TicketlessDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/ticketless/{id}/corrections" : {
+      "post" : {
+        "tags" : [ "ticketless-incident-controller" ],
+        "operationId" : "correct_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CorrectTicketlessRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TicketlessDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/ticketless/{id}/annul" : {
+      "post" : {
+        "tags" : [ "ticketless-incident-controller" ],
+        "operationId" : "annul_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnnulTicketlessRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TicketlessDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/external-identities/{id}/verify" : {
       "post" : {
         "tags" : [ "external-identity-controller" ],
@@ -3346,7 +3690,7 @@
     "/api/v1/energy/imports/{id}/retry" : {
       "post" : {
         "tags" : [ "energy-import-controller" ],
-        "operationId" : "retry_2",
+        "operationId" : "retry_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -3643,7 +3987,7 @@
       },
       "patch" : {
         "tags" : [ "intermittency-window-controller" ],
-        "operationId" : "correct_1",
+        "operationId" : "correct_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -3950,6 +4294,279 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ConnectorTypeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uptime/weeks" : {
+      "get" : {
+        "tags" : [ "uptime-weekly-controller" ],
+        "operationId" : "weeks",
+        "parameters" : [ {
+          "name" : "purpose",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DASHBOARD", "CAPTURE" ]
+          }
+        }, {
+          "name" : "periodKind",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OFFICIAL", "PROVISIONAL", "NONE" ]
+          }
+        }, {
+          "name" : "periodType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ROLLING_24H", "ROLLING_7D", "ROLLING_30D", "EXACT_WEEK" ]
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "network",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "KIA", "JAC", "CONECTZ" ]
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CHARGING_POINT", "CHARGING_STATION" ]
+          }
+        }, {
+          "name" : "brand",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "equipmentId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "connectorId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "referenceWeek",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "temporalSection",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "KNOWN_RANGE", "REFERENCE_WEEK", "REQUIRES_RECONCILIATION" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WeeksResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uptime/weekly-official/recognition/{runId}" : {
+      "get" : {
+        "tags" : [ "uptime-recognition-controller" ],
+        "operationId" : "get_1",
+        "parameters" : [ {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecognitionRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uptime/weekly-official/recognition/preview" : {
+      "get" : {
+        "tags" : [ "uptime-recognition-controller" ],
+        "operationId" : "preview",
+        "parameters" : [ {
+          "name" : "fromWeek",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "toWeek",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecognitionPreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uptime/weekly-official/recognition/current" : {
+      "get" : {
+        "tags" : [ "uptime-recognition-controller" ],
+        "operationId" : "current",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecognitionRun"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uptime/weekly-cases" : {
+      "get" : {
+        "tags" : [ "uptime-weekly-controller" ],
+        "operationId" : "cases",
+        "parameters" : [ {
+          "name" : "reason",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DUPLICATE", "NO_REFERENCE_WEEK", "INCOHERENT_WEEK" ]
+          }
+        }, {
+          "name" : "samePercent",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "network",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "KIA", "JAC", "CONECTZ" ]
+          }
+        }, {
+          "name" : "fromWeek",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "toWeek",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WeeklyCasesResponse"
                 }
               }
             }
@@ -4755,7 +5372,7 @@
     "/api/v1/uptime/imports/{id}" : {
       "get" : {
         "tags" : [ "uptime-import-controller" ],
-        "operationId" : "get_1",
+        "operationId" : "get_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -5661,7 +6278,7 @@
     "/api/v1/intermittency/import-batches/{id}" : {
       "get" : {
         "tags" : [ "intermittency-import-controller" ],
-        "operationId" : "get_2",
+        "operationId" : "get_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -5949,6 +6566,33 @@
         }
       }
     },
+    "/api/v1/incidents/ticketless/{id}" : {
+      "get" : {
+        "tags" : [ "ticketless-incident-controller" ],
+        "operationId" : "detail_3",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TicketlessDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/incidents/summary" : {
       "get" : {
         "tags" : [ "incident-report-controller" ],
@@ -6210,6 +6854,165 @@
                 "schema" : {
                   "type" : "string",
                   "format" : "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/registry" : {
+      "get" : {
+        "tags" : [ "incident-registry-controller" ],
+        "operationId" : "list_6",
+        "parameters" : [ {
+          "name" : "record",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ALL",
+            "enum" : [ "ALL", "TICKET", "TICKETLESS" ]
+          }
+        }, {
+          "name" : "state",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "OPEN", "CLOSED", "TICKETLESS_RESOLVED", "TICKETLESS_NO_ACTION", "ANNULLED" ]
+            },
+            "uniqueItems" : true
+          }
+        }, {
+          "name" : "elementClass",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "EQUIPMENT", "CHATBOT_SERVICE", "SITE_ELEMENT" ]
+          }
+        }, {
+          "name" : "incidentType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "WAIT_FOR_CONNECTION", "DISCONNECTION", "CONNECTOR_FAILURE", "EMERGENCY_STOP", "CONNECTOR_STUCK", "CANNOT_STOP_CHARGING", "KIA_PERSISTENT_OUTAGE", "INTERMITTENCY", "INSTALLATION_OR_CONNECTIVITY", "CHATBOT_SERVICE_FAILURE", "SITE_ELEMENT_FAILURE", "UNCATALOGED" ]
+          }
+        }, {
+          "name" : "network",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^(KIA|JAC|CONECTZ|NONE)$"
+          }
+        }, {
+          "name" : "equipmentId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "search",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "priority",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "MEDIUM", "HIGH", "CRITICAL" ]
+          }
+        }, {
+          "name" : "responsibleId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "condition",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "RECOVERED_OBSERVING", "IN_ATTENTION", "PENDING_VALIDATION" ]
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "REPORTED_AT",
+            "enum" : [ "REPORTED_AT", "CODE", "STATE", "TYPE", "NETWORK", "PRIORITY", "RESPONSIBLE", "LAST_ACTIVITY" ]
+          }
+        }, {
+          "name" : "direction",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ASC", "DESC" ]
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 25,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegistryPageResponse"
                 }
               }
             }
@@ -6756,7 +7559,7 @@
     "/api/v1/energy/imports/{id}" : {
       "get" : {
         "tags" : [ "energy-import-controller" ],
-        "operationId" : "get_3",
+        "operationId" : "get_4",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -7230,6 +8033,23 @@
         },
         "required" : [ "status", "version" ]
       },
+      "SourceTicketless" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "registeredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "registeredBy" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id", "registeredAt" ]
+      },
       "TicketClosure" : {
         "type" : "object",
         "properties" : {
@@ -7426,6 +8246,10 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "sourceTicketless" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/SourceTicketless"
           }
         },
         "required" : [ "allowedActions", "communications", "connectors", "description", "episodes", "evidence", "relations", "reportOrigin", "summary", "timeline", "visits" ]
@@ -7521,7 +8345,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "TICKET_CREATED", "VALIDATION", "CORRECTIVE_ACTION", "ESCALATED", "OBSERVATION", "DATA_CORRECTED", "PRIORITY_CHANGED", "RESPONSIBLE_ASSIGNED", "SHIFT_HANDOVER", "RECLASSIFIED", "VISIT_STAGE", "COMMUNICATION_RECORDED", "EVIDENCE_ADDED", "MILESTONE_RECORDED", "MILESTONE_CORRECTED", "TICKET_CLOSED", "TICKET_REOPENED", "RELATION_ADDED" ]
+            "enum" : [ "TICKET_CREATED", "VALIDATION", "CORRECTIVE_ACTION", "ESCALATED", "OBSERVATION", "DATA_CORRECTED", "PRIORITY_CHANGED", "RESPONSIBLE_ASSIGNED", "SHIFT_HANDOVER", "RECLASSIFIED", "VISIT_STAGE", "COMMUNICATION_RECORDED", "EVIDENCE_ADDED", "MILESTONE_RECORDED", "MILESTONE_CORRECTED", "TICKET_CLOSED", "TICKET_REOPENED", "RELATION_ADDED", "PRIOR_HANDLING" ]
           },
           "occurredAt" : {
             "type" : "string",
@@ -8528,6 +9352,197 @@
         },
         "required" : [ "temporaryPassword" ]
       },
+      "RecognitionRun" : {
+        "type" : "object",
+        "properties" : {
+          "runId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "QUEUED", "RUNNING", "COMPLETED", "FAILED", "INTERRUPTED", "REVOKED" ]
+          },
+          "failureReason" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "CHECKSUM_CHANGED", "ERROR" ]
+          },
+          "attempt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "summary" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : { }
+          },
+          "beforeChecksum" : {
+            "type" : [ "string", "null" ]
+          },
+          "afterChecksum" : {
+            "type" : [ "string", "null" ]
+          },
+          "startedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "finishedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "processed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "revokedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "revokeReason" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "attempt", "processed", "runId", "status" ]
+      },
+      "RevokeRecognitionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "WeeklySingleDecision" : {
+        "type" : "object",
+        "properties" : {
+          "connectorId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "referenceWeek" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "action" : {
+            "type" : "string",
+            "enum" : [ "CHOOSE", "ASSIGN_WEEK", "KEEP_PROVISIONAL" ]
+          },
+          "chosenMeasurementId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "measurementId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "assignedWeek" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "candidateRevisions" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "justification" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "action", "candidateRevisions" ]
+      },
+      "WeeklyBatchDecision" : {
+        "type" : "object",
+        "properties" : {
+          "route" : {
+            "type" : "string",
+            "enum" : [ "CAPTURE", "REPORT_FILE" ]
+          },
+          "justification" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "cases" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WeeklyCaseRef"
+            },
+            "maxItems" : 200,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "cases", "route" ]
+      },
+      "WeeklyCaseRef" : {
+        "type" : "object",
+        "properties" : {
+          "connectorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "referenceWeek" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "candidateRevisions" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        },
+        "required" : [ "candidateRevisions", "connectorId", "referenceWeek" ]
+      },
+      "WeeklyBatchCase" : {
+        "type" : "object",
+        "properties" : {
+          "connectorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "referenceWeek" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "connectorId", "reason", "referenceWeek" ]
+      },
+      "WeeklyBatchResponse" : {
+        "type" : "object",
+        "properties" : {
+          "batchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "applied" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "keptInReview" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WeeklyBatchCase"
+            }
+          },
+          "rejected" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WeeklyBatchCase"
+            }
+          }
+        },
+        "required" : [ "applied", "batchId", "keptInReview", "rejected" ]
+      },
       "LinkRowRequest" : {
         "type" : "object",
         "properties" : {
@@ -8557,15 +9572,15 @@
             "enum" : [ "ENERLINK" ]
           },
           "periodStart" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "periodEnd" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "periodType" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "enum" : [ "ROLLING_24H", "ROLLING_7D", "ROLLING_30D", "EXACT_WEEK" ]
           },
           "exactConfirmed" : {
@@ -8598,9 +9613,13 @@
           "referenceWeek" : {
             "type" : "string",
             "format" : "date"
+          },
+          "captureMode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "RANGE", "WEEKLY_REPORT" ]
           }
         },
-        "required" : [ "availableMinutes", "connectorId", "faultMinutes", "occupiedMinutes", "offlineMinutes", "origin", "periodEnd", "periodStart", "periodType", "source" ]
+        "required" : [ "availableMinutes", "connectorId", "faultMinutes", "occupiedMinutes", "offlineMinutes", "origin", "source" ]
       },
       "MeasurementResponse" : {
         "type" : "object",
@@ -10418,7 +11437,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "TICKET_CREATED", "VALIDATION", "CORRECTIVE_ACTION", "ESCALATED", "OBSERVATION", "DATA_CORRECTED", "PRIORITY_CHANGED", "RESPONSIBLE_ASSIGNED", "SHIFT_HANDOVER", "RECLASSIFIED", "VISIT_STAGE", "COMMUNICATION_RECORDED", "EVIDENCE_ADDED", "MILESTONE_RECORDED", "MILESTONE_CORRECTED", "TICKET_CLOSED", "TICKET_REOPENED", "RELATION_ADDED" ]
+            "enum" : [ "TICKET_CREATED", "VALIDATION", "CORRECTIVE_ACTION", "ESCALATED", "OBSERVATION", "DATA_CORRECTED", "PRIORITY_CHANGED", "RESPONSIBLE_ASSIGNED", "SHIFT_HANDOVER", "RECLASSIFIED", "VISIT_STAGE", "COMMUNICATION_RECORDED", "EVIDENCE_ADDED", "MILESTONE_RECORDED", "MILESTONE_CORRECTED", "TICKET_CLOSED", "TICKET_REOPENED", "RELATION_ADDED", "PRIOR_HANDLING" ]
           },
           "occurredAt" : {
             "type" : [ "string", "null" ],
@@ -10562,6 +11581,421 @@
             "minLength" : 0
           },
           "deviationJustification" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "version" ]
+      },
+      "RegisterTicketlessRequest" : {
+        "type" : "object",
+        "properties" : {
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "elementClass" : {
+            "type" : "string",
+            "enum" : [ "EQUIPMENT", "CHATBOT_SERVICE", "SITE_ELEMENT" ]
+          },
+          "equipmentId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "connectorIds" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 3,
+            "minItems" : 0
+          },
+          "chatbotScope" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "TOTAL", "PARTIAL" ]
+          },
+          "siteElement" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/SiteElementRequest"
+          },
+          "incidentType" : {
+            "type" : "string",
+            "enum" : [ "WAIT_FOR_CONNECTION", "DISCONNECTION", "CONNECTOR_FAILURE", "EMERGENCY_STOP", "CONNECTOR_STUCK", "CANNOT_STOP_CHARGING", "KIA_PERSISTENT_OUTAGE", "INTERMITTENCY", "INSTALLATION_OR_CONNECTIVITY", "CHATBOT_SERVICE_FAILURE", "SITE_ELEMENT_FAILURE", "UNCATALOGED" ]
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "reportOrigin" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "PLATFORM", "CHATBOT", "SITE_STAFF", "CUSTOMER", "PROVIDER", "OTHER" ]
+          },
+          "reportOriginDetail" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "reportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "RESOLVED", "NO_ACTION_REQUIRED" ]
+          },
+          "actionTaken" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "resolutionConfirmation" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "resolvedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "noActionReason" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "openTicketOverrideReason" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "clientRequestId", "description", "elementClass", "incidentType", "outcome", "reportedAt" ]
+      },
+      "Annulment" : {
+        "type" : "object",
+        "properties" : {
+          "annulledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "annulledBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "annulledAt", "reason" ]
+      },
+      "ConvertedTicket" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "openedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "openedBy" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "code", "id", "openedAt" ]
+      },
+      "Element" : {
+        "type" : "object",
+        "properties" : {
+          "elementClass" : {
+            "type" : "string",
+            "enum" : [ "EQUIPMENT", "CHATBOT_SERVICE", "SITE_ELEMENT" ]
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "network" : {
+            "type" : [ "string", "null" ]
+          },
+          "connectors" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "connectors", "elementClass", "label" ]
+      },
+      "Evidence" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "format" : {
+            "type" : "string",
+            "enum" : [ "JPEG", "PNG", "WEBP", "PDF" ]
+          },
+          "originalName" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "uploadedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "uploadedBy" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "format", "id", "originalName", "uploadedAt" ]
+      },
+      "History" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "REGISTERED", "DATA_CORRECTED", "EVIDENCE_ADDED", "ANNULLED", "CONVERTED" ]
+          },
+          "recordedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "recordedBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "justification" : {
+            "type" : [ "string", "null" ]
+          },
+          "details" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : { }
+          }
+        },
+        "required" : [ "recordedAt", "type" ]
+      },
+      "Permissions" : {
+        "type" : "object",
+        "properties" : {
+          "canEdit" : {
+            "type" : "boolean"
+          },
+          "canOpenTicket" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "canEdit", "canOpenTicket" ]
+      },
+      "TicketlessDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "RECORDED", "ANNULLED", "CONVERTED" ]
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "RESOLVED", "NO_ACTION_REQUIRED" ]
+          },
+          "stateLabel" : {
+            "type" : "string"
+          },
+          "element" : {
+            "$ref" : "#/components/schemas/Element"
+          },
+          "incidentType" : {
+            "type" : "string",
+            "enum" : [ "WAIT_FOR_CONNECTION", "DISCONNECTION", "CONNECTOR_FAILURE", "EMERGENCY_STOP", "CONNECTOR_STUCK", "CANNOT_STOP_CHARGING", "KIA_PERSISTENT_OUTAGE", "INTERMITTENCY", "INSTALLATION_OR_CONNECTIVITY", "CHATBOT_SERVICE_FAILURE", "SITE_ELEMENT_FAILURE", "UNCATALOGED" ]
+          },
+          "incidentTypeLabel" : {
+            "type" : "string"
+          },
+          "reportOrigin" : {
+            "type" : "string",
+            "enum" : [ "PLATFORM", "CHATBOT", "SITE_STAFF", "CUSTOMER", "PROVIDER", "OTHER" ]
+          },
+          "reportOriginDetail" : {
+            "type" : [ "string", "null" ]
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "reportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "actionTaken" : {
+            "type" : [ "string", "null" ]
+          },
+          "resolutionConfirmation" : {
+            "type" : [ "string", "null" ]
+          },
+          "resolvedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "noActionReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "openTicketOverrideReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "convertedTicket" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/ConvertedTicket"
+          },
+          "annulment" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/Annulment"
+          },
+          "evidence" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Evidence"
+            }
+          },
+          "history" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/History"
+            }
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "permissions" : {
+            "$ref" : "#/components/schemas/Permissions"
+          }
+        },
+        "required" : [ "description", "element", "evidence", "history", "id", "incidentType", "incidentTypeLabel", "outcome", "permissions", "reportOrigin", "reportedAt", "stateLabel", "status", "version" ]
+      },
+      "OpenTicketFromTicketlessRequest" : {
+        "type" : "object",
+        "properties" : {
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "priority" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "MEDIUM", "HIGH", "CRITICAL" ]
+          },
+          "priorityReason" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "t0" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "t0Reason" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "duplicateOverrideReason" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "clientRequestId", "version" ]
+      },
+      "Changes" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "reportOrigin" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "PLATFORM", "CHATBOT", "SITE_STAFF", "CUSTOMER", "PROVIDER", "OTHER" ]
+          },
+          "reportOriginDetail" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "incidentType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "WAIT_FOR_CONNECTION", "DISCONNECTION", "CONNECTOR_FAILURE", "EMERGENCY_STOP", "CONNECTOR_STUCK", "CANNOT_STOP_CHARGING", "KIA_PERSISTENT_OUTAGE", "INTERMITTENCY", "INSTALLATION_OR_CONNECTIVITY", "CHATBOT_SERVICE_FAILURE", "SITE_ELEMENT_FAILURE", "UNCATALOGED" ]
+          },
+          "reportedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "outcome" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "RESOLVED", "NO_ACTION_REQUIRED" ]
+          },
+          "actionTaken" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "resolutionConfirmation" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "resolvedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "noActionReason" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        }
+      },
+      "CorrectTicketlessRequest" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "justification" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "changes" : {
+            "$ref" : "#/components/schemas/Changes"
+          }
+        },
+        "required" : [ "changes", "version" ]
+      },
+      "AnnulTicketlessRequest" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
             "type" : [ "string", "null" ],
             "maxLength" : 500,
             "minLength" : 0
@@ -11419,6 +12853,245 @@
         },
         "required" : [ "content", "page", "size", "totalElements", "totalPages" ]
       },
+      "Week" : {
+        "type" : "object",
+        "properties" : {
+          "weekStart" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "weekEnd" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "hasReadings" : {
+            "type" : "boolean"
+          },
+          "officialStatus" : {
+            "type" : "string",
+            "enum" : [ "OFFICIAL", "IN_REVIEW", "PARTIAL", "NONE" ]
+          }
+        },
+        "required" : [ "hasReadings", "label", "officialStatus", "weekEnd", "weekStart" ]
+      },
+      "WeeksResponse" : {
+        "type" : "object",
+        "properties" : {
+          "weeks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Week"
+            }
+          },
+          "defaultWeek" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          }
+        },
+        "required" : [ "weeks" ]
+      },
+      "RecognitionPreview" : {
+        "type" : "object",
+        "properties" : {
+          "policyVersion" : {
+            "type" : "string"
+          },
+          "evaluatedMeasurements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "byWeek" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecognitionWeek"
+            }
+          },
+          "byReason" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "marginHistogram" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "marginSensitivity" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "measurementsChecksum" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "byReason", "byWeek", "evaluatedMeasurements", "marginHistogram", "marginSensitivity", "measurementsChecksum", "policyVersion" ]
+      },
+      "RecognitionWeek" : {
+        "type" : "object",
+        "properties" : {
+          "weekStart" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "official" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "inReview" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "notApplicable" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "inReview", "notApplicable", "official", "weekStart" ]
+      },
+      "WeeklyCandidate" : {
+        "type" : "object",
+        "properties" : {
+          "measurementId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "validatedRevisionId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "route" : {
+            "type" : "string",
+            "enum" : [ "CAPTURE", "REPORT_FILE" ]
+          },
+          "percent" : {
+            "type" : [ "number", "null" ]
+          },
+          "realStart" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "realEnd" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "measurementId", "route" ]
+      },
+      "WeeklyCaseItem" : {
+        "type" : "object",
+        "properties" : {
+          "caseId" : {
+            "type" : "string"
+          },
+          "connectorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "connectorLabel" : {
+            "type" : "string"
+          },
+          "referenceWeek" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "DUPLICATE", "NO_REFERENCE_WEEK", "INCOHERENT_WEEK" ]
+          },
+          "samePercent" : {
+            "type" : "boolean"
+          },
+          "candidates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WeeklyCandidate"
+            }
+          },
+          "previousDecision" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/WeeklyPreviousDecision"
+          }
+        },
+        "required" : [ "candidates", "caseId", "connectorId", "connectorLabel", "reason", "samePercent" ]
+      },
+      "WeeklyCaseTotals" : {
+        "type" : "object",
+        "properties" : {
+          "duplicate" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "noReferenceWeek" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "incoherentWeek" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "duplicate", "incoherentWeek", "noReferenceWeek" ]
+      },
+      "WeeklyCasesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WeeklyCaseItem"
+            }
+          },
+          "totals" : {
+            "$ref" : "#/components/schemas/WeeklyCaseTotals"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "page", "size", "totalElements", "totals" ]
+      },
+      "WeeklyPreviousDecision" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "CHOOSE", "ASSIGN_WEEK", "KEEP_PROVISIONAL" ]
+          },
+          "justification" : {
+            "type" : "string"
+          },
+          "decidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "action", "decidedAt", "justification" ]
+      },
       "ByState" : {
         "type" : "object",
         "properties" : {
@@ -11736,9 +13409,162 @@
           "temporalReconciliationCount" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "weeklyOfficial" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/WeeklyOfficial"
           }
         },
         "required" : [ "cutOff", "notices", "resolvedPeriod", "selection", "temporalReconciliationCount", "trend" ]
+      },
+      "WeeklyConnector" : {
+        "type" : "object",
+        "properties" : {
+          "connectorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "weekStart" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "provenance" : {
+            "type" : "string"
+          },
+          "provenanceLabel" : {
+            "type" : "string"
+          },
+          "route" : {
+            "type" : "string"
+          },
+          "realStart" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "realEnd" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "states" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/WeeklyStates"
+          }
+        },
+        "required" : [ "connectorId", "label", "provenance", "provenanceLabel", "route", "value", "weekStart" ]
+      },
+      "WeeklyKpi" : {
+        "type" : "object",
+        "properties" : {
+          "value" : {
+            "type" : [ "string", "null" ]
+          },
+          "pairs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "expectedPairs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "coverage" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "inReview" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "coverage", "expectedPairs", "inReview", "pairs" ]
+      },
+      "WeeklyOfficial" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "method" : {
+            "type" : "string"
+          },
+          "methodLabel" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "fromWeek" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "toWeek" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "kpi" : {
+            "$ref" : "#/components/schemas/WeeklyKpi"
+          },
+          "weeks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WeeklyWeek"
+            }
+          },
+          "connectors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WeeklyConnector"
+            }
+          }
+        },
+        "required" : [ "connectors", "enabled", "kpi", "label", "method", "methodLabel", "weeks" ]
+      },
+      "WeeklyStates" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "occupied" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fault" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "offline" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "available", "fault", "occupied", "offline" ]
+      },
+      "WeeklyWeek" : {
+        "type" : "object",
+        "properties" : {
+          "weekStart" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "value" : {
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "pairs" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "pairs", "status", "weekStart" ]
       },
       "ScopeConnectorResponse" : {
         "type" : "object",
@@ -13768,6 +15594,94 @@
           }
         },
         "required" : [ "id", "name" ]
+      },
+      "RegistryItem" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : [ "string", "null" ]
+          },
+          "numberLabel" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "stateLabel" : {
+            "type" : "string"
+          },
+          "elementLabel" : {
+            "type" : "string"
+          },
+          "network" : {
+            "type" : [ "string", "null" ]
+          },
+          "elementClass" : {
+            "type" : "string",
+            "enum" : [ "EQUIPMENT", "CHATBOT_SERVICE", "SITE_ELEMENT" ]
+          },
+          "incidentType" : {
+            "type" : "string",
+            "enum" : [ "WAIT_FOR_CONNECTION", "DISCONNECTION", "CONNECTOR_FAILURE", "EMERGENCY_STOP", "CONNECTOR_STUCK", "CANNOT_STOP_CHARGING", "KIA_PERSISTENT_OUTAGE", "INTERMITTENCY", "INSTALLATION_OR_CONNECTIVITY", "CHATBOT_SERVICE_FAILURE", "SITE_ELEMENT_FAILURE", "UNCATALOGED" ]
+          },
+          "incidentTypeLabel" : {
+            "type" : "string"
+          },
+          "reportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastActivityAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "priority" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "MEDIUM", "HIGH", "CRITICAL" ]
+          },
+          "responsibleName" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "elementClass", "elementLabel", "id", "incidentType", "incidentTypeLabel", "kind", "lastActivityAt", "numberLabel", "reportedAt", "state", "stateLabel" ]
+      },
+      "RegistryPageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RegistryItem"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "notice" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "items", "page", "size", "totalElements", "totalPages" ]
       },
       "AssetConnector" : {
         "type" : "object",

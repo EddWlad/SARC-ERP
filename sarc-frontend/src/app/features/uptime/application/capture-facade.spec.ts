@@ -64,6 +64,102 @@ describe('CaptureFacade', () => {
     await loading;
   });
 
+  describe('informe semanal oficial', () => {
+    async function loadWeekly(): Promise<void> {
+      facade.setPeriod({
+        periodType: 'ROLLING_7D',
+        periodStart: '',
+        periodEnd: '',
+        referenceWeek: '2026-11-16',
+        weeklyReport: true,
+      });
+      const loading = facade.load();
+      http.expectOne((request) => request.url === GRID_URL).flush([row('c1')]);
+      await loading;
+      facade.select('c1');
+      facade.updateDraft({ available: '9815', occupied: '31', fault: '0', offline: '234' });
+    }
+
+    it('carga las ultimas semanas cerradas para el selector', async () => {
+      const loading = facade.loadWeeks();
+      const request = http.expectOne((r) => r.url === '/api/v1/uptime/weeks');
+      expect(request.request.params.get('purpose')).toBe('CAPTURE');
+      request.flush({
+        weeks: [
+          {
+            weekStart: '2026-11-23',
+            weekEnd: '2026-11-29',
+            label: '23 nov – 29 nov 2026',
+            hasReadings: false,
+            officialStatus: 'NONE',
+          },
+        ],
+        defaultWeek: '2026-11-23',
+      });
+      await loading;
+
+      expect(facade.weeks().length).toBe(1);
+      expect(facade.weeksLoading()).toBe(false);
+    });
+
+    it('pide la grilla por la semana elegida', async () => {
+      await loadWeekly();
+
+      expect(facade.rows().length).toBe(1);
+    });
+
+    it('sin horario real envia solo la semana: sin horas ni tipo de ventana', async () => {
+      await loadWeekly();
+
+      const saving = facade.save(false);
+      const request = http.expectOne({ url: MEASUREMENTS_URL, method: 'POST' });
+      expect(request.request.body.captureMode).toBe('WEEKLY_REPORT');
+      expect(request.request.body.referenceWeek).toBe('2026-11-16');
+      expect(request.request.body).not.toHaveProperty('periodStart');
+      expect(request.request.body).not.toHaveProperty('periodEnd');
+      expect(request.request.body).not.toHaveProperty('periodType');
+      request.flush({ id: 'm1', version: 0, observations: [] });
+      expect(await saving).toBe(true);
+    });
+
+    it('con horario real conserva los segundos en hora de Ecuador', async () => {
+      await loadWeekly();
+      facade.updateDraft({ periodStart: '2026-11-23T08:00:05', periodEnd: '2026-11-30T08:00:05' });
+
+      const saving = facade.save(false);
+      const request = http.expectOne({ url: MEASUREMENTS_URL, method: 'POST' });
+      expect(request.request.body.periodStart).toBe('2026-11-23T08:00:05-05:00');
+      expect(request.request.body.periodEnd).toBe('2026-11-30T08:00:05-05:00');
+      request.flush({ id: 'm1', version: 0, observations: [] });
+      await saving;
+    });
+
+    it('un solo limite del horario real no se envia y lo digitado se conserva', async () => {
+      await loadWeekly();
+      facade.updateDraft({ periodStart: '2026-11-23T08:00:05' });
+
+      expect(await facade.save(false)).toBe(false);
+
+      expect(facade.error()).toContain('ambos vacíos');
+      expect(facade.draft().available).toBe('9815');
+      http.expectNone({ url: MEASUREMENTS_URL, method: 'POST' });
+    });
+
+    it('«Guardar y siguiente» no arrastra el horario ni los valores al conector siguiente', async () => {
+      await loadWeekly();
+      facade.updateDraft({ periodStart: '2026-11-23T08:00:05', periodEnd: '2026-11-30T08:00:05' });
+
+      const saving = facade.save(true);
+      http
+        .expectOne({ url: MEASUREMENTS_URL, method: 'POST' })
+        .flush({ id: 'm1', version: 0, observations: [] });
+      await saving;
+
+      expect(facade.draft().periodStart).toBe('');
+      expect(facade.draft().available).toBe('');
+    });
+  });
+
   it('reinicia lo digitado al cambiar de conector', async () => {
     await loadGrid();
     facade.select('c1');

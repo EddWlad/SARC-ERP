@@ -73,3 +73,18 @@ export const TEMPORAL_OUTCOME_LABELS: Readonly<Record<string, string>> = {
   ALREADY_APPLIED: 'Decisión ya registrada',
   STALE_VERSION: 'La medición cambió; revisa su versión',
 };
+
+/** Rotulos del informe semanal oficial. Iguales a UptimeLabels (backend); una prueba compara ambos (FR-135). */
+export const WEEKLY_LABELS = {
+  officialReport: 'Informe semanal oficial',
+  reportedPercent: 'Porcentaje informado por Enerlink',
+  exactWeekMethod: 'Uptime calculado con minutos de la semana calendario exacta',
+  derivedFromStates: 'Calculado con los cuatro estados entregados por Enerlink',
+  noMeasurement: 'Sin medición',
+  inReview: 'En revisión',
+  notReported: 'No informado',
+  noRealSchedule: 'Horario real no informado',
+  sourceReportFile: 'Excel semanal',
+  sourceCapture: 'Captura',
+  provisional: 'PROVISIONAL',
+} as const;

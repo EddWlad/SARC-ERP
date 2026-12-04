@@ -62,6 +62,16 @@ public final class IncidentErrors {
 	public static final String EVIDENCE_TOO_LARGE = "EVIDENCE_TOO_LARGE";
 	public static final String EVIDENCE_NOT_FOUND = "EVIDENCE_NOT_FOUND";
 
+	// Incidencias sin ticket (feature 012)
+	public static final String TICKETLESS_NOT_FOUND = "TICKETLESS_NOT_FOUND";
+	public static final String TICKETLESS_OUTCOME_FIELDS = "TICKETLESS_OUTCOME_FIELDS";
+	public static final String TICKETLESS_FUTURE_TIME = "TICKETLESS_FUTURE_TIME";
+	public static final String TICKETLESS_RESOLVED_BEFORE_REPORT = "TICKETLESS_RESOLVED_BEFORE_REPORT";
+	public static final String TICKETLESS_JUSTIFICATION_REQUIRED = "TICKETLESS_JUSTIFICATION_REQUIRED";
+	public static final String TICKETLESS_NOT_EDITABLE = "TICKETLESS_NOT_EDITABLE";
+	public static final String TICKETLESS_VERSION_CONFLICT = "TICKETLESS_VERSION_CONFLICT";
+	public static final String TICKETLESS_ALREADY_CONVERTED = "TICKETLESS_ALREADY_CONVERTED";
+
 	// Informes
 	public static final String MAX_PERIOD_DAYS = "MAX_PERIOD_DAYS";
 
@@ -240,5 +250,49 @@ public final class IncidentErrors {
 	public static SarcException versionConflict() {
 		return new ConflictException(VERSION_CONFLICT,
 				"El ticket fue modificado por otro usuario; recargue e intente de nuevo");
+	}
+
+	// ----- Incidencia sin ticket -----
+
+	public static SarcException ticketlessNotFound() {
+		return new NotFoundException(TICKETLESS_NOT_FOUND, "La incidencia no existe");
+	}
+
+	/** Faltan o sobran campos del resultado; {@code fields} dice cuales. */
+	public static SarcException ticketlessOutcomeFields(String message, List<String> fields) {
+		return new BusinessRuleException(TICKETLESS_OUTCOME_FIELDS, message, Map.of("fields", fields));
+	}
+
+	public static SarcException ticketlessFutureTime(String field) {
+		return new BusinessRuleException(TICKETLESS_FUTURE_TIME, "La hora indicada no puede ser futura",
+				Map.of("fields", List.of(field)));
+	}
+
+	public static SarcException ticketlessResolvedBeforeReport() {
+		return new BusinessRuleException(TICKETLESS_RESOLVED_BEFORE_REPORT,
+				"La hora de la solución no puede ser anterior a la hora del aviso",
+				Map.of("fields", List.of("resolvedAt")));
+	}
+
+	public static SarcException ticketlessJustificationRequired() {
+		return new BusinessRuleException(TICKETLESS_JUSTIFICATION_REQUIRED, "Indique la justificación o el motivo");
+	}
+
+	/** Anulada o convertida: ya no admite corrección, evidencia ni otra apertura. */
+	public static SarcException ticketlessNotEditable() {
+		return new ConflictException(TICKETLESS_NOT_EDITABLE,
+				"La incidencia está anulada o ya tiene ticket y no admite cambios");
+	}
+
+	/** Otra solicitud ya abrio el ticket de esta incidencia: se informa cual para ir a el (FR-113). */
+	public static SarcException ticketlessAlreadyConverted(java.util.UUID ticketId, String ticketCode) {
+		return new ConflictException(TICKETLESS_ALREADY_CONVERTED,
+				"Esta incidencia ya tiene el ticket " + ticketCode,
+				Map.of("ticketId", ticketId.toString(), "ticketCode", ticketCode));
+	}
+
+	public static SarcException ticketlessVersionConflict() {
+		return new ConflictException(TICKETLESS_VERSION_CONFLICT,
+				"La incidencia fue modificada por otro usuario; recargue e intente de nuevo");
 	}
 }

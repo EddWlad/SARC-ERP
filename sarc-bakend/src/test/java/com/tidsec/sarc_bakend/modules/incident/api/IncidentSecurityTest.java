@@ -248,4 +248,34 @@ class IncidentSecurityTest extends IncidentApiSupport {
 		assertThat(get(analyst(), "/tickets/" + ticket).andReturn().getResponse().getContentAsString())
 				.doesNotContain("\"allowedActions\":[]");
 	}
+
+	// ----- Registro unificado y apertura desde una incidencia sin ticket (feature 012, FR-119) -----
+
+	@Test
+	void theRegistryIsReadByTheFiveRolesAndOpeningATicketFromAnIncidentOnlyByTheEditors() throws Exception {
+		String registered = post(analyst(), "/ticketless",
+				com.tidsec.sarc_bakend.modules.incident.support.TicketlessFixtures
+						.stationConnectorReleased(UUID.randomUUID())).andExpect(status().isCreated()).andReturn()
+				.getResponse().getContentAsString();
+		UUID incident = UUID.fromString(com.jayway.jsonpath.JsonPath.read(registered, "$.id"));
+		String open = "{\"clientRequestId\":\"%s\",\"version\":0}";
+		List<Integer> before = counts();
+
+		for (Set<Role> roles : Feature010Fixtures.ROLE_SETS) {
+			Cookie session = as(roles.toArray(Role[]::new));
+			get(session, "/registry").andExpect(status().isOk());
+			if (!isEditor(roles)) {
+				post(session, "/ticketless/" + incident + "/open-ticket", open.formatted(UUID.randomUUID()))
+						.andExpect(status().isForbidden());
+			}
+		}
+		assertThat(counts()).as("un rol de solo lectura no abre tickets").isEqualTo(before);
+
+		mvc.perform(MockMvcRequestBuilders.get(BASE + "/registry")).andExpect(status().isUnauthorized());
+		mvc.perform(MockMvcRequestBuilders.post(BASE + "/ticketless/" + incident + "/open-ticket")
+				.contentType(MediaType.APPLICATION_JSON).content(open.formatted(UUID.randomUUID()))
+				.cookie(analyst())).andExpect(status().isForbidden());
+		post(analyst(), "/ticketless/" + incident + "/open-ticket", open.formatted(UUID.randomUUID()))
+				.andExpect(status().isCreated());
+	}
 }

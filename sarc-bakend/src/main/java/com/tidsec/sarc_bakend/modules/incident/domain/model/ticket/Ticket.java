@@ -131,6 +131,10 @@ public class Ticket extends BaseAuditableEntity {
 	@Column(updatable = false)
 	private String duplicateOverrideReason;
 
+	/** La incidencia registrada sin ticket de la que se abrio este ticket; unica por incidencia (FR-113). */
+	@Column(name = "source_ticketless_id", updatable = false)
+	private UUID sourceTicketlessId;
+
 	@Column(nullable = false)
 	private Instant lastActivityAt;
 
@@ -185,6 +189,11 @@ public class Ticket extends BaseAuditableEntity {
 	 * (FR-018). El numero ya viene asignado por el contador: aqui nunca se genera.
 	 */
 	public static Ticket open(NewTicket in) {
+		return open(in, null);
+	}
+
+	/** Igual que {@link #open(NewTicket)}, pero enlazado a la incidencia sin ticket de la que nace (FR-111). */
+	public static Ticket open(NewTicket in, UUID sourceTicketlessId) {
 		RetroactivePolicy.Kind kind = RetroactivePolicy.evaluate(in.t0(), in.now());
 		if (kind == RetroactivePolicy.Kind.FUTURE) {
 			throw IncidentErrors.t0Invalid("T0 no puede estar en el futuro");
@@ -194,6 +203,7 @@ public class Ticket extends BaseAuditableEntity {
 			throw IncidentErrors.t0Invalid("Un T0 retroactivo exige un motivo");
 		}
 		Ticket ticket = new Ticket(in);
+		ticket.sourceTicketlessId = sourceTicketlessId;
 		in.element().connectors().forEach(ref -> ticket.connectors.add(new TicketConnector(ticket, ref)));
 		ticket.episodes.add(Episode.open(ticket, 1, in.referenceVersionId(), null, in.t0(), retroactive,
 				retroactive ? in.t0Reason() : null, in.actorId(), in.now()));
@@ -211,6 +221,10 @@ public class Ticket extends BaseAuditableEntity {
 
 	public UUID getClientRequestId() {
 		return clientRequestId;
+	}
+
+	public UUID getSourceTicketlessId() {
+		return sourceTicketlessId;
 	}
 
 	public TicketState getState() {

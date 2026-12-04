@@ -45,14 +45,32 @@ import { CaptureFacade } from '../../application/capture-facade';
           </button>
         </div>
         <div class="fields">
-          <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Desde (fecha)</mat-label>
-            <input matInput type="date" [formField]="measurement.periodStart" />
-          </mat-form-field>
-          <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Hasta (fecha, inclusive)</mat-label>
-            <input matInput type="date" [formField]="measurement.periodEnd" />
-          </mat-form-field>
+          @if (weekly()) {
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Horario real: Desde (opcional)</mat-label>
+              <input
+                matInput
+                type="datetime-local"
+                step="1"
+                [formField]="measurement.periodStart"
+              />
+              <mat-hint>Vacío: Horario real no informado.</mat-hint>
+            </mat-form-field>
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Horario real: Hasta (opcional)</mat-label>
+              <input matInput type="datetime-local" step="1" [formField]="measurement.periodEnd" />
+              <mat-hint>Hora de Ecuador, con segundos.</mat-hint>
+            </mat-form-field>
+          } @else {
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Desde (fecha)</mat-label>
+              <input matInput type="date" [formField]="measurement.periodStart" />
+            </mat-form-field>
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Hasta (fecha, inclusive)</mat-label>
+              <input matInput type="date" [formField]="measurement.periodEnd" />
+            </mat-form-field>
+          }
           <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
             <mat-label>Disponible (min)</mat-label>
             <input matInput inputmode="decimal" [formField]="measurement.available" />
@@ -184,13 +202,15 @@ export class MeasurementForm {
   /** Se reinicia al cambiar el conector porque el borrador de la fachada vuelve a blanco. */
   readonly model = linkedSignal(() => this.facade.draft());
   readonly measurement = form(this.model, (path) => {
-    required(path.periodStart, { message: 'Indique el inicio real' });
-    required(path.periodEnd, { message: 'Indique el fin real' });
+    // El informe semanal oficial lleva el horario real solo si Enerlink lo entrego (FR-127).
+    required(path.periodStart, { when: () => !this.weekly(), message: 'Indique el inicio real' });
+    required(path.periodEnd, { when: () => !this.weekly(), message: 'Indique el fin real' });
     required(path.available, { message: 'Requerido' });
     required(path.occupied, { message: 'Requerido' });
     required(path.fault, { message: 'Requerido' });
     required(path.offline, { message: 'Requerido' });
   });
+  protected readonly weekly = computed(() => this.facade.period()?.weeklyReport === true);
   protected readonly justification = signal({ text: '' });
   protected readonly correction = form(this.justification, (path) => maxLength(path.text, 500));
   protected readonly blockText = signal({ text: '' });

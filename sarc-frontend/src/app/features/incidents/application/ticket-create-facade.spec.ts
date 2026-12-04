@@ -327,6 +327,127 @@ describe('TicketCreateFacade', () => {
     });
   });
 
+  describe('sin ticket', () => {
+    const input = {
+      incidentType: 'CONNECTOR_STUCK' as const,
+      description: ' Conector no se liberaba ',
+      reportOrigin: 'CHATBOT' as const,
+    };
+    const resolved = {
+      reportedAt: '2026-11-30T14:12:00.000Z',
+      outcome: 'RESOLVED' as const,
+      actionTaken: ' Liberación remota ',
+      resolutionConfirmation: 'El usuario confirmó por chat',
+      resolvedAt: '2026-11-30T14:25:00.000Z',
+    };
+
+    it('envía a /ticketless y no a /tickets, con la hora del aviso y el resultado', async () => {
+      await choose();
+      const submitting = facade.submitTicketless(input, resolved);
+
+      http.expectNone({ url: `${BASE}/tickets`, method: 'POST' });
+      const request = http.expectOne({ url: `${BASE}/ticketless`, method: 'POST' });
+      expect(request.request.body).toMatchObject({
+        elementClass: 'EQUIPMENT',
+        equipmentId: 'eq-1',
+        connectorIds: [],
+        incidentType: 'CONNECTOR_STUCK',
+        description: 'Conector no se liberaba',
+        reportedAt: '2026-11-30T14:12:00.000Z',
+        outcome: 'RESOLVED',
+        actionTaken: 'Liberación remota',
+        resolutionConfirmation: 'El usuario confirmó por chat',
+        resolvedAt: '2026-11-30T14:25:00.000Z',
+        noActionReason: null,
+        openTicketOverrideReason: null,
+      });
+      request.flush({ id: 'inc-1', status: 'RECORDED' });
+
+      expect((await submitting)?.id).toBe('inc-1');
+    });
+
+    it('«Sin acción requerida» envía solo el motivo, sin acción, confirmación ni hora de solución', async () => {
+      await choose();
+      const submitting = facade.submitTicketless(input, {
+        reportedAt: '2026-11-30T14:12:00.000Z',
+        outcome: 'NO_ACTION_REQUIRED',
+        noActionReason: 'Consulta sin falla',
+        actionTaken: 'sobrante',
+        resolvedAt: '2026-11-30T14:25:00.000Z',
+      });
+
+      const request = http.expectOne({ url: `${BASE}/ticketless`, method: 'POST' });
+      expect(request.request.body).toMatchObject({
+        outcome: 'NO_ACTION_REQUIRED',
+        noActionReason: 'Consulta sin falla',
+        actionTaken: null,
+        resolutionConfirmation: null,
+        resolvedAt: null,
+      });
+      request.flush({ id: 'inc-2' });
+      await submitting;
+    });
+
+    it('repite el clientRequestId en un reintento y lo renueva al guardar', async () => {
+      await choose();
+      const first = facade.submitTicketless(input, resolved);
+      const failed = http.expectOne({ url: `${BASE}/ticketless`, method: 'POST' });
+      const key = (failed.request.body as { clientRequestId: string }).clientRequestId;
+      failed.flush({ code: 'X', detail: 'Falla' }, { status: 500, statusText: 'x' });
+      expect(await first).toBeNull();
+
+      const retry = facade.submitTicketless(input, resolved);
+      const again = http.expectOne({ url: `${BASE}/ticketless`, method: 'POST' });
+      expect((again.request.body as { clientRequestId: string }).clientRequestId).toBe(key);
+      again.flush({ id: 'inc-3' });
+      await retry;
+
+      const next = facade.submitTicketless(input, resolved);
+      const renewed = http.expectOne({ url: `${BASE}/ticketless`, method: 'POST' });
+      expect((renewed.request.body as { clientRequestId: string }).clientRequestId).not.toBe(key);
+      renewed.flush({ id: 'inc-4' });
+      await next;
+    });
+
+    it('un ticket abierto del mismo equipo llena el aviso y no guarda nada', async () => {
+      await choose();
+      const submitting = facade.submitTicketless(input, resolved);
+      http.expectOne({ url: `${BASE}/ticketless`, method: 'POST' }).flush(
+        {
+          code: 'TICKET_OPEN_DUPLICATE',
+          detail: 'Ya hay tickets abiertos',
+          openTickets: [{ id: 't1', code: 'TICKET-9001', incidentTypeLabel: 'Desconexión' }],
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(await submitting).toBeNull();
+      expect(facade.hasMatches()).toBe(true);
+      expect(facade.error()).toBe('Ya hay tickets abiertos');
+    });
+
+    it('sin equipo elegido no envía nada', async () => {
+      expect(await facade.submitTicketless(input, resolved)).toBeNull();
+      http.expectNone({ url: `${BASE}/ticketless`, method: 'POST' });
+      expect(facade.error()).toBe('Elija el equipo afectado.');
+    });
+
+    it('carga la evidencia inicial en la incidencia ya guardada', async () => {
+      await choose();
+      facade.evidenceFile.set(new File(['x'], 'chat.png', { type: 'image/png' }));
+      const submitting = facade.submitTicketless(input, resolved);
+      http.expectOne({ url: `${BASE}/ticketless`, method: 'POST' }).flush({ id: 'inc-5' });
+
+      const upload = await vi.waitFor(() => http.expectOne(`${BASE}/ticketless/inc-5/evidence`));
+      expect((upload.request.body as FormData).get('file')).toBeInstanceOf(File);
+      upload.flush({ id: 'inc-5' });
+
+      expect((await submitting)?.id).toBe('inc-5');
+      expect(facade.evidenceWarning()).toBe('');
+      expect(facade.evidenceFile()).toBeNull();
+    });
+  });
+
   describe('evidencia inicial', () => {
     const created = {
       summary: { id: 't1', code: 'TICKET-9001', version: 2 },

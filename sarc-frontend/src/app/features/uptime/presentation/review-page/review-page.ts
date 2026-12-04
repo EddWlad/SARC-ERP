@@ -8,6 +8,7 @@ import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
 import { LucideCircleCheck } from '@lucide/angular';
 
+import { SessionStore } from '../../../../core/auth/session-store';
 import { QuantityFormat } from '../../../../shared/format/quantity-format';
 import { injectIsHandset } from '../../../../shared/ui/handset';
 import { ReviewFacade } from '../../application/review-facade';
@@ -21,6 +22,8 @@ import {
   PeriodType,
   SKIP_REASON_LABELS,
 } from '../../domain/uptime-labels';
+import { RecognitionPanel } from '../recognition-panel/recognition-panel';
+import { WeeklyCasesSection } from '../weekly-cases-section/weekly-cases-section';
 
 const QUEUE_LABELS: Readonly<Record<MeasurementQueue, string>> = {
   PENDING: 'Pendientes',
@@ -38,7 +41,9 @@ const QUEUE_LABELS: Readonly<Record<MeasurementQueue, string>> = {
     MatChipsModule,
     MatProgressBarModule,
     MatTableModule,
+    RecognitionPanel,
     RouterLink,
+    WeeklyCasesSection,
     LucideCircleCheck,
   ],
   providers: [ReviewFacade],
@@ -72,6 +77,11 @@ const QUEUE_LABELS: Readonly<Record<MeasurementQueue, string>> = {
         </div>
       }
     </header>
+
+    <sarc-weekly-cases />
+    @if (isAdministrator) {
+      <sarc-recognition-panel />
+    }
 
     <div class="toolbar">
       <mat-chip-listbox
@@ -329,6 +339,7 @@ export class ReviewPage implements OnInit {
   protected readonly facade = inject(ReviewFacade);
   protected readonly quantities = inject(QuantityFormat);
   protected readonly isHandset = injectIsHandset();
+  protected readonly isAdministrator = inject(SessionStore).hasAnyRole(['ADMINISTRADOR']);
   protected readonly periods = PERIOD_TYPE_LABELS;
   protected readonly observations = OBSERVATION_LABELS;
   protected readonly reasons = SKIP_REASON_LABELS;

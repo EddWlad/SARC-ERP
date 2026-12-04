@@ -26,6 +26,11 @@ import com.tidsec.sarc_bakend.modules.incident.domain.repository.CommunicationRe
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.EvidenceRepository;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketEventRepository;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketRepository;
+import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketlessIncidentRepository;
+import com.tidsec.sarc_bakend.modules.incident.domain.model.ticketless.TicketlessEvent;
+import com.tidsec.sarc_bakend.modules.incident.domain.model.ticketless.TicketlessEventType;
+import com.tidsec.sarc_bakend.modules.incident.domain.model.ticketless.TicketlessEvidence;
+import com.tidsec.sarc_bakend.modules.incident.domain.model.ticketless.TicketlessIncident;
 import com.tidsec.sarc_bakend.shared.audit.AuditTrail;
 import com.tidsec.sarc_bakend.shared.audit.ContentFingerprint;
 import com.tidsec.sarc_bakend.shared.error.ServiceUnavailableException;
@@ -51,6 +56,7 @@ public class EvidenceService {
 	private final TicketEventRepository events;
 	private final EvidenceRepository evidence;
 	private final CommunicationRepository communications;
+	private final TicketlessIncidentRepository ticketless;
 	private final FileStorage storage;
 	private final IncidentSettings settings;
 	private final AuditTrail audit;
@@ -58,13 +64,15 @@ public class EvidenceService {
 	private final Clock clock;
 
 	EvidenceService(TicketLoader loader, TicketRepository tickets, TicketEventRepository events,
-			EvidenceRepository evidence, CommunicationRepository communications, FileStorage storage,
+			EvidenceRepository evidence, CommunicationRepository communications,
+			TicketlessIncidentRepository ticketless, FileStorage storage,
 			IncidentSettings settings, AuditTrail audit, CurrentActor actor, Clock clock) {
 		this.loader = loader;
 		this.tickets = tickets;
 		this.events = events;
 		this.evidence = evidence;
 		this.communications = communications;
+		this.ticketless = ticketless;
 		this.storage = storage;
 		this.settings = settings;
 		this.audit = audit;
@@ -147,6 +155,65 @@ public class EvidenceService {
 			audit.record("TICKET_EVIDENCE_ADDED", "INCIDENT_TICKET", ticketId, Map.of("code",
 					new TicketCode(ticket.getTicketNumber()).text(), "evidence", evidenceId.toString(), "sha256", sha256,
 					"format", format.name()));
+		}
+		catch (RuntimeException ex) {
+			discard(reference);
+			throw ex;
+		}
+		return evidenceId;
+	}
+
+	/**
+	 * Evidencia de una incidencia sin ticket (FR-103): mismo validador de formato y tamano que un ticket y la carpeta
+	 * {@code incidents/evidence/ticketless/{incidentId}}. Solo una incidencia registrada admite evidencias. Al abrir el
+	 * ticket, el archivo se enlaza sin copiarse.
+	 */
+	@PreAuthorize(IncidentPermissions.EDITORS)
+	@Transactional
+	public UUID addToTicketless(UUID incidentId, byte[] content, String originalName, String description) {
+		// Con bloqueo: si otra solicitud esta abriendo el ticket, esta espera y ve la incidencia ya convertida (FR-113).
+		TicketlessIncident incident = ticketless.findByIdForUpdate(incidentId)
+				.orElseThrow(IncidentErrors::ticketlessNotFound);
+		incident.requireEditable();
+		if (content == null || content.length == 0) {
+			throw IncidentErrors.evidenceFormatNotAllowed("El archivo está vacío");
+		}
+		if (content.length > settings.evidenceMaxBytes()) {
+			throw IncidentErrors.evidenceTooLarge(settings.evidenceMaxBytes());
+		}
+		EvidenceFormat format = detect(content).orElseThrow(() -> IncidentErrors
+				.evidenceFormatNotAllowed("Solo se aceptan imágenes JPEG, PNG o WEBP, y archivos PDF"));
+		String cleanNote = description == null || description.isBlank() ? null : description.strip();
+		if (cleanNote != null && cleanNote.length() > 300) {
+			throw IncidentErrors.eventInvalid("La descripción admite hasta 300 caracteres");
+		}
+		UUID evidenceId = UUID.randomUUID();
+		String sha256 = ContentFingerprint.sha256(content);
+		String reference = storage.storeDocument("incidents/evidence/ticketless/" + incidentId + "/" + evidenceId,
+				evidenceId + "." + format.extension(), content);
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCompletion(int status) {
+					if (status != STATUS_COMMITTED) {
+						discard(reference);
+					}
+				}
+			});
+		}
+		try {
+			Instant now = Instant.now(clock);
+			UUID author = actor.id().orElse(null);
+			ticketless.saveEvidence(TicketlessEvidence.of(evidenceId, incidentId, reference, format, content.length,
+					sha256, sanitize(originalName), cleanNote, author, now));
+			Map<String, Object> details = new HashMap<>();
+			details.put("evidenceId", evidenceId.toString());
+			details.put("format", format.name());
+			details.put("sizeBytes", content.length);
+			ticketless.saveEvent(
+					TicketlessEvent.record(incidentId, TicketlessEventType.EVIDENCE_ADDED, now, author, null, details));
+			audit.record("TICKETLESS_EVIDENCE_ADDED", "INCIDENT_TICKETLESS", incidentId,
+					Map.of("evidence", evidenceId.toString(), "sha256", sha256, "format", format.name()));
 		}
 		catch (RuntimeException ex) {
 			discard(reference);
