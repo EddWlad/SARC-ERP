@@ -2,12 +2,14 @@ package com.tidsec.sarc_bakend.modules.consumption.api.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.ImportRow;
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.RowClassification;
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.batch.RowOutcome;
+import com.tidsec.sarc_bakend.modules.consumption.domain.policy.EnerlinkProtectedPeriod;
 import com.tidsec.sarc_bakend.shared.domain.ChargingNetwork;
 import com.tidsec.sarc_bakend.shared.importing.batch.RowIssue;
 
@@ -19,6 +21,8 @@ public record ImportRowResponse(
 		int rowNumber,
 		@Schema(nullable = true) String externalSessionId,
 		@Schema(nullable = true) Instant startedAt,
+		@Schema(nullable = true) LocalDate declaredStartDate,
+		boolean protectedPeriod,
 		@Schema(nullable = true) Instant endedAt,
 		@Schema(nullable = true, description = "Desplazamiento UTC en minutos declarado por la fuente para el inicio")
 		Integer sourceUtcOffsetMinutes,
@@ -49,7 +53,9 @@ public record ImportRowResponse(
 	}
 
 	public static ImportRowResponse from(ImportRow row) {
-		return new ImportRowResponse(row.getId(), row.getRowNumber(), row.getExternalSessionId(), row.getStartedAt(),
+		LocalDate date = row.getDeclaredStartDate();
+		boolean protectedPeriod = EnerlinkProtectedPeriod.contains(date);
+		return new ImportRowResponse(row.getId(), row.getRowNumber(), row.getExternalSessionId(), row.getStartedAt(), date, protectedPeriod,
 				row.getEndedAt(), row.getSourceUtcOffsetMinutes(), row.getSourceEndUtcOffsetMinutes(), row.getEnergyKwh(), row.getSourceSite(), row.getSourceCharger(), row.getSourceSerial(),
 				row.getSourceConnector(), row.getEquipmentId(), row.getNetwork(), row.getClassification(),
 				row.getIssues().stream().map(Issue::from).toList(), row.isNonPreferredSource(), row.requiresApproval(),

@@ -10,11 +10,16 @@ import com.tidsec.sarc_bakend.modules.consumption.domain.repository.EnergyReview
 import com.tidsec.sarc_bakend.shared.security.CurrentActor;
 import java.util.Map;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.stream.Collectors;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.dao.CannotAcquireLockException;
 
 import com.tidsec.sarc_bakend.modules.consumption.application.command.EditSessionCommand;
 import com.tidsec.sarc_bakend.modules.consumption.application.command.MarkSessionTestCommand;
@@ -30,9 +35,12 @@ import com.tidsec.sarc_bakend.modules.consumption.domain.repository.EnergySessio
 import com.tidsec.sarc_bakend.shared.audit.AuditTrail;
 import com.tidsec.sarc_bakend.shared.catalog.EquipmentDirectory;
 import com.tidsec.sarc_bakend.shared.catalog.EquipmentReference;
+import com.tidsec.sarc_bakend.shared.catalog.ExternalKey;
 import com.tidsec.sarc_bakend.shared.error.BusinessRuleException;
 import com.tidsec.sarc_bakend.shared.error.NotFoundException;
+import com.tidsec.sarc_bakend.shared.persistence.AdvisoryLocks;
 import com.tidsec.sarc_bakend.shared.time.OperatingZone;
+import jakarta.persistence.EntityManager;
 
 /** Operaciones sobre sesiones ya importadas: marcar prueba, conciliar pendientes, editar y dar de baja. */
 @Service
@@ -50,9 +58,15 @@ public class SessionService {
 	private final CurrentActor actor;
 	private final Clock clock;
 	private final OperatingZone zone;
+	private final PlatformTransactionManager transactionManager;
+	private final EntityManager entityManager;
+	private final EnergyPhysicalReviewService physicalReviews;
+	private final EnergyWritePause pause;
 
 	SessionService(EnergySessionRepository sessions, EquipmentResolver resolver, EquipmentDirectory directory,
-			AuditTrail audit, EnergyReviewRepository reviews, CurrentActor actor, Clock clock, OperatingZone zone) {
+			AuditTrail audit, EnergyReviewRepository reviews, CurrentActor actor, Clock clock, OperatingZone zone,
+			PlatformTransactionManager transactionManager, EntityManager entityManager, EnergyPhysicalReviewService physicalReviews,
+			EnergyWritePause pause) {
 		this.sessions = sessions;
 		this.resolver = resolver;
 		this.directory = directory;
@@ -61,6 +75,10 @@ public class SessionService {
 		this.actor = actor;
 		this.clock = clock;
 		this.zone = zone;
+		this.transactionManager = transactionManager;
+		this.entityManager = entityManager;
+		this.physicalReviews = physicalReviews;
+		this.pause = pause;
 	}
 
 	/** Excluye o reincorpora una sesion de los indicadores oficiales sin eliminarla (PRD RF-003.9). */
@@ -93,51 +111,83 @@ public class SessionService {
 	 * por aprobar si llegaron por una fuente que no es la preferente del equipo: la misma exigencia
 	 * que al importarlas con el equipo ya conocido.
 	 */
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	public PendingLinkResult linkPending() {
+		pause.requireAllowed();
 		int linked = 0;
 		int awaitingApproval = 0;
 		int stillPending = 0;
 		int awaitingEnergyReview = 0;
+		int awaitingPhysicalReview = 0;
 		UUID after = null;
-		List<EnergySession> chunk;
-		while (!(chunk = sessions.findPendingLink(after, PENDING_CHUNK)).isEmpty()) {
-			Map<SessionSource, List<EnergySession>> bySource = chunk.stream()
-					.collect(Collectors.groupingBy(EnergySession::getSource));
-			for (var entry : bySource.entrySet()) {
-				Map<EquipmentLookup, Resolution> found = resolver.resolve(entry.getKey(),
-						entry.getValue().stream().map(EquipmentResolver::lookupOf).distinct().toList());
-				for (EnergySession session : entry.getValue()) {
-					Resolution resolution = found.get(EquipmentResolver.lookupOf(session));
-					if (resolution.equipment() == null) {
-						session.markUnlinkable(resolution.issue());
-						sessions.save(session);
-						stillPending++;
-					}
-					else {
-						session.link(resolution.equipment());
-						sessions.save(session);
-						audit.record("ENERGY_SESSION_LINKED", EnergySession.AUDIT_ENTITY_TYPE, session.getId(),
-								EquipmentResolver.linkDetails(session, "PENDING_LINK_OPERATION"));
-						if (session.getState() == SessionState.AWAITING_APPROVAL) {
-							awaitingApproval++;
-						}
-						else if (session.getState() == SessionState.ENERGY_REVIEW || session.getState() == SessionState.ENERGY_REJECTED) {
-							awaitingEnergyReview++;
-						}
-						else {
-							linked++;
-						}
-					}
-				}
+		while (true) {
+			UUID cursor = after;
+			LinkChunk result = AdvisoryLocks.runChunk(transactionManager, 3, () -> linkChunk(cursor));
+			if (result.after() == null) break;
+			linked += result.linked(); awaitingApproval += result.awaitingApproval();
+			stillPending += result.stillPending(); awaitingEnergyReview += result.awaitingEnergyReview();
+			awaitingPhysicalReview += result.awaitingPhysicalReview();
+			after = result.after();
+		}
+		return new PendingLinkResult(linked, awaitingApproval, stillPending, awaitingEnergyReview, awaitingPhysicalReview);
+	}
+
+	private record SourceScope(SessionSource source, String scope) { }
+	private record LinkChunk(UUID after, int linked, int awaitingApproval, int stillPending,
+			int awaitingEnergyReview, int awaitingPhysicalReview) { }
+
+	private LinkChunk linkChunk(UUID after) {
+		pause.requireAllowed();
+		List<EnergySession> chunk = sessions.findPendingLink(after, PENDING_CHUNK);
+		if (chunk.isEmpty()) return new LinkChunk(null, 0, 0, 0, 0, 0);
+		Map<UUID, Long> versions = chunk.stream().collect(Collectors.toMap(EnergySession::getId, EnergySession::getVersion));
+		List<AdvisoryLocks.Key> pairs = new ArrayList<>();
+		for (EnergySession session : chunk) {
+			var portal = session.getSource() == SessionSource.ENERLINK ? EquipmentResolver.canonicalPortal(session.getSourceScope()) : null;
+			ExternalKey pair = new ExternalKey(session.reading().site(), session.reading().charger());
+			if (portal != null && pair.isComplete()) pairs.add(AdvisoryLocks.portalPair(portal, pair));
+		}
+		AdvisoryLocks.lockOrdered(entityManager, pairs);
+		Map<UUID, Resolution> found = new HashMap<>();
+		Map<SourceScope, List<EnergySession>> groups = chunk.stream()
+				.collect(Collectors.groupingBy(session -> new SourceScope(session.getSource(), session.getSourceScope())));
+		for (var entry : groups.entrySet()) {
+			Map<EquipmentLookup, Resolution> matches = resolver.resolve(entry.getKey().source(), entry.getKey().scope(),
+					entry.getValue().stream().map(EquipmentResolver::lookupOf).distinct().toList());
+			for (EnergySession session : entry.getValue()) found.put(session.getId(), matches.get(EquipmentResolver.lookupOf(session)));
+		}
+		List<AdvisoryLocks.Key> sessionLocks = new ArrayList<>();
+		for (EnergySession session : chunk) {
+			if (session.getSource() != SessionSource.ENERLINK) continue;
+			sessionLocks.add(AdvisoryLocks.externalSession(session.getSourceScope(), session.getExternalSessionId()));
+			Resolution match = found.get(session.getId());
+			if (match.equipment() != null && session.reading().connector() != null) {
+				sessionLocks.add(AdvisoryLocks.physicalSession(match.equipment().id(), session.getStartedAt()));
 			}
-			after = chunk.getLast().getId();
 		}
-		if (linked + awaitingApproval + awaitingEnergyReview > 0) {
-			audit.record("ENERGY_SESSIONS_LINKED", EnergySession.AUDIT_ENTITY_TYPE, null,
-					Map.of("linked", String.valueOf(linked), "awaitingApproval", String.valueOf(awaitingApproval),
-							"stillPending", String.valueOf(stillPending), "awaitingEnergyReview", String.valueOf(awaitingEnergyReview)));
+		AdvisoryLocks.lockOrdered(entityManager, sessionLocks);
+		int linked = 0, approval = 0, pending = 0, energy = 0, physical = 0;
+		for (EnergySession session : chunk) {
+			entityManager.refresh(session);
+			if (!Objects.equals(versions.get(session.getId()), session.getVersion())) {
+				throw new CannotAcquireLockException("La sesion cambio durante la vinculacion; reintente el tramo");
+			}
+			Resolution resolution = found.get(session.getId());
+			if (resolution.equipment() == null) {
+				session.markUnlinkable(resolution.issue()); sessions.save(session); pending++;
+			} else if (session.getSource() == SessionSource.ENERLINK && physicalReviews.retainPending(session, resolution.equipment())) {
+				pending++; physical++;
+			} else {
+				session.link(resolution.equipment()); sessions.save(session);
+				audit.record("ENERGY_SESSION_LINKED", EnergySession.AUDIT_ENTITY_TYPE, session.getId(),
+						EquipmentResolver.linkDetails(session, "PENDING_LINK_OPERATION"));
+				if (session.getState() == SessionState.AWAITING_APPROVAL) approval++;
+				else if (session.getState() == SessionState.ENERGY_REVIEW || session.getState() == SessionState.ENERGY_REJECTED) energy++;
+				else linked++;
+			}
 		}
-		return new PendingLinkResult(linked, awaitingApproval, stillPending, awaitingEnergyReview);
+		pause.requireAllowed();
+		return new LinkChunk(chunk.getLast().getId(), linked, approval, pending, energy, physical);
 	}
 
 	public SessionView decideEnergy(DecideEnergyReviewCommand command) {
@@ -157,13 +207,18 @@ public class SessionService {
 	 * importacion (validez, umbral de energia, vinculo y fuente preferente) y guarda la version anterior.
 	 */
 	public SessionView edit(EditSessionCommand command) {
-		EnergySession session = loadForChange(command.id(), command.version());
+		EnergySession session = loadForEdit(command);
 		SessionReading before = session.reading();
 		SessionReading after = command.applyTo(before);
 		EquipmentReference current = equipmentOf(session.getEquipmentId());
 		EquipmentReference equipment = command.equipmentId() == null ? current
 				: command.equipmentId().map(this::requireEquipment).orElse(null);
 		UUID beforeEquipment = session.getEquipmentId();
+		if (session.getSource() == SessionSource.ENERLINK
+				&& (!Objects.equals(beforeEquipment, equipment == null ? null : equipment.id())
+						|| !Objects.equals(before.startedAt(), after.startedAt()))) {
+			physicalReviews.requireNoNewEditMatch(session, after, equipment);
+		}
 		if (after.sameAs(before) && Objects.equals(beforeEquipment, equipment == null ? null : equipment.id())) {
 			throw new BusinessRuleException("SESSION_UNCHANGED", "La edición no cambia ningún dato de la sesión");
 		}
@@ -188,8 +243,10 @@ public class SessionService {
 	 * datos y auditoria. Repetirla devuelve la baja vigente sin crear otra revision.
 	 */
 	public SessionView delete(UUID id, long version, String reason) {
+		pause.requireAllowed();
 		EnergySession session = sessions.findById(id)
 				.orElseThrow(() -> new NotFoundException("SESSION_NOT_FOUND", "La sesion no existe"));
+		lockSession(session);
 		if (session.isDeleted()) {
 			return view(session);
 		}
@@ -232,10 +289,49 @@ public class SessionService {
 	}
 
 	private EnergySession loadForChange(UUID id, long version) {
+		pause.requireAllowed();
 		EnergySession session = sessions.findById(id)
 				.orElseThrow(() -> new NotFoundException("SESSION_NOT_FOUND", "La sesion no existe"));
+		lockSession(session);
+		if (session.getSource() == SessionSource.ENERLINK) physicalReviews.requireNoRetainedProposal(id);
 		session.requireVersion(version);
 		return session;
+	}
+
+	private EnergySession loadForEdit(EditSessionCommand command) {
+		pause.requireAllowed();
+		EnergySession session = sessions.findById(command.id())
+				.orElseThrow(() -> new NotFoundException("SESSION_NOT_FOUND", "La sesion no existe"));
+		if (session.getSource() == SessionSource.ENERLINK) {
+			SessionReading proposed = command.applyTo(session.reading());
+			UUID proposedEquipment = command.equipmentId() == null ? session.getEquipmentId()
+					: command.equipmentId().orElse(null);
+			List<AdvisoryLocks.Key> keys = new ArrayList<>();
+			keys.add(AdvisoryLocks.externalSession(session.getSourceScope(), session.getExternalSessionId()));
+			if (session.getEquipmentId() != null && session.getStartedAt() != null && session.reading().connector() != null) {
+				keys.add(AdvisoryLocks.physicalSession(session.getEquipmentId(), session.getStartedAt()));
+			}
+			if (proposedEquipment != null && proposed.startedAt() != null && proposed.connector() != null) {
+				keys.add(AdvisoryLocks.physicalSession(proposedEquipment, proposed.startedAt()));
+			}
+			AdvisoryLocks.lockOrdered(entityManager, keys);
+			entityManager.refresh(session);
+			physicalReviews.requireNoRetainedProposal(session.getId());
+		}
+		session.requireVersion(command.version());
+		return session;
+	}
+
+	private void lockSession(EnergySession session) {
+		if (session.getSource() == SessionSource.ENERLINK) {
+			List<AdvisoryLocks.Key> keys = new ArrayList<>();
+			keys.add(AdvisoryLocks.externalSession(session.getSourceScope(), session.getExternalSessionId()));
+			if (session.getEquipmentId() != null && session.reading().connector() != null) {
+				keys.add(AdvisoryLocks.physicalSession(session.getEquipmentId(), session.getStartedAt()));
+			}
+			AdvisoryLocks.lockOrdered(entityManager, keys);
+			entityManager.refresh(session);
+		}
 	}
 
 	private SessionView view(EnergySession session) {

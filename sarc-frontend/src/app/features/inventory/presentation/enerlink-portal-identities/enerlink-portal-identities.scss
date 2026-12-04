@@ -1,0 +1,31 @@
+@use '../../../../shared/ui/badges';
+:host {
+  display: block;
+  margin-top: var(--sarc-space-5);
+}
+ul {
+  list-style: none;
+  padding: 0;
+}
+li,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sarc-space-2);
+}
+li {
+  justify-content: space-between;
+  padding: var(--sarc-space-2) 0;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--sarc-space-3);
+  margin-bottom: var(--sarc-space-3);
+}
+.decision mat-form-field {
+  display: block;
+  max-width: 40rem;
+}

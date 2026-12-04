@@ -1,0 +1,35 @@
+# Contrato de Consumo — Feature 014
+
+Base existente `/api/v1/energy`. Conservar autenticación, permisos y alcance vigentes, protección de solicitudes, paginación y versionado. Administrador y Analista son editores de Consumo. La evidencia de revisión se limita a editores con alcance sobre la entrada y las candidatas. La UI usa componentes de Consumo y del diálogo común, con etiquetas en español, navegación por teclado y foco visible.
+
+## Selección y vista previa (FR-001–005)
+
+| Operación | Contrato |
+| --- | --- |
+| `POST /imports` multipart | Campos `source`, `file` y `scope`. Para `ENERLINK`, ámbito obligatorio del catálogo canónico. |
+| `POST /imports/paste` JSON | `{ source, text, scope }`, con la misma validación. |
+| `GET /imports`, `GET /imports/{id}` | Conservar `scope`, añadir referencias de linaje y estado de protección de Enerlink. Etiquetas «Autoeastern», «JAC Ecuador», «KIA Ecuador» o «Sin instancia (histórico)» si está vacío. Mostrar ámbito previo desconocido como histórico y conservar su valor. |
+| `GET /imports/{id}/rows` | Conservar la clasificación y resultados. Añadir fecha declarada (`YYYY-MM-DD` o nula), indicación de protección y resumen de revisión física si aplica. Identificar por enlace las filas resueltas en predecesores. |
+| `POST /imports/{id}/portal-preview` | `{ scope, version }`. Permite cambiar el portal de un lote vigente revisable antes de confirmar, o asignar la instancia inicial al continuar un lote previo sin instancia canónica. Responder 202 con el sucesor para preparar la vista previa. Una repetición autorizada de la petición aceptada recupera el mismo ID. Si el sucesor vigente falló al preparar, revalidar el original y reencolar la preparación una sola vez. Una petición obsoleta distinta recibe 409. |
+| `POST /imports/{id}/confirm`, `POST /imports/{id}/retry` | Conservar `{ version }`. Confirmación exige vista previa vigente. `retry` reintenta una confirmación fallida con revalidación y la misma instancia. Para fechas admisibles en un lote previo sin instancia canónica, exigir `portal-preview`. El lote sustituido sigue consultable y carece de acciones de escritura. Se permite repetir la petición aceptada de `portal-preview` sobre el predecesor únicamente para recuperar o reanudar el mismo sucesor. |
+
+El selector empieza vacío al iniciar cualquier importación Enerlink. Aplica por archivo y pegado. Se muestra la misma etiqueta en vista previa, confirmación e historial. «Cambiar portal» conserva el original y exige revisar una vista previa nueva de filas faltantes. Las decisiones pendientes no se trasladan entre vistas previas. Si el sucesor falla durante preparación, mostrar «Reintentar preparación» y usar el predecesor, versión e instancia de la petición aceptada, disponibles en su linaje. Mientras esté `PARSING`, el sucesor se consulta sin reencolar. Habilitar confirmación solo tras revisar la vista previa `READY`. En el historial parcial se distinguen filas previas y faltantes. De un libro solo se usa la primera hoja. El flujo de Wallbox conserva sus reglas.
+
+Las clasificaciones vigentes de ID repetido, idéntico, corrección, «Cambian de cargador» y baja se mantienen dentro de la instancia. Aprobar una corrección ordinaria no autoriza una reasignación. El mismo ID en distintos portales puede identificar cargas distintas.
+
+## Protección del período y recuperación (FR-009–011)
+
+- `protectedPeriod` incluye `fromInclusive=2026-07-01`, `toExclusive=2026-12-01`, `blockedRowCount` y estado de evaluación. Proveer filtro de filas protegidas, con paginación por número y fecha y referencia al número original si figura en un predecesor. Mostrar rango inclusivo comprensible y cómo preparar un lote con fechas admisibles.
+- Priorizar el error de período cuando también falta portal en un lote anterior. Al fallar tras un tramo previo, informar «0 filas adicionales». El original completo gobierna, incluidas filas inválidas por otros motivos. Si no se puede verificar el original, explicar qué evidencia debe recuperarse. El contrato excluye referencias de almacenamiento privadas.
+- Errores previstos: `ENERLINK_PORTAL_REQUIRED` y `ENERLINK_PORTAL_INVALID` (400 en entrada), `ENERLINK_PERIOD_PROTECTED`, `ENERLINK_ORIGINAL_UNVERIFIED`, `IMPORT_PREVIEW_REQUIRED` e `IMPORT_BATCH_SUPERSEDED` (409 al intentar aplicar, con detalle consultable). Una pausa operativa rechaza nuevas escrituras controladas con 503. Autorización y conflictos de versión conservan su semántica.
+
+## Revisión de coincidencias (FR-006–008 y FR-012)
+
+| Operación | Contrato |
+| --- | --- |
+| `GET /physical-reviews`, `GET /physical-reviews/{id}` | Cola autorizada con paginación y filtros por lote y estado. Devuelve entrada, candidatas visibles, equipo, portal o histórico, conector comparable, inicio real, término, kWh, estado y versión. |
+| `POST /physical-reviews/{id}/refresh` | `{ version }`. Bajo los mismos bloqueos, actualiza la evidencia de candidatas de un caso pendiente, conserva la evidencia anterior y aumenta la versión. Exige revisar nuevamente antes de decidir; si no hay candidatas vigentes, el caso permanece pendiente. |
+| `POST /physical-reviews/{id}/decision` | `{ version, decision, reason, originalSessionId? }`. `decision` acepta `DUPLICATE` o `DISTINCT`. Justificación obligatoria de 1 a 500 caracteres. Para duplicado se elige una candidata vigente como original. Distinción se aplica a las evidencias actualmente revisadas. Evidencia incompleta deja el caso pendiente. Conflicto en evidencia obsoleta. Repetición idéntica recupera la misma decisión. |
+| `POST /sessions/link-pending` | Mantener operación y contadores actuales con un resultado adicional de filas enviadas a revisión física. Si falla un tramo y se agotan sus reintentos, devolver un error de operación interrumpida. Los vínculos y las revisiones de los tramos confirmados se conservan. Volver a ejecutar la operación procesa las pendientes restantes. Los nuevos registros consultan el portal de su sesión. Una sesión heredada sin instancia conserva su forma de resolver equipo. Si el vínculo propuesto coincide con una sesión de instancia informada, queda en revisión sin sumar. Retenidas y duplicadas no se promueven mediante edición, aprobación ni vinculación masiva. |
+
+Mostrar los datos de entrada y candidata lado a lado, incluido «Sin dato» o `0 kWh` según corresponda. La vista previa puede señalar coincidencias con la evidencia disponible. Durante la aplicación o vinculación, revalidar y crear el caso bajo bloqueo antes de incorporar la propuesta. Mientras exista revisión pendiente, la entrada agrega cero. Duplicado conserva estado e historial de la sesión de referencia, incluso si está excluida. Si la entrada era una propuesta de vínculo heredado, se cierra como duplicada sin alterar el estado ni la instancia de esa sesión. Cargas distintas permite seguir el flujo vigente si cumple sus controles. El historial muestra decisión, actor, fecha y resultado. Los indicadores oficiales y filtros de tablero, histórico e informes conservan su semántica. [Modelo](../data-model.md) · [Validación](../quickstart.md)

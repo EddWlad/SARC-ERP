@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.session.EnergySession;
 import com.tidsec.sarc_bakend.modules.consumption.domain.model.session.SessionRevision;
@@ -33,6 +34,9 @@ public interface EnergySessionRepository {
 	Optional<EnergySession> findByKey(SessionSource source, String scope, String externalSessionId);
 
 	List<EnergySession> findByKeys(SessionSource source, String scope, Collection<String> externalSessionIds);
+
+	/** Candidatas fisicas Enerlink, tambien excluidas y dadas de baja, antes de comparar conector. */
+	List<EnergySession> findByEquipmentAndStart(UUID equipmentId, Instant start);
 
 	/** Ordenadas por inicio descendente. */
 	PageResult<EnergySession> search(SessionCriteria criteria, PageQuery pageQuery);

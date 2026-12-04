@@ -29,6 +29,30 @@ class SessionParsersTest {
 	private final EnerlinkSessionParser enerlink = new EnerlinkSessionParser(ECUADOR);
 
 	@Test
+	void declaredEnerlinkDaySurvivesOtherInvalidFieldsAndInvalidOffset() {
+		String report = "ID\tINICIO (UTC+99:00)\tTERMINO\tACTIVO\tCARGADOR\tCONECTOR\tENERGIA CARGADA\n"
+				+ "\t30-06-2026 23:59:59\tinvalido\tA\tB\tC\tmal\n"
+				+ "1\t01-07-2026 00:00:00\t\tA\tB\tC\t\n"
+				+ "2\t01-12-2026 23:59:59\t\tA\tB\tC\t\n"
+				+ "3\t02-12-2026 00:00:00\t\tA\tB\tC\t\n"
+				+ "4\t31-02-2026 00:00:00\t\tA\tB\tC\t\n";
+		List<ParsedSession> rows = enerlink.parse(reader.readText(report));
+		assertThat(rows).extracting(ParsedSession::declaredStartDate).containsExactly(
+				LocalDate.of(2026, 6, 30), LocalDate.of(2026, 7, 1), LocalDate.of(2026, 12, 1),
+				LocalDate.of(2026, 12, 2), null);
+		assertThat(rows).allSatisfy(row -> assertThat(row.isValid()).isFalse());
+	}
+
+	@Test
+	void declaredEnerlinkDayIsSourceDayEvenWhenOtherFieldsFail() {
+		String report = "ID\tINICIO (UTC+00:00)\tTERMINO\tACTIVO\tCARGADOR\tCONECTOR\tENERGIA CARGADA\n"
+				+ "\t01-07-2026 00:30:00\tinvalido\tA\tB\tC\tmal\n";
+		ParsedSession row = enerlink.parse(reader.readText(report)).getFirst();
+		assertThat(row.isValid()).isFalse();
+		assertThat(row.declaredStartDate()).isEqualTo(LocalDate.of(2026, 7, 1));
+	}
+
+	@Test
 	void wallboxReadsLocalTimesCommaDecimalsAndTheChargerSerial() {
 		List<ParsedSession> parsed = wallbox.parse(reader.readText("""
 				Serial number\tCharger\tSession id\tStart\tEnd\tEnergy (kWh)

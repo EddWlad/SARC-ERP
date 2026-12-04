@@ -16,12 +16,105 @@
   </div>
 } @else if (facade.batch(); as batch) {
   <sarc-import-batch-header
+    #reviewHeader
+    tabindex="-1"
+    role="region"
+    aria-label="Vista previa de importación"
     [state]="facade"
-    [kind]="sourceLabels[batch.source]"
+    [kind]="
+      sourceLabels[batch.source] +
+      (batch.source === 'ENERLINK' ? ' · ' + portalLabel(batch.scope) : '')
+    "
     [confirmSummary]="confirmSummary()"
     applyingMessage="Incorporando las sesiones aprobadas..."
     [completedMessage]="completedMessage()"
   />
+
+  @if (batch.source === 'ENERLINK') {
+    <p class="batch-links">
+      <a [routerLink]="['/consumo/coincidencias']" [queryParams]="{ batchId: batch.id }">
+        Ver coincidencias de este lote
+      </a>
+    </p>
+    @if (batch.lineage.successorId; as successorId) {
+      <p role="status">
+        Este lote fue sustituido.
+        <a [routerLink]="['/consumo/importaciones', successorId]">Ver la nueva vista previa</a>.
+      </p>
+    } @else if (
+      batch.status === 'READY' ||
+      (batch.status === 'FAILED' && batch.confirmedAt && !isCanonicalPortal(batch.scope))
+    ) {
+      <details class="portal-change" [open]="!isCanonicalPortal(batch.scope)">
+        <summary>{{ isCanonicalPortal(batch.scope) ? 'Cambiar portal' : 'Elegir portal' }}</summary>
+        <div class="filters portal-controls">
+          <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Portal de Enerlink</mat-label>
+            <mat-select
+              [value]="selectedPortal()"
+              (selectionChange)="selectedPortal.set($event.value)"
+            >
+              @for (portal of portals; track portal.value) {
+                <mat-option [value]="portal.value" [disabled]="portal.value === batch.scope">{{
+                  portal.label
+                }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <button
+            matButton="tonal"
+            type="button"
+            [disabled]="!selectedPortal() || changingPortal()"
+            (click)="changePortal(batch.id, batch.version, selectedPortal())"
+          >
+            Preparar nueva vista previa
+          </button>
+        </div>
+      </details>
+    }
+    @if (
+      batch.status === 'FAILED' &&
+      !batch.confirmedAt &&
+      batch.lineage.predecessorId &&
+      batch.lineage.predecessorVersion !== null &&
+      batch.lineage.predecessorVersion !== undefined
+    ) {
+      <button
+        matButton="tonal"
+        type="button"
+        [disabled]="changingPortal()"
+        (click)="
+          changePortal(
+            batch.lineage!.predecessorId!,
+            batch.lineage!.predecessorVersion!,
+            batch.scope
+          )
+        "
+      >
+        Reintentar preparación
+      </button>
+    }
+    @if (batch.protectedPeriod; as protection) {
+      @if (protection.state !== 'COMPLETE') {
+        <p role="alert">
+          No se pudo verificar el original completo; recupere el archivo para continuar.
+        </p>
+      } @else if (protection.blockedRowCount > 0) {
+        <div class="protected-notice" role="alert">
+          <strong>Lote bloqueado por fechas protegidas</strong>
+          <p>
+            {{ quantities.amount(protection.blockedRowCount, 'fila', 'filas') }}
+            entre el {{ protectedFrom() }} y el {{ protectedTo() }}, inclusive. Ninguna fila del
+            lote se aplicará.
+          </p>
+          <p>
+            Use «Solo protegidas» para identificarlas y
+            <a routerLink="/consumo/importaciones">vuelva a importar el archivo sin esas filas</a>.
+          </p>
+        </div>
+      }
+    }
+  }
 
   @if (batch.status !== 'PARSING' && batch.totalRows > 0) {
     <sarc-import-classification-filter
@@ -64,21 +157,36 @@
       </div>
     }
 
-    <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Lecturas superiores a 1.000 kWh</mat-label>
-      <mat-select
-        [value]="facade.aboveThreshold() ?? ''"
-        (selectionChange)="facade.filterAboveThreshold($event.value)"
-      >
-        <mat-option value="">Todas las filas</mat-option>
-        <mat-option [value]="true">Solo superiores al umbral</mat-option>
-        <mat-option [value]="false">Resto de filas</mat-option>
-      </mat-select>
-      <mat-hint>
-        {{ quantities.amount(batch.energyReviewRows, 'lectura supera', 'lecturas superan') }} el
-        umbral en este lote; es un conteo aparte de las clasificaciones.
-      </mat-hint>
-    </mat-form-field>
+    <section class="filters" aria-label="Filtros de filas">
+      <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Lectura de energía</mat-label>
+        <mat-select
+          [value]="facade.aboveThreshold() ?? ''"
+          (selectionChange)="facade.filterAboveThreshold($event.value)"
+        >
+          <mat-option value="">Todas las filas</mat-option>
+          <mat-option [value]="true">Solo superiores a 1.000 kWh</mat-option>
+          <mat-option [value]="false">Resto de filas</mat-option>
+        </mat-select>
+        <mat-hint>
+          {{ quantities.amount(batch.energyReviewRows, 'lectura supera', 'lecturas superan') }}
+          1.000 kWh en este lote.
+        </mat-hint>
+      </mat-form-field>
+      @if (batch.source === 'ENERLINK') {
+        <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Período protegido</mat-label>
+          <mat-select
+            [value]="facade.protectedRow() ?? ''"
+            (selectionChange)="facade.filterProtected($event.value)"
+          >
+            <mat-option value="">Todas las filas</mat-option>
+            <mat-option [value]="true">Solo protegidas</mat-option>
+            <mat-option [value]="false">Fuera del período o sin fecha legible</mat-option>
+          </mat-select>
+        </mat-form-field>
+      }
+    </section>
     <section class="results" aria-label="Filas del lote" [attr.aria-busy]="facade.rowsLoading()">
       @if (facade.rowsFailed()) {
         <div class="state" role="alert">
@@ -235,6 +343,9 @@
     </ng-template>
 
     <ng-template #issues let-row>
+      @if (rowOf(row).protectedPeriod) {
+        <strong class="issue">Período protegido · {{ declaredDate(rowOf(row)) }}</strong>
+      }
       @for (issue of rowOf(row).issues; track issue.code) {
         @if (issue.code === 'SESSION_VALUE_REMOVED') {
           <strong class="issue">{{ issue.message }}</strong>

@@ -31,14 +31,25 @@ export interface ImportDialogData {
   readonly choice?: ImportChoice;
   /** Si el archivo pide otra opcion (p. ej. la semana del informe), reemplaza a {@code choice} al cargarlo. */
   readonly fileChoice?: ImportChoice;
+  /** Opcion adicional obligatoria solo para el valor indicado de choice. */
+  readonly secondaryChoice?: ImportChoice & { readonly whenChoice: string };
   /** Sin carga de archivo, el dialogo ofrece solo el pegado. */
-  readonly upload?: (file: File, choice: string) => Promise<ImportBatchLike>;
-  readonly paste: (text: string, choice: string) => Promise<ImportBatchLike>;
+  readonly upload?: (
+    file: File,
+    choice: string,
+    secondaryChoice: string,
+  ) => Promise<ImportBatchLike>;
+  readonly paste: (
+    text: string,
+    choice: string,
+    secondaryChoice: string,
+  ) => Promise<ImportBatchLike>;
 }
 
 interface ImportFormValue {
   choice: string;
   fileChoice: string;
+  secondaryChoice: string;
   text: string;
 }
 
@@ -77,7 +88,12 @@ export class ImportDialog {
   protected readonly errorMessage = signal<string | undefined>(undefined);
   protected readonly busy = signal(false);
 
-  protected readonly model = signal<ImportFormValue>({ choice: '', fileChoice: '', text: '' });
+  protected readonly model = signal<ImportFormValue>({
+    choice: '',
+    fileChoice: '',
+    secondaryChoice: '',
+    text: '',
+  });
   protected readonly importForm = form(this.model, (path) => {
     required(path.choice, {
       message: this.data.choice?.requiredMessage ?? '',
@@ -86,6 +102,11 @@ export class ImportDialog {
     required(path.fileChoice, {
       message: this.data.fileChoice?.requiredMessage ?? '',
       when: () => this.usesFileChoice(),
+    });
+    required(path.secondaryChoice, {
+      message: this.data.secondaryChoice?.requiredMessage ?? '',
+      when: () =>
+        !this.usesFileChoice() && this.data.secondaryChoice?.whenChoice === this.model().choice,
     });
     required(path.text, {
       message: 'Pegue las filas con su encabezado',
@@ -102,6 +123,10 @@ export class ImportDialog {
   /** Ayuda de la opcion elegida (p. ej. las columnas que se esperan de esa plataforma). */
   protected choiceHint(choice: ImportChoice, value: string): string | undefined {
     return choice.options.find((option) => option.value === value)?.hint;
+  }
+
+  protected onChoiceChange(): void {
+    this.model.update((value) => ({ ...value, secondaryChoice: '' }));
   }
 
   protected onFile(input: HTMLInputElement): void {
@@ -122,7 +147,7 @@ export class ImportDialog {
       this.fileError.set('Elija el archivo que va a importar.');
     }
     void submit(this.importForm, async () => {
-      const { choice, fileChoice, text } = this.model();
+      const { choice, fileChoice, secondaryChoice, text } = this.model();
       const file = this.file();
       if (this.mode() === 'file' && file === undefined) {
         return;
@@ -132,8 +157,12 @@ export class ImportDialog {
       try {
         this.dialogRef.close(
           this.mode() === 'file' && file !== undefined && this.data.upload !== undefined
-            ? await this.data.upload(file, this.usesFileChoice() ? fileChoice : choice)
-            : await this.data.paste(text, choice),
+            ? await this.data.upload(
+                file,
+                this.usesFileChoice() ? fileChoice : choice,
+                secondaryChoice,
+              )
+            : await this.data.paste(text, choice, secondaryChoice),
         );
       } catch (error) {
         this.errorMessage.set(toProblem(error).detail);

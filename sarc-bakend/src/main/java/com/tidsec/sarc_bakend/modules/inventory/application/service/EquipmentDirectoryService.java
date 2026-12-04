@@ -15,10 +15,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.tidsec.sarc_bakend.modules.inventory.domain.model.equipment.Equipment;
 import com.tidsec.sarc_bakend.modules.inventory.domain.model.externalidentity.ExternalIdentity;
 import com.tidsec.sarc_bakend.modules.inventory.domain.repository.EquipmentRepository;
+import com.tidsec.sarc_bakend.modules.inventory.domain.repository.EnerlinkPortalIdentityRepository;
+import com.tidsec.sarc_bakend.modules.inventory.domain.model.equipment.EnerlinkPortalIdentity;
 import com.tidsec.sarc_bakend.modules.inventory.domain.repository.ExternalIdentityRepository;
 import com.tidsec.sarc_bakend.shared.catalog.EquipmentDirectory;
 import com.tidsec.sarc_bakend.shared.catalog.EquipmentReference;
 import com.tidsec.sarc_bakend.shared.catalog.ExternalKey;
+import com.tidsec.sarc_bakend.shared.catalog.EnerlinkPortal;
+import com.tidsec.sarc_bakend.shared.catalog.EnerlinkIdentityMatch;
 import com.tidsec.sarc_bakend.shared.catalog.IdentityMatch;
 import com.tidsec.sarc_bakend.shared.domain.ExternalPlatform;
 
@@ -29,10 +33,43 @@ class EquipmentDirectoryService implements EquipmentDirectory {
 
 	private final EquipmentRepository equipment;
 	private final ExternalIdentityRepository identities;
+	private final EnerlinkPortalIdentityRepository portalIdentities;
 
-	EquipmentDirectoryService(EquipmentRepository equipment, ExternalIdentityRepository identities) {
+	EquipmentDirectoryService(EquipmentRepository equipment, ExternalIdentityRepository identities,
+			EnerlinkPortalIdentityRepository portalIdentities) {
 		this.equipment = equipment;
 		this.identities = identities;
+		this.portalIdentities = portalIdentities;
+	}
+
+	@Override
+	public Map<ExternalKey, EnerlinkIdentityMatch> matchEnerlinkIdentities(EnerlinkPortal portal, Collection<ExternalKey> keys) {
+		if (keys.isEmpty()) return Map.of();
+		java.util.Objects.requireNonNull(portal);
+		Map<String, List<EnerlinkPortalIdentity>> byKey = portalIdentities.findActiveByPortal(portal).stream()
+				.collect(Collectors.groupingBy(i -> new ExternalKey(i.getNormalizedAsset(), i.getNormalizedCharger()).comparable()));
+		Map<UUID, EquipmentReference> references = findByIds(byKey.values().stream().flatMap(List::stream)
+				.map(EnerlinkPortalIdentity::getEquipmentId).distinct().toList());
+		Map<ExternalKey, EnerlinkIdentityMatch> result = new HashMap<>();
+		for (ExternalKey key : keys) {
+			if (!key.isComplete()) {
+				result.put(key, new EnerlinkIdentityMatch(EnerlinkIdentityMatch.Status.INCOMPLETE, null, null));
+				continue;
+			}
+			var matches = byKey.getOrDefault(key.comparable(), List.of());
+			var owners = matches.stream().map(EnerlinkPortalIdentity::getEquipmentId).distinct().toList();
+			if (owners.size() > 1) result.put(key, new EnerlinkIdentityMatch(EnerlinkIdentityMatch.Status.AMBIGUOUS, null, null));
+			else if (matches.isEmpty()) result.put(key, new EnerlinkIdentityMatch(EnerlinkIdentityMatch.Status.NOT_REGISTERED, null, null));
+			else if (matches.getFirst().getState() != EnerlinkPortalIdentity.State.VERIFIED)
+				result.put(key, new EnerlinkIdentityMatch(EnerlinkIdentityMatch.Status.NOT_VERIFIED, null, null));
+			else {
+				var item = matches.getFirst();
+				var reference = references.get(item.getEquipmentId());
+				if (reference == null) throw new IllegalStateException("Asociacion sin equipo");
+				result.put(key, new EnerlinkIdentityMatch(EnerlinkIdentityMatch.Status.UNIQUE, reference, item.getId()));
+			}
+		}
+		return result;
 	}
 
 	@Override

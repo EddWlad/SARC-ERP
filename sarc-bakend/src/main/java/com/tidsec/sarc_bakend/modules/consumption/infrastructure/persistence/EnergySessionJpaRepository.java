@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,11 +23,14 @@ interface EnergySessionJpaRepository extends JpaRepository<EnergySession, UUID>,
 	List<EnergySession> findBySourceAndSourceScopeAndExternalSessionIdIn(SessionSource source, String sourceScope,
 			Collection<String> externalSessionIds);
 
-	@Query("""
-			select s from EnergySession s
-			where s.state = com.tidsec.sarc_bakend.modules.consumption.domain.model.session.SessionState.PENDING_LINK
-			  and s.deletedAt is null
-			  and (:afterId is null or s.id > :afterId)
-			order by s.id""")
+	List<EnergySession> findBySourceAndEquipmentIdAndStartedAt(SessionSource source, UUID equipmentId, Instant startedAt);
+
+	@Query(value = """
+			select s.* from energy_session s
+			where s.state = 'PENDING_LINK' and s.deleted_at is null
+			  and (cast(:afterId as uuid) is null or s.id > cast(:afterId as uuid))
+			  and not exists (select 1 from energy_physical_review r
+			                  where r.session_id = s.id and r.status in ('PENDING','DUPLICATE'))
+			order by s.id""", nativeQuery = true)
 	List<EnergySession> findPendingLink(@Param("afterId") UUID afterId, Pageable pageable);
 }

@@ -3,6 +3,7 @@ package com.tidsec.sarc_bakend.modules.consumption.infrastructure.parser;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -20,6 +21,7 @@ import com.tidsec.sarc_bakend.shared.importing.batch.RowIssue;
 import com.tidsec.sarc_bakend.shared.importing.reading.DateTimeText;
 import com.tidsec.sarc_bakend.shared.importing.reading.HeaderLayout;
 import com.tidsec.sarc_bakend.shared.importing.reading.TabularRow;
+import com.tidsec.sarc_bakend.shared.importing.reading.InvalidValueException;
 import com.tidsec.sarc_bakend.shared.time.OperatingZone;
 
 /**
@@ -144,5 +146,11 @@ class EnerlinkSessionParser extends TabularSessionParser {
 	@Override
 	protected boolean admitsMissingMeasurements() {
 		return true;
+	}
+
+	@Override
+	protected LocalDate declaredStartDate(HeaderLayout layout, TabularRow row) {
+		try { return DateTimeText.parseLocal(layout.value(row, START), FORMATS).toLocalDate(); }
+		catch (InvalidValueException ex) { return null; }
 	}
 }

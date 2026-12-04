@@ -8,12 +8,42 @@ import { ImportConfirmSummary } from '../../../shared/imports/import-confirm-sum
 import { SessionSource } from './consumption';
 
 /** Contrato del backend para importaciones de sesiones (PRD 3.1). */
-export type ImportBatch = ImportBatchResponse;
+export type ImportBatch = ImportBatchResponse & {
+  readonly lineage?: {
+    readonly rootId: string;
+    readonly predecessorId?: string | null;
+    readonly successorId?: string | null;
+    readonly predecessorVersion?: number | null;
+    readonly current: boolean;
+  };
+  readonly protectedPeriod?: {
+    readonly fromInclusive: string;
+    readonly toExclusive: string;
+    readonly state: string;
+    readonly blockedRowCount: number;
+  } | null;
+};
 export type ImportBatchPage = PageResultImportBatchResponse;
-export type ImportRow = ImportRowResponse;
+export type ImportRow = ImportRowResponse & {
+  readonly declaredStartDate?: string | null;
+  readonly protectedPeriod?: boolean;
+};
 export type ImportRowPage = PageResultImportRowResponse;
 export type RowClassification = ImportRow['classification'];
 export type RowOutcome = NonNullable<ImportRow['outcome']>;
+
+export const ENERLINK_PORTALS = [
+  { value: 'AUTOEASTERN', label: 'Autoeastern', hint: '' },
+  { value: 'JAC_ECUADOR', label: 'JAC Ecuador', hint: '' },
+  { value: 'KIA_ECUADOR', label: 'KIA Ecuador', hint: '' },
+] as const;
+
+export function enerlinkPortalLabel(scope: string): string {
+  return (
+    ENERLINK_PORTALS.find((portal) => portal.value === scope)?.label ??
+    (scope === '' ? 'Sin instancia (histórico)' : scope)
+  );
+}
 
 /** Decision sobre filas de la vista previa; un campo omitido no cambia esa decision. */
 export interface RowDecision {
@@ -90,7 +120,10 @@ export function classificationCount(batch: ImportBatch, classification: RowClass
  */
 export function sessionConfirmSummary(batch: ImportBatch): ImportConfirmSummary {
   return {
-    title: 'Confirmar importación de sesiones',
+    title:
+      batch.source === 'ENERLINK'
+        ? `Confirmar importación · ${enerlinkPortalLabel(batch.scope)}`
+        : 'Confirmar importación de sesiones',
     fileName: batch.fileName,
     totalRows: batch.totalRows,
     confirmLabel: 'Confirmar importación',
@@ -172,3 +205,16 @@ export const SOURCE_COLUMNS: Readonly<Record<SessionSource, string>> = {
   WALLBOX: 'Serial number, Charger, Session id, Start, End, Energy (kWh)',
   ENERLINK: 'ID, INICIO, TÉRMINO, ACTIVO, CARGADOR, CONECTOR, ENERGÍA CARGADA (el resto se ignora)',
 };
+
+/** «2026-12-01» pasa a «01/12/2026»: una fecha de calendario no pasa por la zona horaria del navegador. */
+export function formatIsoDate(date: string | null | undefined): string {
+  if (!date) return '—';
+  const [year, month, day] = date.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+/** El último día incluido de un intervalo que termina en una fecha exclusiva: «2026-12-02» termina el «2026-12-01». */
+export function inclusiveEnd(toExclusive: string): string {
+  const [year, month, day] = toExclusive.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
+}

@@ -16,10 +16,19 @@ limit_req_zone $binary_remote_addr zone=sarc_login:10m rate=10r/m;
 log_format sarc '$remote_addr [$time_iso8601] "$request_method $uri" $status $body_bytes_sent "$http_user_agent"';
 
 # Solo la conexión TCP de loopback puede verificar la versión en mantenimiento.
-map $remote_addr $sarc_maintenance_flag {
+map "$remote_addr:$uri" $sarc_maintenance_flag {
+    volatile;
     default /var/lib/sarc/maintenance.flag;
-    127.0.0.1 "";
-    ::1 "";
+    ~^127\.0\.0\.1: "";
+    ~^::1: "";
+    ~:/maintenance\.html$ "";
+}
+
+# Esta pausa no exime loopback: tambien protege un binario anterior durante la recuperacion.
+map "$request_method:$uri" $sarc_energy_write_flag {
+    volatile;
+    default "";
+    ~^(POST|PUT|PATCH|DELETE):/api/v1/energy/(imports|sessions|physical-reviews)(/|$) /var/lib/sarc/energy-write-pause.flag;
 }
 
 server {
@@ -68,13 +77,18 @@ server {
     server_tokens off;
 
     # Mantenimiento: lo activa y lo retira sarc-deploy creando o borrando el archivo indicador.
-    error_page 503 @mantenimiento;
+    # La redireccion interna por URI convierte POST/PUT a GET antes de servir el HTML;
+    # una ubicacion con nombre conservaria el metodo y el archivo estatico responderia 405.
+    error_page 503 /maintenance.html;
     if (-f $sarc_maintenance_flag) {
         return 503;
     }
-    location @mantenimiento {
+    if (-f $sarc_energy_write_flag) {
+        return 503;
+    }
+    location = /maintenance.html {
+        internal;
         root /opt/sarc/maintenance;
-        rewrite ^ /maintenance.html break;
         add_header Cache-Control "no-store" always;
         add_header Retry-After "300" always;
         add_header Strict-Transport-Security "max-age=31536000" always;

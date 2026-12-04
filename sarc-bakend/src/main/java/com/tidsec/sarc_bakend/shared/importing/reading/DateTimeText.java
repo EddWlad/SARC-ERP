@@ -26,13 +26,18 @@ public final class DateTimeText {
 	}
 
 	public static Instant parse(String raw, List<DateTimeFormatter> formats, ZoneId zone) {
+		return parseLocal(raw, formats).atZone(zone).toInstant();
+	}
+
+	/** Extrae el calendario declarado sin asumir ni validar el desplazamiento del encabezado. */
+	public static LocalDateTime parseLocal(String raw, List<DateTimeFormatter> formats) {
 		String text = raw == null ? "" : raw.strip();
 		if (text.isEmpty()) {
 			throw new InvalidValueException("DATE_REQUIRED", "Falta la fecha");
 		}
 		for (DateTimeFormatter format : formats) {
 			try {
-				return LocalDateTime.parse(text, format).atZone(zone).toInstant();
+				return LocalDateTime.parse(text, format);
 			}
 			catch (DateTimeParseException ignored) {
 				// Se prueba el siguiente formato admitido.

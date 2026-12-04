@@ -31,6 +31,8 @@ export interface ImportBatchApi<B, R, C extends string, D> {
   confirm(batch: B): Observable<B>;
   retry(batch: B): Observable<B>;
   discard(batch: B): Observable<B>;
+  canReview?(batch: B): boolean;
+  canConfirm?(batch: B): boolean;
 }
 
 /**
@@ -89,7 +91,10 @@ export abstract class ImportBatchState<
       return error instanceof HttpErrorResponse && error.status === 404;
     });
     this.failed = computed(() => this.batchResult.error() !== undefined && !this.notFound());
-    this.reviewable = computed(() => status() === 'READY');
+    this.reviewable = computed(() => {
+      const batch = this.batch();
+      return batch !== undefined && status() === 'READY' && (api.canReview?.(batch) ?? true);
+    });
 
     // Sin filas hasta que termina de interpretarse el archivo.
     this.rowsResult = httpResource<ImportRowPage<R>>(() => {
@@ -106,7 +111,12 @@ export abstract class ImportBatchState<
     this.rowsLoading = this.rowsResult.isLoading;
     this.rowsFailed = computed(() => this.rowsResult.error() !== undefined);
     this.canConfirm = computed(
-      () => this.reviewable() && this.rowsResult.hasValue() && !this.rowsResult.isLoading(),
+      () =>
+        this.reviewable() &&
+        this.rowsResult.hasValue() &&
+        !this.rowsResult.isLoading() &&
+        this.batch() !== undefined &&
+        (api.canConfirm?.(this.batch()!) ?? true),
     );
     this.batchRetry = retryTransientFailures(this.batchResult, POLL_INTERVAL_MS);
     this.reconnecting = this.batchRetry.retrying;

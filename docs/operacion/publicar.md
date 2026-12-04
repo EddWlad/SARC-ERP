@@ -41,6 +41,19 @@ El resumen de la ejecución indica versión, modo, quién aprobó y el resultado
 
 El registro completo vive en el VPS: `/var/lib/sarc/deploy-history.jsonl` (una línea por intento, con `migrationsApplied`, copia previa y comprobaciones). Si la publicación aplicó migraciones, se abre solo un *issue* `ensayo-restauracion` `pendiente` (cambio crítico): ver `restaurar.md`.
 
+### Publicación de la Feature 014 de Consumo
+
+Esta secuencia se ejecuta solo con candidata, pruebas aisladas y responsable aprobados. Los archivos de prueba permanecen en el entorno aislado.
+
+1. Instalar y validar la configuración de ingreso de la candidata con `sudo nginx -t`; si falla, conservar el mantenimiento general. Activar la pausa independiente con `sudo touch /var/lib/sarc/energy-write-pause.flag`. El archivo debe seguir presente durante reinicios y durante la publicación. La pausa bloquea escrituras de importaciones, sesiones y revisiones físicas de Consumo para Enerlink y Wallbox; las lecturas permanecen disponibles.
+2. Esperar a que terminen o se interrumpan de forma registrada los trabajos en curso. Verificar con una cuenta autorizada que las rutas directas de confirmación, reintento, vinculación y decisión responden 503, que las consultas funcionan y que no aparecen escrituras adicionales después del drenaje. Si no se puede acreditar el bloqueo del ingreso o el binario no lo respeta, mantener el mantenimiento general.
+3. Registrar la captura histórica de solo lectura del [quickstart 014](../../specs/014-consumo-instancias-enerlink/quickstart.md#comparación-de-solo-lectura-antes-y-después): corte, permisos, filtros, sesiones, kWh y lecturas conocidas por equipo y global. Solicitar **Actions → Publicar → Run workflow** con la candidata y `normal`; la aprobación en `production` sigue siendo manual.
+4. Tras `COMPLETADA`, conservar la pausa y repetir la captura con el mismo corte, filtros y permisos. Exigir diferencias de **0 sesiones, 0 kWh y 0 lecturas conocidas**, por equipo y global. Revisar los informes archivados sin emitir nuevos informes como sonda. Una diferencia mantiene la pausa y se investiga.
+5. Antes del primer lote real de cada portal, cotejar cada par ACTIVO–CARGADOR con el equipo físico y la fuente autorizada; registrar evidencia y verificarlo para ese portal. Resolver candidatos ambiguos y revisar las asociaciones ausentes. Una fila pendiente no suma al tablero. Habilitar las escrituras solo cuando se cumplan los controles anteriores.
+6. Procesar el primer lote auténtico de Autoeastern, JAC Ecuador y KIA Ecuador **en serie**. Antes de confirmar, revisar portal, fechas, equipo, conteos y posibles coincidencias. Detener el piloto ante fechas protegidas o asociaciones pendientes inesperadas. Registrar UUID, responsable, corte, decisiones y delta por equipo y global antes de liberar el siguiente.
+
+Para retirar la pausa, tras registrar la autorización operativa y las comprobaciones, usar `sudo rm /var/lib/sarc/energy-write-pause.flag`. Ante un incidente seguir [Recuperar el servicio](recuperar.md#pausa-y-recuperación-de-consumo-feature-014).
+
 ## 4. Códigos de salida y qué hacer
 
 **Producción sin cambios** (códigos 2 y 10–18): nada se instaló ni se detuvo; se puede corregir la causa y repetir.

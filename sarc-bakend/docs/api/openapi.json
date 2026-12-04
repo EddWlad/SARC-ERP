@@ -3257,6 +3257,161 @@
         }
       }
     },
+    "/api/v1/equipment/{equipmentId}/enerlink-portal-identities" : {
+      "get" : {
+        "tags" : [ "enerlink-portal-identity-controller" ],
+        "operationId" : "list_3",
+        "parameters" : [ {
+          "name" : "equipmentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/EnerlinkPortalIdentityResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "enerlink-portal-identity-controller" ],
+        "operationId" : "propose",
+        "parameters" : [ {
+          "name" : "equipmentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Proposal"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnerlinkPortalIdentityResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/equipment/{equipmentId}/enerlink-portal-identities/{id}/verify" : {
+      "post" : {
+        "tags" : [ "enerlink-portal-identity-controller" ],
+        "operationId" : "verify_1",
+        "parameters" : [ {
+          "name" : "equipmentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnerlinkPortalIdentityResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/equipment/{equipmentId}/enerlink-portal-identities/{id}/retire" : {
+      "post" : {
+        "tags" : [ "enerlink-portal-identity-controller" ],
+        "operationId" : "retire",
+        "parameters" : [ {
+          "name" : "equipmentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EnerlinkPortalIdentityResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/equipment/imports" : {
       "get" : {
         "tags" : [ "equipment-import-controller" ],
@@ -3597,6 +3752,80 @@
         }
       }
     },
+    "/api/v1/energy/physical-reviews/{id}/refresh" : {
+      "post" : {
+        "tags" : [ "energy-physical-review-controller" ],
+        "operationId" : "refresh",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/View"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/physical-reviews/{id}/decision" : {
+      "post" : {
+        "tags" : [ "energy-physical-review-controller" ],
+        "operationId" : "decide_4",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/View"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/energy/imports" : {
       "get" : {
         "tags" : [ "energy-import-controller" ],
@@ -3724,6 +3953,43 @@
         }
       }
     },
+    "/api/v1/energy/imports/{id}/portal-preview" : {
+      "post" : {
+        "tags" : [ "energy-import-controller" ],
+        "operationId" : "portalPreview",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PortalPreviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Accepted",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportBatchResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/energy/imports/{id}/discard" : {
       "post" : {
         "tags" : [ "energy-import-controller" ],
@@ -3829,7 +4095,7 @@
     "/api/v1/connector-types" : {
       "get" : {
         "tags" : [ "connector-type-controller" ],
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -6037,7 +6303,7 @@
     "/api/v1/intermittency/reviewed-days" : {
       "get" : {
         "tags" : [ "reviewed-day-controller" ],
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "parameters" : [ {
           "name" : "from",
           "in" : "query",
@@ -6214,7 +6480,7 @@
     "/api/v1/intermittency/pending-rows" : {
       "get" : {
         "tags" : [ "intermittency-pending-row-controller" ],
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "name" : "from",
           "in" : "query",
@@ -6864,7 +7130,7 @@
     "/api/v1/incidents/registry" : {
       "get" : {
         "tags" : [ "incident-registry-controller" ],
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "parameters" : [ {
           "name" : "record",
           "in" : "query",
@@ -7556,10 +7822,89 @@
         }
       }
     },
+    "/api/v1/energy/physical-reviews" : {
+      "get" : {
+        "tags" : [ "energy-physical-review-controller" ],
+        "operationId" : "list_8",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "batchId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/physical-reviews/{id}" : {
+      "get" : {
+        "tags" : [ "energy-physical-review-controller" ],
+        "operationId" : "get_4",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/View"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/energy/imports/{id}" : {
       "get" : {
         "tags" : [ "energy-import-controller" ],
-        "operationId" : "get_4",
+        "operationId" : "get_5",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -7605,6 +7950,13 @@
           }
         }, {
           "name" : "aboveThreshold",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "protected",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -9175,6 +9527,13 @@
             "type" : [ "string", "null" ],
             "format" : "date-time"
           },
+          "declaredStartDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "protectedPeriod" : {
+            "type" : "boolean"
+          },
           "endedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
@@ -9245,7 +9604,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "approved", "classification", "id", "issues", "nonPreferredSource", "reassigned", "requiresApproval", "rowNumber", "test" ]
+        "required" : [ "approved", "classification", "id", "issues", "nonPreferredSource", "protectedPeriod", "reassigned", "requiresApproval", "rowNumber", "test" ]
       },
       "Issue" : {
         "type" : "object",
@@ -12136,6 +12495,99 @@
         },
         "required" : [ "externalId", "platform" ]
       },
+      "Proposal" : {
+        "type" : "object",
+        "properties" : {
+          "portal" : {
+            "type" : "string",
+            "enum" : [ "AUTOEASTERN", "JAC_ECUADOR", "KIA_ECUADOR" ]
+          },
+          "assetName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "chargerName" : {
+            "type" : "string",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "legacyIdentityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "assetName", "chargerName", "portal" ]
+      },
+      "EnerlinkPortalIdentityResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "equipmentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "portal" : {
+            "type" : "string",
+            "enum" : [ "AUTOEASTERN", "JAC_ECUADOR", "KIA_ECUADOR" ]
+          },
+          "assetName" : {
+            "type" : "string"
+          },
+          "chargerName" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "PROPOSED", "VERIFIED", "RETIRED" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "legacyIdentityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "verifiedBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "verifiedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "verificationReason" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "assetName", "chargerName", "createdAt", "equipmentId", "id", "legacyIdentityId", "portal", "state", "updatedAt", "verificationReason", "verifiedAt", "verifiedBy", "version" ]
+      },
+      "Decision" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "reason", "version" ]
+      },
       "EquipmentImportBatchResponse" : {
         "type" : "object",
         "properties" : {
@@ -12396,9 +12848,214 @@
           "awaitingEnergyReview" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "awaitingPhysicalReview" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
-        "required" : [ "awaitingApproval", "awaitingEnergyReview", "linked", "stillPending" ]
+        "required" : [ "awaitingApproval", "awaitingEnergyReview", "awaitingPhysicalReview", "linked", "stillPending" ]
+      },
+      "RefreshRequest" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "version" ]
+      },
+      "Candidate" : {
+        "type" : "object",
+        "properties" : {
+          "sessionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "scope" : {
+            "type" : "string"
+          },
+          "externalSessionId" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "connector" : {
+            "type" : "string"
+          },
+          "endedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "energyKwh" : {
+            "type" : "number"
+          },
+          "eligible" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "connector", "deleted", "eligible", "endedAt", "energyKwh", "externalSessionId", "scope", "sessionId", "state", "version" ]
+      },
+      "View" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "batchId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "rowId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sessionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "scope" : {
+            "type" : "string"
+          },
+          "externalSessionId" : {
+            "type" : "string"
+          },
+          "equipmentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "equipmentName" : {
+            "type" : "string"
+          },
+          "connector" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "energyKwh" : {
+            "type" : "number"
+          },
+          "operation" : {
+            "type" : "string"
+          },
+          "candidates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Candidate"
+            }
+          },
+          "originalSessionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "decidedBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "decidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "batchId", "candidates", "connector", "decidedAt", "decidedBy", "endedAt", "energyKwh", "equipmentId", "equipmentName", "externalSessionId", "id", "operation", "originalSessionId", "reason", "rowId", "scope", "sessionId", "startedAt", "status", "version" ]
+      },
+      "DecisionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "decision" : {
+            "type" : "string",
+            "enum" : [ "DUPLICATE", "DISTINCT" ]
+          },
+          "reason" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "originalSessionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "decision", "reason", "version" ]
+      },
+      "BatchLineage" : {
+        "type" : "object",
+        "properties" : {
+          "rootId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "predecessorId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "successorId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "PORTAL_CHANGED", "LEGACY_CONTINUATION" ]
+          },
+          "predecessorVersion" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "current" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "current", "rootId" ]
+      },
+      "BatchProtection" : {
+        "type" : "object",
+        "properties" : {
+          "fromInclusive" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "toExclusive" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "blockedRowCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "blockedRowCount", "fromInclusive", "state", "toExclusive" ]
       },
       "ImportBatchResponse" : {
         "type" : "object",
@@ -12413,6 +13070,16 @@
           },
           "scope" : {
             "type" : "string"
+          },
+          "scopeLabel" : {
+            "type" : [ "string", "null" ]
+          },
+          "lineage" : {
+            "$ref" : "#/components/schemas/BatchLineage"
+          },
+          "protectedPeriod" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/BatchProtection"
           },
           "origin" : {
             "type" : "string",
@@ -12496,7 +13163,22 @@
             "format" : "int64"
           }
         },
-        "required" : [ "appliedRows", "checksum", "createdAt", "deletedRows", "duplicateRows", "energyReviewRows", "equipmentChangedRows", "fileName", "id", "identicalRows", "invalidRows", "linkableRows", "modifiedRows", "newRows", "origin", "pendingLinkRows", "scope", "source", "status", "totalRows", "version" ]
+        "required" : [ "appliedRows", "checksum", "createdAt", "deletedRows", "duplicateRows", "energyReviewRows", "equipmentChangedRows", "fileName", "id", "identicalRows", "invalidRows", "lineage", "linkableRows", "modifiedRows", "newRows", "origin", "pendingLinkRows", "scope", "source", "status", "totalRows", "version" ]
+      },
+      "PortalPreviewRequest" : {
+        "type" : "object",
+        "properties" : {
+          "scope" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "version" ]
       },
       "PasteImportRequest" : {
         "type" : "object",
@@ -16212,6 +16894,34 @@
           }
         },
         "required" : [ "decidedAt", "decision", "energyKwh", "justification", "sessionRevision", "sessionVersion" ]
+      },
+      "PageResultView" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/View"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ]
       },
       "PageResultImportBatchResponse" : {
         "type" : "object",

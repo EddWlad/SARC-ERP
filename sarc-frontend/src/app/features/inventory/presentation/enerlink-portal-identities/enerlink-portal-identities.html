@@ -1,0 +1,129 @@
+<section aria-labelledby="portal-identities-title">
+  <h3 id="portal-identities-title">Asociaciones Enerlink por portal</h3>
+  <p>
+    Solo una asociación verificada y sin candidatos ambiguos permite vincular nuevas cargas
+    automáticamente.
+  </p>
+  @if (facade.loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando asociaciones" />
+  }
+  @if (facade.failed()) {
+    <p role="alert">
+      No se pudieron cargar las asociaciones.
+      <button matButton type="button" (click)="load()">Reintentar</button>
+    </p>
+  } @else if (!facade.loading() && facade.identities().length === 0) {
+    <p>Este equipo no tiene asociaciones por portal.</p>
+  } @else {
+    <ul>
+      @for (item of facade.identities(); track item.id) {
+        <li>
+          <span
+            ><strong>{{ labels[item.portal] }}</strong> · {{ item.assetName }} /
+            {{ item.chargerName }} · {{ states[item.state] }}
+            @if (item.verifiedAt) {
+              <span> · {{ item.verifiedAt | date: 'short' : '-0500' }} (Ecuador)</span>
+            }
+            @if (item.verifiedBy) {
+              <span> · Autor {{ item.verifiedBy }}</span>
+            }
+            @if (item.verificationReason) {
+              <span> · Evidencia: {{ item.verificationReason }}</span>
+            }
+          </span>
+          @if (editable() && item.state !== 'RETIRED') {
+            <span class="actions">
+              @if (item.state === 'PROPOSED') {
+                <button matButton type="button" (click)="startAction(item, 'verify')">
+                  Verificar
+                </button>
+              }
+              <button matButton type="button" (click)="startAction(item, 'retire')">Retirar</button>
+            </span>
+          }
+        </li>
+      }
+    </ul>
+  }
+  @if (action(); as selected) {
+    <div class="decision">
+      <p>
+        {{ selected.type === 'verify' ? 'Verificar' : 'Retirar' }}
+        {{ labels[selected.item.portal] }} · {{ selected.item.assetName }} /
+        {{ selected.item.chargerName }}
+      </p>
+      <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Motivo o evidencia</mat-label>
+        <textarea
+          matInput
+          rows="2"
+          maxlength="500"
+          [value]="reason()"
+          (input)="reason.set($any($event.target).value)"
+        ></textarea>
+      </mat-form-field>
+      <div class="actions">
+        <button matButton type="button" (click)="action.set(undefined)">Cancelar</button>
+        <button
+          matButton="tonal"
+          type="button"
+          [disabled]="facade.busy() || !reason().trim()"
+          (click)="decide()"
+        >
+          Guardar decisión
+        </button>
+      </div>
+    </div>
+  }
+  @if (editable()) {
+    <h4>Proponer asociación</h4>
+    <div class="fields">
+      <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Portal</mat-label>
+        <mat-select [value]="portal()" (selectionChange)="portal.set($event.value)">
+          <mat-option value="AUTOEASTERN">Autoeastern</mat-option
+          ><mat-option value="JAC_ECUADOR">JAC Ecuador</mat-option
+          ><mat-option value="KIA_ECUADOR">KIA Ecuador</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Evidencia heredada (opcional)</mat-label>
+        <mat-select [value]="legacyId()" (selectionChange)="selectLegacy($event.value)">
+          <mat-option value="">Sin evidencia heredada</mat-option>
+          @for (item of legacy(); track item.id) {
+            @if (item.platform === 'ENERLINK') {
+              <mat-option [value]="item.id">{{ item.scope }} / {{ item.externalId }}</mat-option>
+            }
+          }
+        </mat-select>
+        <mat-hint>La identidad heredada no verifica el portal.</mat-hint>
+      </mat-form-field>
+      <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Activo</mat-label
+        ><input
+          matInput
+          maxlength="100"
+          [value]="asset()"
+          (input)="asset.set($any($event.target).value)"
+        />
+      </mat-form-field>
+      <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Cargador</mat-label
+        ><input
+          matInput
+          maxlength="150"
+          [value]="charger()"
+          (input)="charger.set($any($event.target).value)"
+        />
+      </mat-form-field>
+    </div>
+    <button
+      matButton="tonal"
+      type="button"
+      [disabled]="facade.busy() || !portal() || !asset().trim() || !charger().trim()"
+      (click)="propose()"
+    >
+      Proponer
+    </button>
+  }
+</section>
