@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { form, FormField, maxLength, required, submit } from '@angular/forms/signals';
+import { form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -9,9 +9,22 @@ import { MatSelectModule } from '@angular/material/select';
 
 import { guardUnsavedChanges } from '../../../../shared/ui/unsaved-changes';
 import { MeasurementFacade } from '../../application/measurement-facade';
-import { PERIOD_TYPE_LABELS, PeriodType } from '../../domain/uptime-labels';
+import {
+  blockingDetails,
+  fieldError,
+  ObservedField,
+  readingKey,
+} from '../../domain/observation-fields';
+import { PERIOD_TYPE_LABELS, PeriodType, WEEKLY_LABELS } from '../../domain/uptime-labels';
 
 const text = (value: number | null | undefined) => (value == null ? '' : String(value));
+
+interface CorrectionModel {
+  readonly available: string;
+  readonly occupied: string;
+  readonly fault: string;
+  readonly offline: string;
+}
 
 /** Corrige los valores en una revision nueva; la vigente sigue hasta validar. */
 @Component({
@@ -48,24 +61,63 @@ const text = (value: number | null | undefined) => (value == null ? '' : String(
               Confirmo que el período es la semana exacta
             </mat-checkbox>
           }
-          <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Disponible (min)</mat-label>
-            <input matInput inputmode="decimal" [formField]="correction.available" />
-          </mat-form-field>
-          @if (!reported) {
+          @if (percentOnly) {
+            <p class="wide unreported">
+              Estados: {{ notReported }}. Enerlink solo informó el porcentaje; se conserva el
+              informado.
+            </p>
+          } @else {
             <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Ocupado (min)</mat-label>
-              <input matInput inputmode="decimal" [formField]="correction.occupied" />
+              <mat-label>Disponible (min)</mat-label>
+              <input
+                matInput
+                inputmode="decimal"
+                data-field="availableMinutes"
+                [formField]="correction.available"
+              />
+              @for (error of correction.available().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
+            </mat-form-field>
+            @if (!reported) {
+              <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Ocupado (min)</mat-label>
+                <input
+                  matInput
+                  inputmode="decimal"
+                  data-field="occupiedMinutes"
+                  [formField]="correction.occupied"
+                />
+                @for (error of correction.occupied().errors(); track error.kind) {
+                  <mat-error>{{ error.message }}</mat-error>
+                }
+              </mat-form-field>
+            }
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Con falla (min)</mat-label>
+              <input
+                matInput
+                inputmode="decimal"
+                data-field="faultMinutes"
+                [formField]="correction.fault"
+              />
+              @for (error of correction.fault().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Fuera de línea (min)</mat-label>
+              <input
+                matInput
+                inputmode="decimal"
+                data-field="offlineMinutes"
+                [formField]="correction.offline"
+              />
+              @for (error of correction.offline().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
             </mat-form-field>
           }
-          <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Con falla (min)</mat-label>
-            <input matInput inputmode="decimal" [formField]="correction.fault" />
-          </mat-form-field>
-          <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Fuera de línea (min)</mat-label>
-            <input matInput inputmode="decimal" [formField]="correction.offline" />
-          </mat-form-field>
           <mat-form-field
             floatLabel="always"
             appearance="outline"
@@ -113,6 +165,12 @@ const text = (value: number | null | undefined) => (value == null ? '' : String(
       grid-column: 1 / -1;
     }
 
+    .unreported {
+      margin: 0;
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-medium);
+    }
+
     .form-alert {
       margin-top: var(--sarc-space-2);
     }
@@ -127,6 +185,11 @@ export class CorrectionForm {
   private readonly source = this.facade.detail();
   /** El informe semanal no trae Ocupado: se corrigen los otros tres y el uptime informado se conserva. */
   protected readonly reported = this.source?.uptimeBasis === 'REPORTED_PERCENT';
+  /** «Enerlink solo informó el porcentaje»: los estados siguen «No informado» (FR-145). */
+  protected readonly percentOnly = this.source?.statesReported === false;
+  protected readonly notReported = WEEKLY_LABELS.notReported;
+  /** Lo que impide validar la revisión vigente se señala bajo cada campo (FR-146). */
+  private readonly observed = blockingDetails(this.source?.observationDetails);
   readonly model = signal({
     periodType: (this.source?.periodType ?? 'ROLLING_24H') as PeriodType,
     exactConfirmed: false,
@@ -136,21 +199,46 @@ export class CorrectionForm {
     offline: text(this.source?.offlineMinutes),
     justification: '',
   });
+  /** Corregir cualquier tiempo de la lectura observada permite guardar. */
+  private readonly observedReading = readingKey(this.model());
   readonly correction = form(this.model, (path) => {
-    required(path.available, { message: 'Requerido' });
-    required(path.occupied, { message: 'Requerido', when: () => !this.reported });
-    required(path.fault, { message: 'Requerido' });
-    required(path.offline, { message: 'Requerido' });
+    const states = () => !this.percentOnly;
+    required(path.available, { message: 'Requerido', when: states });
+    required(path.occupied, { message: 'Requerido', when: () => states() && !this.reported });
+    required(path.fault, { message: 'Requerido', when: states });
+    required(path.offline, { message: 'Requerido', when: states });
+    validate(path.available, ({ value }) => this.observedError('availableMinutes', value()));
+    validate(path.occupied, ({ value }) => this.observedError('occupiedMinutes', value()));
+    validate(path.fault, ({ value }) => this.observedError('faultMinutes', value()));
+    validate(path.offline, ({ value }) => this.observedError('offlineMinutes', value()));
     required(path.justification, { message: 'Requerida' });
     maxLength(path.justification, 500, { message: 'Máximo 500 caracteres' });
   });
   protected readonly unsaved = guardUnsavedChanges(() => this.correction().dirty());
   protected readonly nonNumeric = computed(() => {
+    if (this.percentOnly) return false;
     const { available, occupied, fault, offline } = this.model();
     return [available, this.reported ? '0' : occupied, fault, offline].some((value) =>
       Number.isNaN(Number(value)),
     );
   });
+
+  private observedError(field: ObservedField, value: string) {
+    if (this.percentOnly || readingKey(this.model()) !== this.observedReading) return undefined;
+    const message = fieldError(this.observed, field, value);
+    return message ? { kind: 'observed', message } : undefined;
+  }
+
+  /** Sin estados informados no viaja ningún minuto: el servidor conserva solo el porcentaje. */
+  private states(value: CorrectionModel) {
+    if (this.percentOnly) return {};
+    return {
+      availableMinutes: Number(value.available),
+      occupiedMinutes: this.reported ? undefined : Number(value.occupied),
+      faultMinutes: Number(value.fault),
+      offlineMinutes: Number(value.offline),
+    };
+  }
 
   onSubmit(event: Event): void {
     event.preventDefault();
@@ -160,10 +248,7 @@ export class CorrectionForm {
       const saved = await this.facade.correct({
         periodType: value.periodType,
         exactConfirmed: value.exactConfirmed,
-        availableMinutes: Number(value.available),
-        occupiedMinutes: this.reported ? undefined : Number(value.occupied),
-        faultMinutes: Number(value.fault),
-        offlineMinutes: Number(value.offline),
+        ...this.states(value),
         justification: value.justification.trim(),
       });
       if (saved) {

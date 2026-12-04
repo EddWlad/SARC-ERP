@@ -1,11 +1,16 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { GridRowResponse, MeasurementResponse } from '../../../core/api/generated';
+import {
+  GridRowResponse,
+  MeasurementResponse,
+  ObservationDetailResponse,
+} from '../../../core/api/generated';
 import { WeekOption } from '../../../shared/ui/week-select/week-option';
 import { toProblem } from '../../../core/http/problem';
 import { UptimeApi } from '../data-access/uptime-api';
 import { dayEndInstant, dayStartInstant, toOperatingInstant } from '../domain/uptime-time';
+import { blockingDetails, FULL_WEEK_MINUTES } from '../domain/observation-fields';
 import { OBSERVATION_LABELS, PeriodType } from '../domain/uptime-labels';
 
 export interface CapturePeriod {
@@ -25,6 +30,8 @@ export interface MeasurementDraft {
   readonly fault: string;
   readonly offline: string;
   readonly reportedPercent: string;
+  /** Falso: «Enerlink solo informó el porcentaje»; los estados quedan «No informado» (FR-145). */
+  readonly statesReported: boolean;
 }
 
 export interface MeasurementConflict {
@@ -40,6 +47,7 @@ const EMPTY_DRAFT: MeasurementDraft = {
   fault: '',
   offline: '',
   reportedPercent: '',
+  statesReported: true,
 };
 
 /** Estado de la grilla y secuencia de captura. El backend decide; aqui solo se avisa. */
@@ -61,6 +69,11 @@ export class CaptureFacade {
   readonly draft = signal<MeasurementDraft>(EMPTY_DRAFT);
   /** Medicion ya registrada con otros valores: lo digitado solo puede entrar como correccion. */
   readonly conflict = signal<MeasurementConflict | null>(null);
+  /**
+   * Observaciones que impiden validar lo recién guardado, con el campo, lo digitado y lo esperado
+   * (FR-146). Mientras existan, el formulario sigue abierto y lo siguiente se guarda como corrección.
+   */
+  readonly observed = signal<ObservationDetailResponse[]>([]);
   /** Texto del que salio el borrador; se guarda como evidencia del origen BLOCK. */
   private readonly blockText = signal<string | null>(null);
   private readonly currentId = signal<string | null>(null);
@@ -115,11 +128,29 @@ export class CaptureFacade {
     this.draft.set(EMPTY_DRAFT);
     this.blockText.set(null);
     this.conflict.set(null);
+    this.observed.set([]);
     this.error.set('');
   }
 
   updateDraft(patch: Partial<MeasurementDraft>): void {
     this.draft.update((draft) => ({ ...draft, ...patch }));
+  }
+
+  /**
+   * «Semana completa fuera de línea» (FR-142): rellena 0, 0, 0, 10.080 y 0 % solo en el informe
+   * semanal. Los valores quedan editables y se guardan como ingreso manual, igual que lo digitado.
+   */
+  fillFullWeekOffline(): void {
+    if (!this.period()?.weeklyReport) return;
+    this.blockText.set(null);
+    this.updateDraft({
+      available: '0',
+      occupied: '0',
+      fault: '0',
+      offline: String(FULL_WEEK_MINUTES),
+      reportedPercent: '0',
+      statesReported: true,
+    });
   }
 
   /** Rellena el borrador para revisarlo. Si el bloque no se entiende, lo digitado sigue intacto. */
@@ -157,7 +188,11 @@ export class CaptureFacade {
     if (!period || !current) return false;
     const draft = this.draft();
     if (period.weeklyReport) {
-      if (!!draft.periodStart !== !!draft.periodEnd) {
+      if (!draft.statesReported && !draft.reportedPercent.trim()) {
+        this.error.set('Indique el porcentaje que informó Enerlink.');
+        return false;
+      }
+      if (draft.statesReported && !!draft.periodStart !== !!draft.periodEnd) {
         this.error.set('Indique Desde y Hasta del horario real, o deje ambos vacíos.');
         return false;
       }
@@ -178,7 +213,7 @@ export class CaptureFacade {
             ? {
                 captureMode: 'WEEKLY_REPORT' as const,
                 // Sin horario real solo viaja la semana: no se generan horas (FR-127).
-                ...(draft.periodStart
+                ...(draft.statesReported && draft.periodStart
                   ? {
                       periodStart: toOperatingInstant(draft.periodStart),
                       periodEnd: toOperatingInstant(draft.periodEnd),
@@ -194,16 +229,14 @@ export class CaptureFacade {
               }),
           ...(period.referenceWeek ? { referenceWeek: period.referenceWeek } : {}),
           exactConfirmed: false,
-          availableMinutes: Number(draft.available),
-          occupiedMinutes: Number(draft.occupied),
-          faultMinutes: Number(draft.fault),
-          offlineMinutes: Number(draft.offline),
+          ...states(draft, period.weeklyReport === true),
           reportedPercent: draft.reportedPercent ? Number(draft.reportedPercent) : undefined,
           origin: sourceText === null ? 'MANUAL' : 'BLOCK',
           ...(sourceText === null ? {} : { sourceText }),
         }),
       );
       this.markSaved(current.connectorId, saved);
+      if (this.keepOpenIfObserved(saved)) return false;
       this.notice.set(observationNotice(saved));
       if (advance) this.select(this.nextAfter(current.connectorId));
       return true;
@@ -239,15 +272,13 @@ export class CaptureFacade {
           version: conflict.version,
           periodType: period.periodType,
           exactConfirmed: false,
-          availableMinutes: Number(draft.available),
-          occupiedMinutes: Number(draft.occupied),
-          faultMinutes: Number(draft.fault),
-          offlineMinutes: Number(draft.offline),
+          ...states(draft, period.weeklyReport === true),
           reportedPercent: draft.reportedPercent ? Number(draft.reportedPercent) : undefined,
           justification,
         }),
       );
       this.markSaved(current.connectorId, saved);
+      if (this.keepOpenIfObserved(saved)) return false;
       this.conflict.set(null);
       this.notice.set(observationNotice(saved));
       return true;
@@ -262,6 +293,21 @@ export class CaptureFacade {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /**
+   * Lo guardado quedó observado sin poder validarse: se conserva lo digitado, se señalan los campos y
+   * lo siguiente entra como corrección de esa misma medición (FR-146).
+   */
+  private keepOpenIfObserved(saved: MeasurementResponse): boolean {
+    const blocking = blockingDetails(saved.observationDetails);
+    this.observed.set(blocking);
+    if (blocking.length === 0) return false;
+    this.conflict.set({ id: saved.id, version: saved.version });
+    this.error.set(
+      'La medición quedó guardada como observada y no se puede validar. Corrija los campos señalados y guárdela como corrección.',
+    );
+    return true;
   }
 
   private markSaved(connectorId: string, saved: MeasurementResponse): void {
@@ -287,4 +333,15 @@ export class CaptureFacade {
 
 function observationNotice(saved: MeasurementResponse): string {
   return saved.observations.map((code) => OBSERVATION_LABELS[code]).join('. ');
+}
+
+/** Con «Enerlink solo informó el porcentaje» no viaja ningún estado: nunca se completan minutos. */
+function states(draft: MeasurementDraft, weekly: boolean) {
+  if (weekly && !draft.statesReported) return { statesReported: false };
+  return {
+    availableMinutes: Number(draft.available),
+    occupiedMinutes: Number(draft.occupied),
+    faultMinutes: Number(draft.fault),
+    offlineMinutes: Number(draft.offline),
+  };
 }

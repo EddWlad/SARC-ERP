@@ -62,7 +62,9 @@ Ejemplos de US5:
   "referenceWeek": "2026-11-16", "statesReported": false, "reportedPercent": 0, "origin": "MANUAL" }
 ```
 
-Respuesta 201 vigente (`MeasurementResponse`) con `observations[]`. Cada observación incluye ahora `field` y `expected`:
+`statesReported = false` solo se acepta con `WEEKLY_REPORT` sin horario real (`REFERENCE_WEEK`). Una corrección sin `statesReported` conserva lo de la revisión vigente.
+
+Respuesta 201 vigente (`MeasurementResponse`): `observations[]` sigue siendo la lista de códigos, sin cambios para los clientes actuales. Se agregan `statesReported` y `observationDetails[]`, con un elemento por observación que lleva `field` (nulo en las de suma), `entered`, `expected` y `message`. `MeasurementDetailResponse` los entrega solo a roles operativos; `UptimeImportRowResponse` agrega `statesReported`:
 
 ```json
 { "code": "ZERO_PERCENT_WITH_UPTIME_STATES", "validatable": false,

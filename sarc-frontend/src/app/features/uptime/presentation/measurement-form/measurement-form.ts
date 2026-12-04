@@ -1,25 +1,36 @@
 import {
+  afterNextRender,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
-import { form, FormField, maxLength, required, submit } from '@angular/forms/signals';
+import { form, FormField, maxLength, required, submit, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 
 import { guardUnsavedChanges } from '../../../../shared/ui/unsaved-changes';
 import { CaptureFacade } from '../../application/capture-facade';
+import { fieldError, ObservedField, readingKey } from '../../domain/observation-fields';
 
 /** Lectura de un conector. El formulario se reinicia con cada conector de la secuencia. */
 @Component({
   selector: 'sarc-measurement-form',
-  imports: [FormField, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule],
+  imports: [
+    FormField,
+    MatCheckboxModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+  ],
   template: `
     <h2 mat-dialog-title>Registrar medición</h2>
     <form novalidate (submit)="onSubmit($event, false)">
@@ -44,8 +55,25 @@ import { CaptureFacade } from '../../application/capture-facade';
             Interpretar
           </button>
         </div>
+        @if (weekly()) {
+          <div class="weekly-options">
+            <mat-checkbox [checked]="percentOnly()" (change)="onPercentOnly($event.checked)">
+              Enerlink solo informó el porcentaje
+            </mat-checkbox>
+            @if (!percentOnly()) {
+              <button matButton type="button" [disabled]="facade.busy()" (click)="onFullWeek()">
+                Semana completa fuera de línea
+              </button>
+            }
+          </div>
+        }
         <div class="fields">
-          @if (weekly()) {
+          @if (weekly() && percentOnly()) {
+            <p class="unreported wide">
+              Disponible, Ocupado, Con falla y Fuera de línea: <strong>No informado</strong>. No se
+              completan minutos.
+            </p>
+          } @else if (weekly()) {
             <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
               <mat-label>Horario real: Desde (opcional)</mat-label>
               <input
@@ -71,30 +99,78 @@ import { CaptureFacade } from '../../application/capture-facade';
               <input matInput type="date" [formField]="measurement.periodEnd" />
             </mat-form-field>
           }
-          <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Disponible (min)</mat-label>
-            <input matInput inputmode="decimal" [formField]="measurement.available" />
-          </mat-form-field>
-          <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Ocupado (min)</mat-label>
-            <input matInput inputmode="decimal" [formField]="measurement.occupied" />
-          </mat-form-field>
-          <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Con falla (min)</mat-label>
-            <input matInput inputmode="decimal" [formField]="measurement.fault" />
-          </mat-form-field>
-          <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Fuera de línea (min)</mat-label>
-            <input matInput inputmode="decimal" [formField]="measurement.offline" />
-          </mat-form-field>
+          @if (!(weekly() && percentOnly())) {
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Disponible (min)</mat-label>
+              <input
+                matInput
+                inputmode="decimal"
+                data-field="availableMinutes"
+                [formField]="measurement.available"
+              />
+              @for (error of measurement.available().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Ocupado (min)</mat-label>
+              <input
+                matInput
+                inputmode="decimal"
+                data-field="occupiedMinutes"
+                [formField]="measurement.occupied"
+              />
+              @for (error of measurement.occupied().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Con falla (min)</mat-label>
+              <input
+                matInput
+                inputmode="decimal"
+                data-field="faultMinutes"
+                [formField]="measurement.fault"
+              />
+              @for (error of measurement.fault().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Fuera de línea (min)</mat-label>
+              <input
+                matInput
+                inputmode="decimal"
+                data-field="offlineMinutes"
+                [formField]="measurement.offline"
+              />
+              @for (error of measurement.offline().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
+            </mat-form-field>
+          }
           <mat-form-field
             floatLabel="always"
             appearance="outline"
             class="wide"
             subscriptSizing="dynamic"
           >
-            <mat-label>Porcentaje de Enerlink (opcional)</mat-label>
-            <input matInput inputmode="decimal" [formField]="measurement.reportedPercent" />
+            <mat-label>
+              {{
+                weekly() && percentOnly()
+                  ? 'Porcentaje de Enerlink'
+                  : 'Porcentaje de Enerlink (opcional)'
+              }}
+            </mat-label>
+            <input
+              matInput
+              inputmode="decimal"
+              data-field="reportedPercent"
+              [formField]="measurement.reportedPercent"
+            />
+            @for (error of measurement.reportedPercent().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
           </mat-form-field>
         </div>
         @if (nonNumeric()) {
@@ -115,8 +191,15 @@ import { CaptureFacade } from '../../application/capture-facade';
           <p class="note" role="status">Quedó observada: {{ notice }}</p>
         }
         @if (facade.error(); as error) {
-          <div class="form-alert" role="alert">
+          <div class="form-alert" role="alert" tabindex="-1">
             <p>{{ error }}</p>
+            @if (facade.observed().length) {
+              <ul>
+                @for (detail of facade.observed(); track $index) {
+                  <li>{{ detail.message }}</li>
+                }
+              </ul>
+            }
           </div>
         }
       </mat-dialog-content>
@@ -183,6 +266,26 @@ import { CaptureFacade } from '../../application/capture-facade';
       grid-column: 1 / -1;
     }
 
+    .weekly-options {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sarc-space-2) var(--sarc-space-4);
+      margin-top: var(--sarc-space-3);
+    }
+
+    .unreported {
+      margin: 0;
+      font: var(--mat-sys-body-medium);
+      color: var(--mat-sys-on-surface-variant);
+    }
+
+    .form-alert ul {
+      margin: var(--sarc-space-1) 0 0;
+      padding-inline-start: var(--sarc-space-5);
+    }
+
     .justification {
       width: 100%;
       margin-top: var(--sarc-space-3);
@@ -205,12 +308,26 @@ export class MeasurementForm {
     // El informe semanal oficial lleva el horario real solo si Enerlink lo entrego (FR-127).
     required(path.periodStart, { when: () => !this.weekly(), message: 'Indique el inicio real' });
     required(path.periodEnd, { when: () => !this.weekly(), message: 'Indique el fin real' });
-    required(path.available, { message: 'Requerido' });
-    required(path.occupied, { message: 'Requerido' });
-    required(path.fault, { message: 'Requerido' });
-    required(path.offline, { message: 'Requerido' });
+    // Con «Enerlink solo informó el porcentaje» los estados no se piden y el porcentaje sí (FR-145).
+    const states = () => !(this.weekly() && this.percentOnly());
+    required(path.available, { message: 'Requerido', when: states });
+    required(path.occupied, { message: 'Requerido', when: states });
+    required(path.fault, { message: 'Requerido', when: states });
+    required(path.offline, { message: 'Requerido', when: states });
+    required(path.reportedPercent, { message: 'Requerido', when: () => !states() });
+    // Lo que el servidor observó se señala bajo cada campo mientras conserve ese valor (FR-146).
+    validate(path.available, ({ value }) => this.observedError('availableMinutes', value()));
+    validate(path.occupied, ({ value }) => this.observedError('occupiedMinutes', value()));
+    validate(path.fault, ({ value }) => this.observedError('faultMinutes', value()));
+    validate(path.offline, ({ value }) => this.observedError('offlineMinutes', value()));
+    validate(path.reportedPercent, ({ value }) => this.observedError('reportedPercent', value()));
   });
   protected readonly weekly = computed(() => this.facade.period()?.weeklyReport === true);
+  protected readonly percentOnly = computed(() => !this.model().statesReported);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  /** Lectura que el servidor observó; al cambiar cualquier campo se puede volver a guardar. */
+  private readonly observedReading = signal<string | null>(null);
   protected readonly justification = signal({ text: '' });
   protected readonly correction = form(this.justification, (path) => maxLength(path.text, 500));
   protected readonly blockText = signal({ text: '' });
@@ -225,6 +342,39 @@ export class MeasurementForm {
     );
   });
 
+  onPercentOnly(checked: boolean): void {
+    this.model.update((value) => ({ ...value, statesReported: !checked }));
+  }
+
+  /** Rellena la semana completa sin perder lo demás; los valores quedan editables (FR-142). */
+  onFullWeek(): void {
+    this.facade.updateDraft(this.model());
+    this.facade.fillFullWeekOffline();
+  }
+
+  private observedError(field: ObservedField, value: string) {
+    if (readingKey(this.model()) !== this.observedReading()) return undefined;
+    const message = fieldError(this.facade.observed(), field, value);
+    return message ? { kind: 'observed', message } : undefined;
+  }
+
+  /** Tras una observación, el foco va al primer campo señalado o, si no hay, al resumen. */
+  private focusFirstObserved(): void {
+    if (this.facade.observed().length === 0) return;
+    this.observedReading.set(readingKey(this.model()));
+    afterNextRender(
+      () => {
+        const field = this.facade.observed().find((detail) => detail.field)?.field;
+        const root = this.host.nativeElement;
+        const target =
+          (field && root.querySelector<HTMLElement>(`[data-field="${field}"]`)) ||
+          root.querySelector<HTMLElement>('.form-alert');
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   async onParse(): Promise<void> {
     // El borrador de la fachada reinicia el formulario: se le entrega antes lo ya digitado
     // (p. ej. las fechas) para que interpretar el bloque no lo borre.
@@ -238,6 +388,8 @@ export class MeasurementForm {
     if (await this.facade.saveCorrection(this.justification().text.trim())) {
       this.measurement().reset();
       this.dialog.close();
+    } else {
+      this.focusFirstObserved();
     }
   }
 
@@ -254,6 +406,8 @@ export class MeasurementForm {
         if (!advance || !this.facade.current()) this.dialog.close();
         // El boton pulsado se deshabilita al guardar y el foco caeria fuera del dialogo.
         else this.firstField().nativeElement.focus();
+      } else {
+        this.focusFirstObserved();
       }
     });
   }

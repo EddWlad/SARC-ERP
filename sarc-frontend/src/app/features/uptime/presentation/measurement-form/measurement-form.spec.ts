@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { EMPTY } from 'rxjs';
 
+import { ObservationDetailResponse } from '../../../../core/api/generated';
 import { MeasurementForm } from './measurement-form';
 
 describe('MeasurementForm', () => {
@@ -14,6 +15,7 @@ describe('MeasurementForm', () => {
     fault: '',
     offline: '',
     reportedPercent: '',
+    statesReported: true,
   };
 
   function setup(weeklyReport = false) {
@@ -43,7 +45,18 @@ describe('MeasurementForm', () => {
       conflict: signal(false),
       notice: signal(undefined),
       error: signal(undefined),
+      observed: signal<ObservationDetailResponse[]>([]),
       updateDraft: vi.fn(),
+      fillFullWeekOffline: vi.fn(() =>
+        draft.update((value) => ({
+          ...value,
+          available: '0',
+          occupied: '0',
+          fault: '0',
+          offline: '10080',
+          reportedPercent: '0',
+        })),
+      ),
       parseBlock: vi.fn(async () => true),
       save: vi.fn(async () => {
         busy.set(true);
@@ -98,6 +111,92 @@ describe('MeasurementForm', () => {
       expect(text).toContain('Horario real: Desde (opcional)');
       expect(text).toContain('Horario real: Hasta (opcional)');
       expect(text).toContain('Vacío: Horario real no informado');
+      fixture.nativeElement.remove();
+    });
+
+    it('«Enerlink solo informó el porcentaje» oculta los estados y los muestra «No informado»', () => {
+      const { fixture, host } = setup(true);
+      expect(host.querySelector('[data-field="availableMinutes"]')).not.toBeNull();
+      const check = host.querySelector<HTMLInputElement>('mat-checkbox input') as HTMLInputElement;
+
+      check.click();
+      fixture.detectChanges();
+
+      expect(host.querySelector('[data-field="availableMinutes"]')).toBeNull();
+      expect(host.querySelector('input[type="datetime-local"]')).toBeNull();
+      expect(host.textContent).toContain('No informado');
+      fixture.nativeElement.remove();
+    });
+
+    it('«Semana completa fuera de línea» rellena 0, 0, 0, 10.080 y 0 % editables', () => {
+      const { fixture, host } = setup(true);
+      const facade = TestBed.inject<{
+        updateDraft: ReturnType<typeof vi.fn>;
+        fillFullWeekOffline: ReturnType<typeof vi.fn>;
+      }>(MAT_DIALOG_DATA);
+      const full = Array.from(host.querySelectorAll('button')).find((button) =>
+        button.textContent?.includes('Semana completa fuera de línea'),
+      ) as HTMLButtonElement;
+
+      full.click();
+      fixture.detectChanges();
+
+      expect(facade.updateDraft).toHaveBeenCalled();
+      expect(facade.fillFullWeekOffline).toHaveBeenCalled();
+      const value = (field: string) =>
+        host.querySelector<HTMLInputElement>(`[data-field="${field}"]`)?.value;
+      expect(value('availableMinutes')).toBe('0');
+      expect(value('offlineMinutes')).toBe('10080');
+      expect(value('reportedPercent')).toBe('0');
+      expect(host.querySelector<HTMLInputElement>('[data-field="offlineMinutes"]')?.readOnly).toBe(
+        false,
+      );
+      fixture.nativeElement.remove();
+    });
+
+    it('señala bajo el campo lo observado, conserva lo digitado y enfoca el primer error', async () => {
+      const { fixture, host } = setup(true);
+      const facade = TestBed.inject<{
+        save: ReturnType<typeof vi.fn>;
+        observed: ReturnType<typeof signal<ObservationDetailResponse[]>>;
+        error: ReturnType<typeof signal<string | undefined>>;
+      }>(MAT_DIALOG_DATA);
+      facade.save.mockImplementation(async () => {
+        facade.observed.set([
+          {
+            code: 'ZERO_PERCENT_WITH_UPTIME_STATES',
+            validatable: false,
+            field: 'availableMinutes',
+            entered: '1296',
+            expected: '0',
+            message: 'Con 0 % informado, Disponible debería ser 0 h; se digitó 21,6 h',
+          },
+        ]);
+        facade.error.set('La medición quedó guardada como observada y no se puede validar.');
+        return false;
+      });
+      const save = Array.from(host.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Guardar',
+      ) as HTMLButtonElement;
+
+      save.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        const available = host.querySelector<HTMLInputElement>('[data-field="availableMinutes"]');
+        expect(available?.value).toBe('1296');
+        expect(host.querySelector('mat-error')?.textContent).toContain(
+          'Disponible debería ser 0 h',
+        );
+        expect(host.querySelector('[role="alert"]')?.textContent).toContain('observada');
+        expect(document.activeElement).toBe(available);
+      });
+
+      // Corregir otro campo (el porcentaje) también habilita guardar de nuevo.
+      const percent = host.querySelector<HTMLInputElement>('[data-field="reportedPercent"]')!;
+      percent.value = '98';
+      percent.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(host.querySelector('mat-error')).toBeNull();
       fixture.nativeElement.remove();
     });
 

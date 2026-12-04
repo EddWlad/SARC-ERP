@@ -10,7 +10,9 @@ export type ObservationCode =
   | 'SUM_ZERO'
   | 'PERCENT_OUT_OF_RANGE'
   | 'DURATION_INVALID'
-  | 'WINDOW_DURATION_MISMATCH';
+  | 'WINDOW_DURATION_MISMATCH'
+  | 'ZERO_PERCENT_WITH_UPTIME_STATES'
+  | 'FULL_OFFLINE_WITH_PERCENT';
 
 export const PERIOD_TYPE_LABELS: Readonly<Record<PeriodType, string>> = {
   ROLLING_24H: 'Últimas 24 horas (provisional)',
@@ -47,6 +49,8 @@ export const OBSERVATION_LABELS: Readonly<Record<ObservationCode, string>> = {
   PERCENT_OUT_OF_RANGE: 'El porcentaje está fuera de 0 a 100',
   DURATION_INVALID: 'La duración no se puede expresar en minutos enteros',
   WINDOW_DURATION_MISMATCH: 'La ventana no coincide con su duración nominal',
+  ZERO_PERCENT_WITH_UPTIME_STATES: 'Con 0 % informado, Disponible y Ocupado deberían ser 0 h',
+  FULL_OFFLINE_WITH_PERCENT: 'Con toda la semana fuera de línea, el porcentaje debería ser 0 %',
 };
 
 export const TEMPORAL_PRECISION_LABELS = {
