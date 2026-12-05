@@ -219,7 +219,7 @@ class TicketAggregateTest {
 	void onlyTheFourManualEventTypesAreRegisteredByTheAnalyst() {
 		assertThat(Arrays.stream(EventType.values()).filter(EventType::isManual)).containsExactlyInAnyOrder(
 				EventType.VALIDATION, EventType.CORRECTIVE_ACTION, EventType.ESCALATED, EventType.OBSERVATION);
-		assertThat(EventType.values()).hasSize(18);
+		assertThat(EventType.values()).hasSize(20);
 	}
 
 	@Test

@@ -104,7 +104,8 @@ public class UptimeReportService {
 				withGaps(view.trend()), weeks(view.officialUnits()), known?view.coverage():null,
 				UptimeCalculator.exclusions(view.units(), false), view.pendingLink(),view.selection(),reference?view.referenceReport():null,
                 reference?UptimeCalculator.ranking(view.referenceUnits()):List.of(),reference?UptimeCalculator.referenceEquipment(view.referenceUnits(),view.selection().referenceWeek()):List.of(),
-                reference?UptimeCalculator.exclusions(view.referenceUnits(),false):List.of(),reference?view.referencePendingLink():0,view.temporalReconciliationCount());
+                reference?UptimeCalculator.exclusions(view.referenceUnits(),false):List.of(),reference?view.referencePendingLink():0,view.temporalReconciliationCount(),
+                view.weeklyOfficial());
 	}
 
 	private static UptimeReport.Section section(List<Unit> units, UptimeCalculator.Kpis kpis) {
@@ -193,7 +194,7 @@ public class UptimeReportService {
 	}
 
 	private static String label(PeriodType type) {
-		return type.isExact() ? "Semanas oficiales" : "Ventana provisional";
+		return type.isExact() ? "Semanas oficiales" : "Ventana de captura";
 	}
 
 	private static String equipmentName(UptimeView view, UptimeFilter filter) {

@@ -2,13 +2,16 @@ package com.tidsec.sarc_bakend.modules.uptime.application.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.MeasurementPeriod;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.PeriodType;
+import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.TemporalPrecision;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -33,6 +36,7 @@ import com.tidsec.sarc_bakend.modules.uptime.domain.policy.MeasurementRules;
 import com.tidsec.sarc_bakend.modules.uptime.domain.policy.PeriodRules;
 import com.tidsec.sarc_bakend.modules.uptime.domain.policy.UptimeScope;
 import com.tidsec.sarc_bakend.modules.uptime.domain.repository.MeasurementRepository;
+import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.RecognitionTrigger;
 import com.tidsec.sarc_bakend.shared.audit.AuditTrail;
 import com.tidsec.sarc_bakend.shared.catalog.ConnectorDirectory;
 import com.tidsec.sarc_bakend.shared.catalog.ConnectorQuery;
@@ -60,10 +64,12 @@ public class MeasurementService {
 	private final Clock clock;
 	private final TransactionTemplate transactions;
 	private final MeasurementBlockParser blockParser;
+	private final WeeklyRecognitionLedger recognition;
 
 	MeasurementService(MeasurementRepository measurements, ConnectorDirectory connectors, AuditTrail audit,
 			CurrentActor actor, OperatingZone zone, Clock clock, TransactionTemplate transactions,
-			MeasurementBlockParser blockParser) {
+			MeasurementBlockParser blockParser, WeeklyRecognitionLedger recognition) {
+		this.recognition = recognition;
 		this.measurements = measurements;
 		this.connectors = connectors;
 		this.audit = audit;
@@ -106,6 +112,7 @@ public class MeasurementService {
 		measurements.saveRevision(revision);
 		audit.record("UPTIME_MEASUREMENT_CORRECTED", "UPTIME_MEASUREMENT", id,
 				Map.of("previous", summary(latest), "current", summary(revision)));
+		recognition.record(measurement, revision, RecognitionTrigger.CORRECTION);
 		return new MeasurementView(measurement, revision);
 	}
 
@@ -119,6 +126,9 @@ public class MeasurementService {
 					command.justification(), MeasurementOrigin.MANUAL, null, null, latest.getEquipmentLabel(),
 					latest.getEquipmentCode(), latest.getConnectorTypeLabel(), confirmedBy, confirmedAt, author, now,
 					UptimeBasis.STATES);
+		}
+		if (!statesReported(command, latest)) {
+			return percentOnlyCorrection(command, measurement, latest, confirmedBy, confirmedAt, author, now);
 		}
 		// Un informe semanal sin Ocupado se corrige igual: sin Ocupado sigue valiendo el uptime informado.
 		UptimeBasis basis = latest.getUptimeBasis() == UptimeBasis.REPORTED_PERCENT && command.occupiedMinutes() == null
@@ -139,6 +149,31 @@ public class MeasurementService {
 						command.offlineMinutes(), reported, null),
 				latest.getEquipmentLabel(), latest.getEquipmentCode(), latest.getConnectorTypeLabel(), confirmedBy,
 				confirmedAt, author, now, assessment.basis());
+	}
+
+	/** Sin indicarlo, una lectura de solo porcentaje lo sigue siendo mientras no se digiten estados (FR-145). */
+	private static boolean statesReported(CorrectMeasurementCommand command, MeasurementRevision latest) {
+		if (command.statesReported() != null) {
+			return command.statesReported();
+		}
+		return latest.isStatesReported() || !command.noStates();
+	}
+
+	private RevisionData percentOnlyCorrection(CorrectMeasurementCommand command, Measurement measurement,
+			MeasurementRevision latest, UUID confirmedBy, Instant confirmedAt, UUID author, Instant now) {
+		BigDecimal reported = command.reportedPercent() == null ? latest.getReportedPercent() : command.reportedPercent();
+		if (!command.noStates() || reported == null
+				|| measurement.getTemporalPrecision() != TemporalPrecision.REFERENCE_WEEK) {
+			throw new BusinessRuleException("UPTIME_STATES_NOT_REPORTED_INVALID",
+					"Sin estados informados, registra solo el porcentaje del informe semanal, sin horario real.");
+		}
+		MeasurementRules.Assessment assessment = MeasurementRules.assess(
+				MeasurementRules.Values.percentOnly(reported), measurement.getPeriod(), command.periodType());
+		return new RevisionData(ReadingClass.MEASURED, command.periodType(), null, null, null, null, reported,
+				assessment.observations(), command.justification(), MeasurementOrigin.MANUAL, null,
+				sourceValues(null, null, null, null, reported, null), latest.getEquipmentLabel(),
+				latest.getEquipmentCode(), latest.getConnectorTypeLabel(), confirmedBy, confirmedAt, author, now,
+				UptimeBasis.REPORTED_PERCENT, false);
 	}
 
 	private static void requireAllMinutes(CorrectMeasurementCommand command, UptimeBasis basis) {
@@ -209,8 +244,8 @@ public class MeasurementService {
 		capturePeriod(command).validate(command.periodType(),command.exactConfirmed(),now);
 		MeasurableConnector connector = measurable(command.connectorId());
 		RevisionData data = revisionData(command, connector, now);
-		return measurements.findByIdentity(command.connectorId(), command.source(), command.periodStart(),
-				command.periodEnd()).map(existing -> compare(existing, data, command.referenceWeek()))
+		return measurements.findByIdentity(command.connectorId(), command.source(), capturePeriod(command))
+				.map(existing -> compare(existing, data, command.referenceWeek()))
 				.orElseGet(() -> create(command, connector, data));
 	}
 
@@ -218,7 +253,7 @@ public class MeasurementService {
 		MeasurableConnector connector = measurable(command.connectorId());
 		RevisionData data = revisionData(command, connector, clock.instant());
 		Measurement existing = measurements.findByIdentity(command.connectorId(), command.source(),
-				command.periodStart(), command.periodEnd()).orElseThrow(() -> new ConflictException(
+				capturePeriod(command)).orElseThrow(() -> new ConflictException(
 						"DATA_INTEGRITY_VIOLATION", "La medición no se pudo registrar."));
 		return compare(existing, data, command.referenceWeek());
 	}
@@ -264,16 +299,39 @@ public class MeasurementService {
 	}
 
     private MeasurementPeriod capturePeriod(RegisterMeasurementCommand command) {
+        if (command.weeklyReport()) return weeklyPeriod(command);
         if (command.periodType() == PeriodType.ROLLING_7D && command.referenceWeek() == null)
             throw new BusinessRuleException("UPTIME_REFERENCE_REQUIRED","Indica la semana de referencia del informe.");
         return MeasurementPeriod.known(command.periodStart(),command.periodEnd(),zone.zone().getId(),command.referenceWeek());
     }
 
+	/**
+	 * Informe semanal oficial (FR-127): la semana va de lunes a domingo y ya esta cerrada. Con horario real se guarda el
+	 * rango con su semana; sin el, solo la semana, y no se generan horas.
+	 */
+	private MeasurementPeriod weeklyPeriod(RegisterMeasurementCommand command) {
+		LocalDate week = command.referenceWeek();
+		if (week == null || week.getDayOfWeek() != DayOfWeek.MONDAY) {
+			throw new BusinessRuleException("UPTIME_WEEK_NOT_ALIGNED", "La semana del informe debe comenzar en lunes.");
+		}
+		if (week.plusWeeks(1).isAfter(LocalDate.now(clock.withZone(zone.zone())))) {
+			throw new BusinessRuleException("UPTIME_WEEK_NOT_CLOSED",
+					"Esa semana aún no termina: registre el informe cuando haya cerrado.");
+		}
+		if (command.periodStart() == null) {
+			return MeasurementPeriod.reference(week, zone.zone().getId());
+		}
+		return MeasurementPeriod.known(command.periodStart(), command.periodEnd(), zone.zone().getId(), week);
+	}
+
 	private RevisionData revisionData(RegisterMeasurementCommand command, MeasurableConnector connector, Instant now) {
-		MeasurementRules.Assessment assessment = MeasurementRules.assess(
-				new MeasurementRules.Values(command.availableMinutes(), command.occupiedMinutes(),
-						command.faultMinutes(), command.offlineMinutes(), command.reportedPercent()),
-				capturePeriod(command), command.periodType());
+		requireStatesNotReportedValid(command);
+		MeasurementRules.Values values = command.statesReported()
+				? new MeasurementRules.Values(command.availableMinutes(), command.occupiedMinutes(),
+						command.faultMinutes(), command.offlineMinutes(), command.reportedPercent())
+				: MeasurementRules.Values.percentOnly(command.reportedPercent());
+		MeasurementRules.Assessment assessment = MeasurementRules.assess(values, capturePeriod(command),
+				command.periodType());
 		UUID author = actor.id().orElse(null);
 		return new RevisionData(ReadingClass.MEASURED, command.periodType(), assessment.available(),
 				assessment.occupied(), assessment.fault(), assessment.offline(), command.reportedPercent(),
@@ -282,19 +340,41 @@ public class MeasurementService {
 						command.offlineMinutes(), command.reportedPercent(), command.sourceText()),
 				connector.equipmentName(), connector.assignedCode(), connector.connectorTypeName(),
 				command.exactConfirmed() ? author : null, command.exactConfirmed() ? now : null, author, now,
-				UptimeBasis.STATES);
+				assessment.basis(), command.statesReported());
+	}
+
+	/**
+	 * «Enerlink solo informó el porcentaje» (FR-145): solo en el informe semanal sin horario real, con el porcentaje y
+	 * sin ningun estado. Nunca se completan minutos desconocidos.
+	 */
+	private static void requireStatesNotReportedValid(RegisterMeasurementCommand command) {
+		if (command.statesReported()) {
+			return;
+		}
+		boolean anyState = command.availableMinutes() != null || command.occupiedMinutes() != null
+				|| command.faultMinutes() != null || command.offlineMinutes() != null;
+		if (!command.weeklyReport() || command.periodStart() != null || command.reportedPercent() == null || anyState) {
+			throw new BusinessRuleException("UPTIME_STATES_NOT_REPORTED_INVALID",
+					"Sin estados informados, registra solo el porcentaje del informe semanal, sin horario real.");
+		}
 	}
 
 	/** Conserva lo digitado tal como llego, tambien en captura manual. */
 	private static Map<String, Object> sourceValues(BigDecimal available, BigDecimal occupied, BigDecimal fault,
 			BigDecimal offline, BigDecimal reportedPercent, String sourceText) {
 		Map<String, Object> values = new HashMap<>();
-		values.put("availableMinutes", available.toPlainString());
+		if (available != null) {
+			values.put("availableMinutes", available.toPlainString());
+		}
 		if (occupied != null) {
 			values.put("occupiedMinutes", occupied.toPlainString());
 		}
-		values.put("faultMinutes", fault.toPlainString());
-		values.put("offlineMinutes", offline.toPlainString());
+		if (fault != null) {
+			values.put("faultMinutes", fault.toPlainString());
+		}
+		if (offline != null) {
+			values.put("offlineMinutes", offline.toPlainString());
+		}
 		if (reportedPercent != null) {
 			values.put("reportedPercent", reportedPercent.toPlainString());
 		}

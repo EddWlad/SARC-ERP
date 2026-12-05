@@ -8,6 +8,7 @@ import {
   typeInto,
 } from '../../testing/dialog-fixtures';
 import { HandoverDialog } from './handover-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 const people = [
   { id: 'u1', name: 'Ana Analista' },
@@ -102,4 +103,13 @@ describe('HandoverDialog', () => {
       (harness.element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled,
     ).toBe(true);
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const harness = await openDialog(HandoverDialog, data('handover'));
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

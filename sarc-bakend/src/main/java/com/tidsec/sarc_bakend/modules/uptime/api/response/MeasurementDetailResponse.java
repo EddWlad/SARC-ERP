@@ -35,7 +35,8 @@ public record MeasurementDetailResponse(UUID id, long version, UUID connectorId,
 		@Schema(nullable = true) String reportedPercent, @Schema(nullable = true) String justification,
 		@Schema(nullable = true) Boolean excluded, @Schema(nullable = true) Integer effectiveRevision,
 		UptimeBasis uptimeBasis, TemporalPrecision temporalPrecision,
-        @Schema(nullable=true) LocalDate referenceWeek) {
+        @Schema(nullable=true) LocalDate referenceWeek, boolean statesReported,
+		@Schema(nullable = true) List<ObservationDetailResponse> observationDetails) {
 
 	public record FactLabel(String equipmentName, @Schema(nullable = true) String assignedCode, String connectorType) {
 	}
@@ -58,6 +59,7 @@ public record MeasurementDetailResponse(UUID id, long version, UUID connectorId,
 				operational && revision.getReportedPercent() != null
 						? revision.getReportedPercent().stripTrailingZeros().toPlainString() : null,
 				operational ? revision.getJustification() : null, operational ? measurement.isExcluded() : null,
-				operational ? measurement.getEffectiveRevision() : null, revision.getUptimeBasis(), measurement.getTemporalPrecision(), measurement.getReferenceWeek());
+				operational ? measurement.getEffectiveRevision() : null, revision.getUptimeBasis(), measurement.getTemporalPrecision(), measurement.getReferenceWeek(),
+				revision.isStatesReported(), operational ? ObservationDetailResponse.of(measurement, revision) : null);
 	}
 }

@@ -10,6 +10,7 @@ import { SessionStore } from '../../../../core/auth/session-store';
 import { Notifier } from '../../../../core/notifications/notifier';
 import { TicketCreateFacade } from '../../application/ticket-create-facade';
 import { operatingInstant, TicketCreateDialog } from './ticket-create-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 const BASE = '/api/v1/incidents';
 
@@ -66,6 +67,12 @@ describe('TicketCreateDialog', () => {
 
   afterEach(() => http.verify());
 
+  /** Elige «Abrir ticket» o «Sin ticket» con un clic en su opción. */
+  function pick(choice: 'TICKET' | 'TICKETLESS'): void {
+    (root().querySelector(`mat-radio-button[value="${choice}"] input`) as HTMLInputElement).click();
+    fixture.detectChanges();
+  }
+
   async function chooseEquipment(open: unknown[] = []): Promise<void> {
     const choosing = facade.selectAsset(STATION);
     http.expectOne((r) => r.url === `${BASE}/tickets/open-matches`).flush(open);
@@ -73,13 +80,40 @@ describe('TicketCreateDialog', () => {
     fixture.detectChanges();
   }
 
-  it('muestra solo los tres datos y las acciones, con «Crear ticket» a la derecha de «Cancelar»', () => {
+  it('muestra solo los tres datos y las acciones, con «Guardar» a la derecha de «Cancelar»', () => {
+    expect(root().querySelector('h2')?.textContent).toContain('Registrar incidencia');
     expect(root().querySelector('sarc-element-picker')).not.toBeNull();
     expect(root().textContent).toContain('Tipo de incidencia');
     expect(root().textContent).toContain('Descripción breve');
     expect(root().querySelector('#more-data')).toBeNull();
     const buttons = Array.from(root().querySelectorAll('mat-dialog-actions button'));
-    expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Cancelar', 'Crear ticket']);
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Cancelar', 'Guardar']);
+  });
+
+  it('no preselecciona ninguna opción y «Guardar» queda deshabilitado hasta elegir', () => {
+    const radios = Array.from(
+      root().querySelectorAll('mat-radio-button input'),
+    ) as HTMLInputElement[];
+    expect(radios.map((radio) => radio.checked)).toEqual([false, false]);
+    expect(root().textContent).toContain('Abrir ticket');
+    expect(root().textContent).toContain('Sin ticket');
+    expect((root().querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    pick('TICKET');
+    expect((root().querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+    expect(root().querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Crear ticket');
+  });
+
+  it('enviar sin elegir muestra el error de la elección y no llama al servidor', async () => {
+    (root().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    http.expectNone({ method: 'POST' });
+    expect(root().textContent).toContain('Elija si abre un ticket o la registra sin ticket');
   });
 
   it('«Más datos» despliega origen, prioridad, T0 y la evidencia inicial opcional', () => {
@@ -113,7 +147,8 @@ describe('TicketCreateDialog', () => {
     ]);
     const duplicate = root().querySelector('.duplicate') as HTMLElement;
     expect(duplicate.textContent).toContain('TICKET-9001');
-    expect(duplicate.textContent).toContain('Agregar seguimiento al ticket');
+    expect(duplicate.textContent).toContain('Agregar seguimiento a ese caso');
+    pick('TICKET');
     const create = root().querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(create.disabled).toBe(true);
 
@@ -125,6 +160,7 @@ describe('TicketCreateDialog', () => {
 
   it('sin tickets abiertos no hay aviso y se puede crear', async () => {
     await chooseEquipment([]);
+    pick('TICKET');
     expect(root().querySelector('.duplicate')).toBeNull();
     expect((root().querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(
       false,
@@ -141,6 +177,7 @@ describe('TicketCreateDialog', () => {
     };
     component.model.update((value) => ({
       ...value,
+      choice: 'TICKET',
       incidentType: 'DISCONNECTION',
       description: 'Sin comunicación',
     }));
@@ -246,7 +283,7 @@ describe('TicketCreateDialog', () => {
       await vi.waitFor(() => expect(facade.hasMatches()).toBe(true));
       fixture.detectChanges();
       expect(root().querySelector('.duplicate')?.textContent).toContain(
-        'El servicio de chatbot ya tiene tickets abiertos',
+        'El servicio de chatbot ya tiene casos abiertos',
       );
     });
 
@@ -254,7 +291,11 @@ describe('TicketCreateDialog', () => {
       await switchTo('CHATBOT_SERVICE');
       const router = TestBed.inject(Router);
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-      component().model.update((value) => ({ ...value, description: 'Chatbot caído' }));
+      component().model.update((value) => ({
+        ...value,
+        choice: 'TICKET',
+        description: 'Chatbot caído',
+      }));
       fixture.detectChanges();
 
       (root().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
@@ -274,6 +315,123 @@ describe('TicketCreateDialog', () => {
     });
   });
 
+  describe('sin ticket', () => {
+    interface Model {
+      model: {
+        update(fn: (v: Record<string, string>) => Record<string, string>): void;
+        (): Record<string, string>;
+      };
+    }
+    const component = () => fixture.componentInstance as unknown as Model;
+
+    function fill(values: Record<string, string>): void {
+      component().model.update((value) => ({ ...value, ...values }));
+      fixture.detectChanges();
+    }
+
+    function field(label: string): HTMLElement | undefined {
+      return Array.from(root().querySelectorAll('mat-form-field')).find((f) =>
+        f.querySelector('mat-label')?.textContent?.includes(label),
+      ) as HTMLElement | undefined;
+    }
+
+    it('«Sin ticket» usa el mismo formulario que un ticket, con prioridad y T0', async () => {
+      await chooseEquipment();
+      pick('TICKETLESS');
+
+      expect(field('Hora del aviso')).toBeUndefined();
+      expect(field('Resultado')).toBeUndefined();
+      (root().querySelector('.more-toggle') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(field('Prioridad')).toBeDefined();
+      expect(field('Hora de detección')).toBeDefined();
+      expect(root().querySelector('button[type="submit"]')?.textContent?.trim()).toBe(
+        'Registrar sin ticket',
+      );
+    });
+
+    it('registra sin ticket por el mismo envío, con withTicket falso, y abre el detalle del caso', async () => {
+      await chooseEquipment();
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      pick('TICKETLESS');
+      fill({
+        incidentType: 'CONNECTOR_STUCK',
+        description: 'Reinicio remoto desde la app',
+        reportOrigin: 'CHATBOT',
+      });
+      await fixture.whenStable();
+
+      (root().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      const request = http.expectOne({ url: `${BASE}/tickets`, method: 'POST' });
+      expect(request.request.body).toMatchObject({
+        elementClass: 'EQUIPMENT',
+        equipmentId: 'eq-1',
+        incidentType: 'CONNECTOR_STUCK',
+        reportOrigin: 'CHATBOT',
+        withTicket: false,
+      });
+      request.flush({ summary: { id: 'inc-1', code: 'Sin ticket · ABCDEF12', withTicket: false } });
+      await vi.waitFor(() =>
+        expect(navigate).toHaveBeenCalledWith(['/incidencias/tickets', 'inc-1']),
+      );
+      expect(close).toHaveBeenCalledWith('inc-1');
+    });
+
+    it('«Abrir ticket» envía withTicket verdadero', async () => {
+      await chooseEquipment();
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      pick('TICKET');
+      fill({ incidentType: 'DISCONNECTION', description: 'Sin comunicación' });
+      await fixture.whenStable();
+
+      (root().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      const request = http.expectOne({ url: `${BASE}/tickets`, method: 'POST' });
+      expect(request.request.body).toMatchObject({ withTicket: true });
+      request.flush({ summary: { id: 'new-id', code: 'TICKET-9001' } });
+    });
+
+    it('con un caso abierto del mismo equipo avisa y pide un motivo para registrar otro', async () => {
+      await chooseEquipment([
+        {
+          id: 't1',
+          code: 'Sin ticket · ABCDEF12',
+          incidentTypeLabel: 'Desconexión',
+          priority: 'HIGH',
+        },
+      ]);
+      pick('TICKETLESS');
+
+      expect(root().querySelector('.duplicate')?.textContent).toContain('Sin ticket · ABCDEF12');
+      (root().querySelector('.duplicate mat-checkbox input') as HTMLInputElement).click();
+      fixture.detectChanges();
+      expect(root().textContent).toContain('Registrar de todos modos');
+      expect(root().textContent).toContain('Motivo para registrar otro caso');
+    });
+
+    it('un error del servidor no reinicia el formulario', async () => {
+      await chooseEquipment();
+      pick('TICKETLESS');
+      fill({ incidentType: 'CONNECTOR_STUCK', description: 'Conector no se liberaba' });
+      await fixture.whenStable();
+      (root().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      http
+        .expectOne({ url: `${BASE}/tickets`, method: 'POST' })
+        .flush(
+          { code: 'VALIDATION_FAILED', detail: 'La descripción es demasiado larga' },
+          { status: 422, statusText: 'Unprocessable Entity' },
+        );
+      await vi.waitFor(() => expect(facade.error()).toContain('demasiado larga'));
+      fixture.detectChanges();
+
+      expect(component().model()['description']).toBe('Conector no se liberaba');
+      expect(root().textContent).toContain('La descripción es demasiado larga');
+    });
+  });
+
   it('si la numeracion no esta configurada lo explica y ofrece el enlace solo a quien puede configurarla', async () => {
     await chooseEquipment();
     facade.numberingBlock.set('NOT_CONFIGURED');
@@ -281,4 +439,16 @@ describe('TicketCreateDialog', () => {
     expect(root().textContent).toContain('Todavía no se configuró el número inicial');
     expect(root().querySelector('a[href*="numeracion"]')).not.toBeNull();
   });
+
+  it('sin violaciones de axe, con «Sin ticket» elegido y tras un envío vacío (FR-163)', async () => {
+    expect(await axeViolations(root())).toEqual([]);
+
+    pick('TICKETLESS');
+    const actions = Array.from(root().querySelectorAll('mat-dialog-actions button'));
+    (actions.at(-1) as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(await axeViolations(root())).toEqual([]);
+  }, 30_000);
 });

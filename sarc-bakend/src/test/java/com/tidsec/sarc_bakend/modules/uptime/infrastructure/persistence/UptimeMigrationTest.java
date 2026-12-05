@@ -196,7 +196,9 @@ class UptimeMigrationTest {
             assertThat(legacy.queryForObject("SELECT reference_week FROM upt_measurement WHERE id=?",java.time.LocalDate.class,measurement)).isNull();
             assertThat(legacy.queryForMap("SELECT latest_revision,effective_revision,excluded,version FROM upt_measurement WHERE id=?",measurement))
                 .containsEntry("latest_revision",2).containsEntry("effective_revision",1).containsEntry("excluded",true).containsEntry("version",7L);
-            assertThat(legacy.queryForList("SELECT row_to_json(x)::text FROM upt_measurement_revision x ORDER BY revision",String.class)).isEqualTo(before);
+            // V025 (feature 012) agrega states_reported con TRUE en toda fila previa: el resto de la fila no cambia.
+            assertThat(legacy.queryForList("SELECT row_to_json(x)::text FROM upt_measurement_revision x ORDER BY revision",String.class)
+                .stream().map(row->row.replace(",\"states_reported\":true}","}")).toList()).isEqualTo(before);
             assertThat(legacy.queryForObject("SELECT row_to_json(x)::text FROM report_issued x WHERE id=?",String.class,report)).isEqualTo(archiveBefore);
             // Candidatos fuera de claves canonicas, sin elegir ni borrar un ganador.
             legacy.update("""

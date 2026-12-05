@@ -28,7 +28,8 @@ public record UptimeImportRowResponse(UUID id, UUID batchId, int rowNumber,
 		@Schema(nullable = true) String reportedPercent, UptimeRowClassification classification, List<RowIssue> issues,
 		List<Observation> observations, boolean approved, @Schema(nullable = true) String justification,
 		@Schema(nullable = true) UUID existingMeasurementId, @Schema(nullable = true) UptimeRowOutcome outcome,
-		@Schema(nullable = true) UUID appliedMeasurementId, long version, TemporalPrecision temporalPrecision, @Schema(nullable=true) LocalDate referenceWeek) {
+		@Schema(nullable = true) UUID appliedMeasurementId, long version, TemporalPrecision temporalPrecision, @Schema(nullable=true) LocalDate referenceWeek,
+		boolean statesReported) {
 
 	public static UptimeImportRowResponse from(UptimeImportRow row) {
 		return new UptimeImportRowResponse(row.getId(), row.getBatchId(), row.getRowNumber(), row.getSourceSheet(),
@@ -40,6 +41,6 @@ public record UptimeImportRowResponse(UUID id, UUID batchId, int rowNumber,
 				row.getReportedPercent() == null ? null : row.getReportedPercent().toPlainString(),
 				row.getClassification(), row.getIssues(), row.getObservations(), row.isApproved(),
 				row.getJustification(), row.getExistingMeasurementId(), row.getOutcome(), row.getAppliedMeasurementId(),
-				row.getVersion(),row.getTemporalPrecision(),row.getReferenceWeek());
+				row.getVersion(),row.getTemporalPrecision(),row.getReferenceWeek(),row.isStatesReported());
 	}
 }

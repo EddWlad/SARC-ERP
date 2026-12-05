@@ -29,10 +29,20 @@
   [filters]="facade.filters()"
   [scope]="facade.scope()"
   [hasFilters]="facade.hasFilters()"
+  [weeks]="facade.weeks()"
+  [weeksLoading]="facade.weeksLoading()"
+  [applied]="facade.appliedLabel()"
   (filtersChange)="facade.updateFilters($event)"
   (cleared)="facade.clearFilters()"
   (searched)="facade.searchScope($event)"
 />
+
+<!-- Región persistente: anuncia cuando la semana elegida se reemplaza por la más reciente. -->
+<div role="status" aria-live="polite">
+  @if (facade.announcement(); as message) {
+    <p class="dashboard-note notice">{{ message }}</p>
+  }
+</div>
 
 <div class="progress" aria-hidden="true">
   @if (facade.loading()) {
@@ -57,7 +67,7 @@
 
   <p class="period-line">
     @if (facade.headline(); as headline) {
-      <span class="badge" [class.badge-accent]="headline.label === 'PROVISIONAL'">
+      <span class="badge" [class.badge-accent]="!headline.official">
         {{ headline.label }}
       </span>
     }
@@ -71,7 +81,7 @@
           <span class="kpi-value">
             {{ quantities.decimal(headline.uptimePercent) }}<span class="kpi-unit">%</span>
           </span>
-          <span class="kpi-label">Uptime {{ headline.label.toLowerCase() }}</span>
+          <span class="kpi-label">{{ headline.kpiLabel }}</span>
         </li>
         <li class="kpi-tile">
           <span class="kpi-value">
@@ -101,12 +111,49 @@
     </div>
   }
 
-  @if (facade.secondary(); as provisional) {
+  @if (facade.secondary(); as window) {
     <p class="dashboard-note secondary">
-      Provisional, fuera de la cifra oficial:
-      {{ quantities.percentage(provisional.uptimePercent) }} ·
-      {{ provisional.connectorsIncluded }} de {{ provisional.connectorsInScope }} conectores.
+      {{ labels.captureWindow }}, aparte de la cifra oficial:
+      {{ quantities.percentage(window.uptimePercent) }} · {{ window.connectorsIncluded }} de
+      {{ window.connectorsInScope }} conectores.
     </p>
+  }
+
+  @if (summary.weeklyOfficial; as weekly) {
+    <section class="weekly-official" aria-labelledby="weekly-title">
+      <h2 id="weekly-title" class="section-title">{{ labels.officialReport }}</h2>
+      <p class="dashboard-note">
+        {{ weekly.methodLabel }}
+        @if (weekly.fromWeek) {
+          ·
+          @if (weekly.fromWeek === weekly.toWeek) {
+            semana {{ weekText(weekly.fromWeek) }}
+          } @else {
+            semanas del {{ weekText(weekly.fromWeek) }} al
+            {{ weekText(weekly.toWeek ?? weekly.fromWeek) }}
+          }
+        }
+        . Media de todos los pares conector-semana oficiales.
+      </p>
+      <ul class="kpi-grid">
+        <li class="kpi-tile">
+          <span class="kpi-value">{{
+            weekly.kpi.value ? quantities.percentage(weekly.kpi.value) : labels.noMeasurement
+          }}</span>
+          <span class="kpi-label">{{ labels.officialReport }}</span>
+        </li>
+        <li class="kpi-tile">
+          <span class="kpi-value">{{ weekly.kpi.coverage }}<span class="kpi-unit">%</span></span>
+          <span class="kpi-label">
+            Cobertura · {{ weekly.kpi.pairs }} de {{ weekly.kpi.expectedPairs }} pares
+          </span>
+        </li>
+        <li class="kpi-tile">
+          <span class="kpi-value">{{ weekly.kpi.inReview }}</span>
+          <span class="kpi-label">{{ labels.inReview }}: {{ weekly.kpi.inReview }}</span>
+        </li>
+      </ul>
+    </section>
   }
 
   @if (summary.coverage ?? summary.provisionalCoverage; as coverage) {
@@ -191,8 +238,47 @@
   }
 
   <div class="charts">
+    @if (summary.weeklyOfficial; as weekly) {
+      <section class="panel" aria-labelledby="weekly-trend-title">
+        <h2 id="weekly-trend-title">{{ labels.officialReport }} · {{ labels.reportedPercent }}</h2>
+        @if (weeklyHasPoints()) {
+          <sarc-chart-view
+            kind="line"
+            [labels]="weeklyLabels()"
+            [series]="weeklySeries()"
+            [format]="formatPercent"
+            description="Informe semanal oficial por semana, porcentaje informado por Enerlink"
+          />
+        } @else {
+          <div class="state"><p>Sin semanas oficiales no se dibuja tendencia.</p></div>
+        }
+        <table
+          class="weekly-table"
+          aria-label="Valores de la tendencia del informe semanal oficial"
+        >
+          <thead>
+            <tr>
+              <th scope="col">Semana</th>
+              <th scope="col">Uptime</th>
+              <th scope="col">Método</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (week of weeklyRows(); track week.weekStart) {
+              <tr>
+                <td>{{ week.weekStart }}</td>
+                <td>{{ week.text }}</td>
+                <td>{{ labels.officialReport }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
     <section class="panel" aria-labelledby="trend-title">
-      <h2 id="trend-title">Tendencia semanal oficial</h2>
+      <h2 id="trend-title">
+        {{ summary.weeklyOfficial ? labels.exactWeekMethod : 'Tendencia semanal oficial' }}
+      </h2>
       @if (facade.trendAvailable()) {
         <sarc-chart-view
           kind="line"
@@ -201,6 +287,8 @@
           [format]="formatPercent"
           description="Uptime oficial por semana"
         />
+      } @else if (summary.weeklyOfficial) {
+        <div class="state"><p>No hay semanas calendario exactas validadas en esta vista.</p></div>
       } @else {
         <div class="state"><p>Sin semanas oficiales no se dibuja tendencia.</p></div>
       }
@@ -221,6 +309,48 @@
       }
     </section>
   </div>
+
+  @if (summary.weeklyOfficial; as weekly) {
+    @if (weekly.connectors.length > 0) {
+      <section class="panel" aria-labelledby="weekly-connectors-title">
+        <h2 id="weekly-connectors-title">{{ labels.officialReport }} · conectores</h2>
+        <!-- La tabla puede desplazarse a lo ancho: se alcanza con Tab para moverla con las flechas. -->
+        <div
+          class="weekly-scroll"
+          tabindex="0"
+          role="region"
+          aria-labelledby="weekly-connectors-title"
+        >
+          <table class="weekly-table">
+            <thead>
+              <tr>
+                <th scope="col">Semana</th>
+                <th scope="col">Conector</th>
+                <th scope="col">Uptime</th>
+                <th scope="col">Procedencia</th>
+                <th scope="col">Vía</th>
+                <th scope="col">Horario real</th>
+                <th scope="col">Estados (min)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of weekly.connectors; track row.connectorId + row.weekStart) {
+                <tr>
+                  <td>{{ weekText(row.weekStart) }}</td>
+                  <td>{{ row.label }}</td>
+                  <td>{{ quantities.percentage(row.value) }}</td>
+                  <td>{{ row.provenanceLabel }}</td>
+                  <td>{{ route(row.route) }}</td>
+                  <td>{{ realWindow(row.realStart, row.realEnd) }}</td>
+                  <td>{{ states(row.states) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
 
   <sarc-dashboard-results
     [connectors]="facade.connectors()"

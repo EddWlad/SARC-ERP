@@ -9,6 +9,7 @@ import {
   typeInto,
 } from '../../testing/dialog-fixtures';
 import { PriorityDialog } from './priority-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 async function choose(
   harness: Awaited<ReturnType<typeof openDialog<PriorityDialog>>>,
@@ -82,4 +83,13 @@ describe('PriorityDialog', () => {
     expect(alertText(harness.element)).toContain('modificado por otro usuario');
     expect(harness.close).not.toHaveBeenCalled();
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const harness = await openDialog(PriorityDialog, { current: 'HIGH', save: vi.fn() });
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

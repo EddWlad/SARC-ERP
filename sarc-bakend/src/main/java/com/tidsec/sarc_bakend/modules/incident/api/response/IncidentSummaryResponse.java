@@ -20,7 +20,7 @@ public record IncidentSummaryResponse(Instant cutOff, LocalDate from, LocalDate 
 		IncidentTotals totals, List<IncidentTimeMeasure> measures, IncidentValidation validation, List<IncidentReference> references,
 		List<String> withoutReference, List<IncidentDeviation> deviations, List<IncidentCount> byDay, List<IncidentCount> byNetwork,
 		List<IncidentCount> byType, List<IncidentCount> byPriority, List<IncidentCount> byClass, List<IncidentCount> byEquipment, List<IncidentCount> byOrigin,
-		IncidentVisits visits, List<IncidentCount> repeaters, String referenceVersions) {
+		IncidentVisits visits, List<IncidentCount> repeaters, String referenceVersions, IncidentTicketless ticketless) {
 
 	public record IncidentTotals(int uniqueTickets, int episodes, int openEpisodes, int closedEpisodes, int reopened, int critical,
 			int excluded) {
@@ -41,6 +41,13 @@ public record IncidentSummaryResponse(Instant cutOff, LocalDate from, LocalDate 
 	}
 
 	public record IncidentCount(String key, int count) {
+	}
+
+	/**
+	 * Cuantas incidencias del periodo no tienen ticket, abiertas o cerradas al corte; ya cuentan en los indicadores
+	 * (FR-116). {@code byType} por codigo de tipo.
+	 */
+	public record IncidentTicketless(int total, int open, int closed, List<IncidentCount> byType, String note) {
 	}
 
 	public record IncidentVisits(int requested, int confirmed, int cancelledOrPostponed, int executed) {
@@ -65,7 +72,9 @@ public record IncidentSummaryResponse(Instant cutOff, LocalDate from, LocalDate 
 				new IncidentVisits(kpis.visits().requested(), kpis.visits().confirmed(), kpis.visits().cancelledOrPostponed(),
 						kpis.visits().executed()),
 				kpis.repeaters().stream().map(repeater -> new IncidentCount(repeater.label(), repeater.episodes())).toList(),
-				data.referenceVersions());
+				data.referenceVersions(),
+				new IncidentTicketless(data.ticketless().total(), data.ticketless().open(), data.ticketless().closed(),
+						counts(data.ticketless().byType()), data.ticketless().note()));
 	}
 
 	private static List<IncidentCount> counts(Map<String, Integer> values) {

@@ -47,7 +47,9 @@ class MeasurementRepositoryAdapter implements MeasurementRepository {
                l.review_state = 'PENDING', jsonb_array_length(l.observations) > 0,
                r.uptime_basis, r.reported_percent, m.period_precision, m.reference_week,
                r.available_minutes, r.occupied_minutes, r.fault_minutes, r.offline_minutes,
-               t.result_temporal->>'targetPrecision'
+               t.result_temporal->>'targetPrecision',
+               r.states_reported, m.version,
+               CASE WHEN m.effective_revision IS NOT NULL THEN r.id END
         FROM upt_measurement m
         JOIN upt_measurement_revision r ON r.measurement_id = m.id
          AND r.revision = COALESCE(m.effective_revision, m.latest_revision)
@@ -160,6 +162,13 @@ class MeasurementRepositoryAdapter implements MeasurementRepository {
     }
 
     @Override
+    public List<MeasurementFact> findFactsByIds(Collection<UUID> measurementIds) {
+        if (measurementIds.isEmpty()) return List.of();
+        return new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc).query(
+            FACTS + " WHERE m.id IN (:ids)",Map.of("ids",measurementIds),MeasurementRepositoryAdapter::fact);
+    }
+
+    @Override
     public Optional<LocalDate> latestIncludedReference() {
         return Optional.ofNullable(jdbc.queryForObject("""
             SELECT max(m.reference_week) FROM upt_measurement m
@@ -178,6 +187,34 @@ class MeasurementRepositoryAdapter implements MeasurementRepository {
                   AND candidate.period_precision='REQUIRES_RECONCILIATION' AND NOT candidate.excluded
                   AND event.result_temporal->>'targetPrecision'=m.period_precision)
             """,LocalDate.class));
+    }
+
+    @Override
+    public List<WeekPresence> findWeeksWithReadings(Collection<UUID> connectorIds,java.time.ZoneId zone) {
+        if (connectorIds.isEmpty()) return List.of();
+        return new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc).query("""
+            SELECT w.week_start,
+                   count(*) FILTER (WHERE w.report) AS report_readings,
+                   COALESCE(bool_and(w.validated) FILTER (WHERE w.report), false) AS reports_validated,
+                   count(*) FILTER (WHERE w.report)
+                       > count(DISTINCT w.connector_id) FILTER (WHERE w.report) AS has_duplicates
+            FROM (
+                SELECT CASE WHEN r.period_type = 'EXACT_WEEK' THEN (m.period_start AT TIME ZONE :zone)::date
+                            ELSE m.reference_week END AS week_start,
+                       m.effective_revision IS NOT NULL AS validated, m.connector_id,
+                       r.period_type = 'ROLLING_7D' AS report
+                FROM upt_measurement m
+                JOIN upt_measurement_revision r ON r.measurement_id = m.id
+                 AND r.revision = COALESCE(m.effective_revision, m.latest_revision)
+                WHERE NOT m.excluded AND r.reading_class = 'MEASURED' AND m.connector_id IN (:ids)
+                  AND (r.period_type = 'EXACT_WEEK'
+                       OR (r.period_type = 'ROLLING_7D' AND m.reference_week IS NOT NULL))
+            ) w
+            WHERE w.week_start IS NOT NULL
+            GROUP BY w.week_start ORDER BY w.week_start DESC
+            """,Map.of("zone",zone.getId(),"ids",connectorIds),
+            (row,index)->new WeekPresence(row.getObject(1,LocalDate.class),row.getInt(2),row.getBoolean(3),
+                row.getBoolean(4)));
     }
 
     @Override
@@ -203,7 +240,8 @@ class MeasurementRepositoryAdapter implements MeasurementRepository {
                 downMinutes(UptimeBasis.valueOf(row.getString(15)),evaluated,row.getLong(11),row.getBigDecimal(16)),
             precision,row.getObject(18,LocalDate.class),row.getBigDecimal(16),
             number(row,19),number(row,20),number(row,21),number(row,22),
-            pending==null?null:TemporalPrecision.valueOf(pending));
+            pending==null?null:TemporalPrecision.valueOf(pending),row.getBoolean(24),row.getLong(25),
+            row.getObject(26,UUID.class));
     }
 
     private static Long number(java.sql.ResultSet row,int column) throws java.sql.SQLException {

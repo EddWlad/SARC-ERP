@@ -17,14 +17,29 @@ import {
   PageResultExclusionResponse,
   PageResultMeasurementDetailResponse,
   ParsedBlockResponse,
+  RecognitionPreview,
+  RecognitionRun,
   RegisterMeasurementRequest,
   ScopeConnectorResponse,
   UptimeSummaryResponse,
+  WeeklyBatchDecision,
+  WeeklyBatchResponse,
+  WeeklyCasesResponse,
+  WeeklySingleDecision,
+  WeeksResponse,
   ValidateMeasurementRequest,
 } from '../../../core/api/generated';
 import { API_BASE } from '../../../core/http/api';
 import { ReportFormat } from '../../../shared/reports/report-format';
 import { MeasurementQueue, PeriodType } from '../domain/uptime-labels';
+
+/** Filtros de la lista de casos semanales (FR-123); los vacios no se envian. */
+export interface WeeklyCasesQuery {
+  readonly reason?: string;
+  readonly samePercent?: boolean;
+  readonly page?: number;
+  readonly size?: number;
+}
 
 export interface GridQuery {
   readonly periodStart?: string;
@@ -165,6 +180,70 @@ export class UptimeApi {
 
   detail(id: string) {
     return this.http.get<MeasurementDetailResponse>(`${this.baseUrl}/measurements/${id}`);
+  }
+
+  /** Semanas del selector compacto: con datos para los filtros (tablero) o las últimas cerradas (captura). */
+  weeks(purpose: 'DASHBOARD' | 'CAPTURE', filters: UptimeFilters = {}) {
+    return this.http.get<WeeksResponse>(`${this.baseUrl}/weeks`, {
+      params: { ...filterParams(filters), purpose },
+    });
+  }
+
+  /** Casos semanales por revisar, antes y despues de aplicar el reconocimiento (Administrador y Analista). */
+  weeklyCases(query: WeeklyCasesQuery) {
+    return this.http.get<WeeklyCasesResponse>(`${this.baseUrl}/weekly-cases`, {
+      params: Object.fromEntries(
+        Object.entries(query).filter(([, value]) => value !== undefined && value !== ''),
+      ) as Record<string, string | number | boolean>,
+    });
+  }
+
+  decideWeekly(body: WeeklySingleDecision) {
+    return this.http.post<void>(`${this.baseUrl}/weekly-cases/decisions`, body);
+  }
+
+  decideWeeklyBatch(body: WeeklyBatchDecision) {
+    return this.http.post<WeeklyBatchResponse>(
+      `${this.baseUrl}/weekly-cases/decisions/batch`,
+      body,
+    );
+  }
+
+  /** Simulacion del reconocimiento: no escribe nada (solo Administrador). */
+  recognitionPreview() {
+    return this.http.get<RecognitionPreview>(`${this.baseUrl}/weekly-official/recognition/preview`);
+  }
+
+  /** La ejecucion que gobierna el panel; `null` si nunca hubo una (204). */
+  currentRecognition() {
+    return this.http.get<RecognitionRun | null>(
+      `${this.baseUrl}/weekly-official/recognition/current`,
+    );
+  }
+
+  recognitionRun(runId: string) {
+    return this.http.get<RecognitionRun>(`${this.baseUrl}/weekly-official/recognition/${runId}`);
+  }
+
+  /** Aplica el reconocimiento; la misma clave devuelve la misma ejecucion. */
+  applyRecognition(key: string) {
+    return this.http.post<RecognitionRun>(`${this.baseUrl}/weekly-official/recognition`, null, {
+      headers: { 'Idempotency-Key': key },
+    });
+  }
+
+  retryRecognition(runId: string) {
+    return this.http.post<RecognitionRun>(
+      `${this.baseUrl}/weekly-official/recognition/${runId}/retry`,
+      null,
+    );
+  }
+
+  revokeRecognition(runId: string, reason: string) {
+    return this.http.post<RecognitionRun>(
+      `${this.baseUrl}/weekly-official/recognition/${runId}/revoke`,
+      { reason },
+    );
   }
 
   summary(filters: UptimeFilters) {

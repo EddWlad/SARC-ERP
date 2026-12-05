@@ -5,6 +5,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { LucideChevronDown, LucideChevronUp, LucideTriangleAlert } from '@lucide/angular';
@@ -12,7 +13,7 @@ import { LucideChevronDown, LucideChevronUp, LucideTriangleAlert } from '@lucide
 import { SessionStore } from '../../../../core/auth/session-store';
 import { Notifier } from '../../../../core/notifications/notifier';
 import { guardUnsavedChanges } from '../../../../shared/ui/unsaved-changes';
-import { TicketCreateFacade } from '../../application/ticket-create-facade';
+import { RegistrationChoice, TicketCreateFacade } from '../../application/ticket-create-facade';
 import {
   INCIDENT_TYPES_BY_CLASS,
   INCIDENT_TYPE_LABELS,
@@ -31,6 +32,8 @@ import { isRetroactiveLocal, operatingInstant } from '../../domain/incident-time
 import { ElementPicker } from '../element-picker/element-picker';
 
 interface TicketFormValue {
+  /** Abrir ticket o guardar sin ticket: nace sin valor y no se preselecciona (FR-102). */
+  choice: RegistrationChoice | '';
   incidentType: IncidentType | '';
   description: string;
   reportOrigin: ReportOrigin;
@@ -46,10 +49,12 @@ interface TicketFormValue {
 export { operatingInstant };
 
 /**
- * Registrar un ticket en un diálogo, como «Nuevo equipo» en Inventario: el elemento afectado, el tipo y la descripción
- * (FR-010, SC-001). «Más datos» despliega el origen, la prioridad, T0 y la evidencia inicial. Si el elemento ya tiene
- * tickets abiertos, avisa en línea y ofrece agregar el seguimiento a uno de ellos o crear de todos modos con un motivo
- * (FR-016). Al crear cierra y abre el detalle del ticket nuevo.
+ * Registrar una incidencia en un diálogo, como «Nuevo equipo» en Inventario. Primero se elige, sin opción
+ * preseleccionada, si se abre un ticket o se registra sin ticket (FR-102). Desde el 2026-12-05 los dos siguen el mismo
+ * flujo: mismo formulario, T0 a T4, cronología, evidencias y cierre; sin ticket solo no se toma número, y se puede
+ * asignar después desde el detalle. «Más datos» despliega el origen, la prioridad, T0 y la evidencia inicial. Si el
+ * elemento ya tiene casos abiertos, avisa en línea y ofrece agregar el seguimiento a uno de ellos o crear de todos modos
+ * con un motivo (FR-016). Al guardar cierra y abre el detalle del caso.
  */
 @Component({
   selector: 'sarc-ticket-create-dialog',
@@ -60,6 +65,7 @@ export { operatingInstant };
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
+    MatRadioModule,
     MatSelectModule,
     RouterLink,
     LucideChevronDown,
@@ -69,13 +75,34 @@ export { operatingInstant };
   ],
   providers: [TicketCreateFacade],
   template: `
-    <h2 mat-dialog-title>Registrar ticket</h2>
+    <h2 mat-dialog-title>Registrar incidencia</h2>
     <form novalidate (submit)="onSubmit($event)">
       <mat-dialog-content class="fields">
         <p class="note">
           Qué se ve afectado, el tipo de incidencia y una descripción breve. El resto se completa
           solo.
         </p>
+
+        <fieldset class="choice">
+          <legend id="choice-legend">¿Abre un ticket?</legend>
+          <mat-radio-group aria-labelledby="choice-legend" [formField]="ticketForm.choice">
+            <mat-radio-button value="TICKET">
+              Abrir ticket
+              <span class="choice-hint">Revisión técnica, visita o seguimiento formal.</span>
+            </mat-radio-button>
+            <mat-radio-button value="TICKETLESS">
+              Sin ticket
+              <span class="choice-hint">
+                Mismo flujo y tiempos T, sin consumir número. Se le puede dar uno después.
+              </span>
+            </mat-radio-button>
+          </mat-radio-group>
+          @if (ticketForm.choice().touched()) {
+            @for (error of ticketForm.choice().errors(); track error.kind) {
+              <p class="field-error" role="alert">{{ error.message }}</p>
+            }
+          }
+        </fieldset>
 
         @if (facade.numberingBlock(); as block) {
           <div class="form-alert" role="alert">
@@ -115,17 +142,17 @@ export { operatingInstant };
                 <li>
                   <strong>{{ match.code }}</strong> · {{ match.incidentTypeLabel }}
                   <a [routerLink]="['/incidencias/tickets', match.id]" (click)="close()">
-                    Agregar seguimiento al ticket
+                    Agregar seguimiento a ese caso
                   </a>
                 </li>
               }
             </ul>
             <mat-checkbox [checked]="createAnyway()" (change)="onCreateAnyway($event.checked)">
-              Crear de todos modos
+              {{ anywayLabel() }}
             </mat-checkbox>
             @if (createAnyway()) {
               <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Motivo para crear otro ticket</mat-label>
+                <mat-label>{{ anywayReasonLabel() }}</mat-label>
                 <input matInput autocomplete="off" [formField]="ticketForm.overrideReason" />
                 @for (error of ticketForm.overrideReason().errors(); track error.kind) {
                   <mat-error>{{ error.message }}</mat-error>
@@ -272,8 +299,12 @@ export { operatingInstant };
         <button matButton type="button" [disabled]="facade.submitting()" (click)="unsaved.cancel()">
           Cancelar
         </button>
-        <button matButton="filled" type="submit" [disabled]="facade.submitting() || blocked()">
-          {{ facade.submitting() ? 'Creando…' : 'Crear ticket' }}
+        <button
+          matButton="filled"
+          type="submit"
+          [disabled]="facade.submitting() || blocked() || model().choice === ''"
+        >
+          {{ submitLabel() }}
         </button>
       </mat-dialog-actions>
     </form>
@@ -300,8 +331,42 @@ export { operatingInstant };
       }
     }
 
+    /* En la columna flexible del diálogo se encogía a 20 px; conserva su alto de botón (FR-165). */
     .more-toggle {
       align-self: flex-start;
+      flex: none;
+    }
+
+    .choice {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sarc-space-1);
+      margin: 0;
+      padding: 0;
+      border: 0;
+
+      legend {
+        padding: 0;
+        margin-block-end: var(--sarc-space-1);
+        font: var(--mat-sys-label-large);
+      }
+
+      mat-radio-group {
+        display: flex;
+        flex-direction: column;
+      }
+    }
+
+    .choice-hint {
+      display: block;
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+    }
+
+    .field-error {
+      margin: 0;
+      color: var(--mat-sys-error);
+      font: var(--mat-sys-body-small);
     }
 
     .evidence {
@@ -375,11 +440,11 @@ export class TicketCreateDialog {
   protected readonly duplicateTitle = computed(() => {
     switch (this.facade.elementClass()) {
       case 'EQUIPMENT':
-        return 'Este equipo ya tiene tickets abiertos';
+        return 'Este equipo ya tiene casos abiertos';
       case 'CHATBOT_SERVICE':
-        return 'El servicio de chatbot ya tiene tickets abiertos';
+        return 'El servicio de chatbot ya tiene casos abiertos';
       case 'SITE_ELEMENT':
-        return 'Este elemento del sitio ya tiene tickets abiertos';
+        return 'Este elemento del sitio ya tiene casos abiertos';
     }
   });
   protected readonly typeLabels = INCIDENT_TYPE_LABELS;
@@ -397,6 +462,7 @@ export class TicketCreateDialog {
   protected readonly evidenceError = signal('');
 
   protected readonly model = signal<TicketFormValue>({
+    choice: '',
     incidentType: '',
     description: '',
     reportOrigin: 'PLATFORM',
@@ -413,10 +479,33 @@ export class TicketCreateDialog {
     return isRetroactiveLocal(this.model().t0);
   });
 
+  protected readonly submitLabel = computed(() => {
+    if (this.facade.submitting()) {
+      return 'Guardando…';
+    }
+    switch (this.model().choice) {
+      case 'TICKET':
+        return 'Crear ticket';
+      case 'TICKETLESS':
+        return 'Registrar sin ticket';
+      default:
+        return 'Guardar';
+    }
+  });
+  protected readonly anywayLabel = computed(() =>
+    this.model().choice === 'TICKETLESS' ? 'Registrar de todos modos' : 'Crear de todos modos',
+  );
+  protected readonly anywayReasonLabel = computed(() =>
+    this.model().choice === 'TICKETLESS'
+      ? 'Motivo para registrar otro caso'
+      : 'Motivo para crear otro ticket',
+  );
+
   /** Con tickets abiertos, solo se crea eligiendo «Crear de todos modos». */
   protected readonly blocked = computed(() => this.facade.hasMatches() && !this.createAnyway());
 
   protected readonly ticketForm = form(this.model, (path) => {
+    required(path.choice, { message: 'Elija si abre un ticket o la registra sin ticket' });
     required(path.incidentType, { message: 'Seleccione el tipo de incidencia' });
     required(path.description, { message: 'Escriba una descripción breve' });
     maxLength(path.description, 500, { message: 'Máximo 500 caracteres' });
@@ -483,7 +572,8 @@ export class TicketCreateDialog {
     event.preventDefault();
     void submit(this.ticketForm, async () => {
       const value = this.model();
-      if (value.incidentType === '') return;
+      if (value.incidentType === '' || value.choice === '') return;
+      const withTicket = value.choice === 'TICKET';
       const created = await this.facade.submit({
         incidentType: value.incidentType,
         description: value.description,
@@ -494,12 +584,15 @@ export class TicketCreateDialog {
         t0: operatingInstant(value.t0) ?? undefined,
         t0Reason: this.retroactive() ? value.t0Reason : undefined,
         duplicateOverrideReason: this.createAnyway() ? value.overrideReason : undefined,
+        withTicket,
       });
       if (created === null) return;
-      this.notifier.success(`Ticket ${created.summary.code} creado`);
+      this.notifier.success(
+        withTicket ? `Ticket ${created.summary.code} creado` : 'Incidencia registrada sin ticket',
+      );
       if (this.facade.evidenceWarning() !== '') {
         this.notifier.error(
-          `La evidencia inicial no se pudo cargar: ${this.facade.evidenceWarning()} Adjúntela desde el detalle del ticket.`,
+          `La evidencia inicial no se pudo cargar: ${this.facade.evidenceWarning()} Adjúntela desde el detalle.`,
         );
       }
       this.dialogRef.close(created.summary.id);

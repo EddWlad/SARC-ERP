@@ -1,0 +1,54 @@
+{
+  "policyVersion": "012-WEEKLY-1",
+  "evaluatedMeasurements": 373,
+  "byWeek": [
+    {
+      "weekStart": "2026-11-09",
+      "official": 130,
+      "inReview": {},
+      "notApplicable": {
+        "EXCLUDED": 1,
+        "HAS_OBSERVATIONS": 1
+      }
+    },
+    {
+      "weekStart": "2026-11-16",
+      "official": 107,
+      "inReview": {},
+      "notApplicable": {}
+    },
+    {
+      "weekStart": "2026-11-23",
+      "official": 126,
+      "inReview": {
+        "DUPLICATE": 2,
+        "WINDOW_MARGIN": 1
+      },
+      "notApplicable": {
+        "EXCLUDED": 2,
+        "HAS_OBSERVATIONS": 3
+      }
+    }
+  ],
+  "byReason": {
+    "DUPLICATE": 2,
+    "EXCLUDED": 3,
+    "HAS_OBSERVATIONS": 4,
+    "OFFICIAL": 363,
+    "WINDOW_MARGIN": 1
+  },
+  "marginHistogram": {
+    "<0": 0,
+    "0-1": 258,
+    "1-3": 0,
+    "3-7": 1,
+    "7-10": 0,
+    ">10": 0
+  },
+  "marginSensitivity": {
+    "3": 365,
+    "7": 366,
+    "10": 366
+  },
+  "measurementsChecksum": "de5af00c6a5b4e068f4e460bac529f5c5e307d413ca9f6e68f2fc446ccad033f"
+}

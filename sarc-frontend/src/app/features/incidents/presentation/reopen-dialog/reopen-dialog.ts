@@ -17,6 +17,8 @@ export interface ReopenDialogData {
   /** Código del ticket, para nombrarlo: el ticket conserva su número al reabrirse. */
   readonly code: string;
   readonly save: (result: ReopenResult) => Promise<void>;
+  /** Cómo se nombra el caso: «incidencia» cuando no tiene número de ticket. Por omisión, «ticket». */
+  readonly noun?: 'ticket' | 'incidencia';
 }
 
 interface ReopenFormValue {
@@ -52,8 +54,12 @@ interface ReopenFormValue {
           </div>
         }
         <p class="note">
-          El ticket conserva su número y sus episodios anteriores. Se abre un episodio nuevo con su
-          propio T0.
+          @if (noun === 'ticket') {
+            El ticket conserva su número y sus episodios anteriores.
+          } @else {
+            La incidencia conserva sus episodios anteriores y sigue sin número de ticket.
+          }
+          Se abre un episodio nuevo con su propio T0.
         </p>
 
         <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
@@ -86,7 +92,7 @@ interface ReopenFormValue {
           Cancelar
         </button>
         <button matButton="filled" type="submit" [disabled]="busy()">
-          {{ busy() ? 'Reabriendo…' : 'Reabrir ticket' }}
+          {{ busy() ? 'Reabriendo…' : 'Reabrir ' + noun }}
         </button>
       </mat-dialog-actions>
     </form>
@@ -104,6 +110,7 @@ interface ReopenFormValue {
 })
 export class ReopenDialog {
   protected readonly data = inject<ReopenDialogData>(MAT_DIALOG_DATA);
+  protected readonly noun = this.data.noun ?? 'ticket';
   private readonly dialogRef = inject<MatDialogRef<ReopenDialog, boolean>>(MatDialogRef);
   protected readonly unsaved = guardUnsavedChanges(() => this.reopenForm().dirty());
 

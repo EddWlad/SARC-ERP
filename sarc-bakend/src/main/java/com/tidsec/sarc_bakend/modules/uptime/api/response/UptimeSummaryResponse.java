@@ -8,6 +8,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.tidsec.sarc_bakend.modules.uptime.application.result.UptimeView;
+import com.tidsec.sarc_bakend.modules.uptime.application.result.WeeklyOfficialView;
+import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.PercentProvenance;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.PeriodType;
 import com.tidsec.sarc_bakend.modules.uptime.domain.policy.OpeningPeriodPolicy;
 import com.tidsec.sarc_bakend.modules.uptime.domain.policy.UptimeCalculator;
@@ -22,7 +24,47 @@ public record UptimeSummaryResponse(ResolvedPeriod resolvedPeriod, @Schema(nulla
 		@Schema(nullable = true) UptimeView.Operations operations, Selection selection,
         @Schema(nullable=true) ReferenceReport referenceReport,
         @Schema(nullable=true) Coverage provisionalCoverage,
-        @Schema(nullable=true) StateCompositionResponse provisionalComposition,long temporalReconciliationCount) {
+        @Schema(nullable=true) StateCompositionResponse provisionalComposition,long temporalReconciliationCount,
+        @Schema(nullable=true) WeeklyOfficial weeklyOfficial) {
+
+    /** Bloque «Informe semanal oficial»; nulo mientras el reconocimiento no este habilitado (research R9). */
+    public record WeeklyOfficial(boolean enabled, String method, String methodLabel, String label,
+            @Schema(nullable=true) LocalDate fromWeek, @Schema(nullable=true) LocalDate toWeek, WeeklyKpi kpi,
+            List<WeeklyWeek> weeks, List<WeeklyConnector> connectors) {
+        static WeeklyOfficial from(WeeklyOfficialView view) {
+            return view == null ? null : new WeeklyOfficial(true, "ENERLINK_WEEKLY_REPORT",
+                "Porcentaje informado por Enerlink", "Informe semanal oficial", view.fromWeek(), view.toWeek(),
+                new WeeklyKpi(text(view.kpi().value()), view.kpi().pairs(), view.kpi().expectedPairs(),
+                    view.kpi().coverage(), view.kpi().inReview()),
+                view.weeks().stream().map(w -> new WeeklyWeek(w.weekStart(), text(w.value()), w.status().name(),
+                    w.pairs())).toList(),
+                view.connectors().stream().map(WeeklyConnector::from).toList());
+        }
+    }
+
+    public record WeeklyKpi(@Schema(nullable=true) String value, int pairs, int expectedPairs, int coverage,
+            int inReview) {
+    }
+
+    public record WeeklyWeek(LocalDate weekStart, @Schema(nullable=true) String value, String status, int pairs) {
+    }
+
+    /** {@code states} es nulo cuando Enerlink solo informo el porcentaje («No informado»). */
+    public record WeeklyConnector(java.util.UUID connectorId, String label, LocalDate weekStart, String value,
+            String provenance, String provenanceLabel, String route, @Schema(nullable=true) Instant realStart,
+            @Schema(nullable=true) Instant realEnd, @Schema(nullable=true) WeeklyStates states) {
+        static WeeklyConnector from(WeeklyOfficialView.ConnectorRow row) {
+            var s = row.states();
+            return new WeeklyConnector(row.connectorId(), row.label(), row.weekStart(), text(row.value()),
+                row.provenance().name(), row.provenance() == PercentProvenance.REPORTED
+                    ? "Porcentaje informado por Enerlink" : "Calculado con los cuatro estados entregados por Enerlink",
+                row.route().name(), row.realStart(), row.realEnd(),
+                s == null || !s.reported() ? null : new WeeklyStates(s.available(), s.occupied(), s.fault(), s.offline()));
+        }
+    }
+
+    public record WeeklyStates(Long available, Long occupied, Long fault, Long offline) {
+    }
 
     public record ReferenceReport(LocalDate referenceWeek,@Schema(nullable=true) String uptimePercent,
             String aggregationMethod,int equipmentEvaluated,int equipmentWithoutData,int connectorsIncluded,
@@ -80,7 +122,8 @@ public record UptimeSummaryResponse(ResolvedPeriod resolvedPeriod, @Schema(nulla
 						.toList(),
 				view.notices(), view.lastValidatedAt(), view.cutOff(), view.operations(),Selection.from(view.selection()),
                 ReferenceReport.from(view.referenceReport(),view.referencePendingLink()),
-                coverage(view.provisionalCoverage(),view.pendingLink()),StateCompositionResponse.from(view.provisionalComposition()),view.temporalReconciliationCount());
+                coverage(view.provisionalCoverage(),view.pendingLink()),StateCompositionResponse.from(view.provisionalComposition()),view.temporalReconciliationCount(),
+                WeeklyOfficial.from(view.weeklyOfficial()));
 	}
 
     private static Coverage coverage(UptimeCalculator.Coverage coverage,long pending) {

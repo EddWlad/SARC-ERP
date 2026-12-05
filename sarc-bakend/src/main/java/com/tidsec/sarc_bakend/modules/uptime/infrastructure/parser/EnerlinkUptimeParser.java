@@ -123,13 +123,26 @@ class EnerlinkUptimeParser implements UptimeRowParser {
             issues.add(new RowIssue("UPTIME_PERIOD_MISSING","Indica los limites reales o la referencia del informe."));
 		Map<String, Object> source = new HashMap<>();
 		boolean states = layout.has(OCCUPIED);
+		String rawPercent = layout.value(row, PERCENT).replace("%", "").strip();
+		BigDecimal percent = rawPercent.isEmpty() ? null
+				: read("Uptime", () -> DecimalText.parse(rawPercent, DECIMAL_SEPARATOR), issues);
+		// Informe semanal sin horario que solo trae el porcentaje (006 FR-008, Feature 012 FR-145): los estados quedan
+		// «No informado» y nunca se completan.
+		boolean statesBlank = layout.value(row, AVAILABLE).isBlank() && layout.value(row, FAULT).isBlank()
+				&& layout.value(row, OFFLINE).isBlank() && (!states || layout.value(row, OCCUPIED).isBlank());
+		if (statesBlank && !rawPercent.isEmpty() && !startProvided && !endProvided) {
+			source.put("reportedPercent", rawPercent);
+			source.put("sourcePeriodStartPresent", false);
+			source.put("sourcePeriodEndPresent", false);
+			if (layout.has(START)) source.put("periodStart", layout.value(row, START));
+			if (layout.has(END)) source.put("periodEnd", layout.value(row, END));
+			return new ParsedRow(offset + row.number(), sheet, row.number(), site, charger, connector, null, null,
+					MeasurementRules.Values.percentOnly(percent), source, issues);
+		}
 		BigDecimal available = duration(layout, row, AVAILABLE, "Disponible", source, issues);
 		BigDecimal occupied = states ? duration(layout, row, OCCUPIED, "Ocupado", source, issues) : null;
 		BigDecimal fault = duration(layout, row, FAULT, "Con falla", source, issues);
 		BigDecimal offline = duration(layout, row, OFFLINE, "Fuera de linea", source, issues);
-		String rawPercent = layout.value(row, PERCENT).replace("%", "").strip();
-		BigDecimal percent = rawPercent.isEmpty() ? null
-				: read("Uptime", () -> DecimalText.parse(rawPercent, DECIMAL_SEPARATOR), issues);
 
 		source.put("reportedPercent", rawPercent);
 		source.put("sourcePeriodStartPresent",startProvided);

@@ -10,12 +10,14 @@ export type ObservationCode =
   | 'SUM_ZERO'
   | 'PERCENT_OUT_OF_RANGE'
   | 'DURATION_INVALID'
-  | 'WINDOW_DURATION_MISMATCH';
+  | 'WINDOW_DURATION_MISMATCH'
+  | 'ZERO_PERCENT_WITH_UPTIME_STATES'
+  | 'FULL_OFFLINE_WITH_PERCENT';
 
 export const PERIOD_TYPE_LABELS: Readonly<Record<PeriodType, string>> = {
-  ROLLING_24H: 'Últimas 24 horas (provisional)',
-  ROLLING_7D: 'Últimos 7 días (provisional)',
-  ROLLING_30D: 'Últimos 30 días (provisional)',
+  ROLLING_24H: 'Últimas 24 horas',
+  ROLLING_7D: 'Últimos 7 días',
+  ROLLING_30D: 'Últimos 30 días',
   EXACT_WEEK: 'Semana exacta',
 };
 
@@ -47,6 +49,8 @@ export const OBSERVATION_LABELS: Readonly<Record<ObservationCode, string>> = {
   PERCENT_OUT_OF_RANGE: 'El porcentaje está fuera de 0 a 100',
   DURATION_INVALID: 'La duración no se puede expresar en minutos enteros',
   WINDOW_DURATION_MISMATCH: 'La ventana no coincide con su duración nominal',
+  ZERO_PERCENT_WITH_UPTIME_STATES: 'Con 0 % informado, Disponible y Ocupado deberían ser 0 h',
+  FULL_OFFLINE_WITH_PERCENT: 'Con toda la semana fuera de línea, el porcentaje debería ser 0 %',
 };
 
 export const TEMPORAL_PRECISION_LABELS = {
@@ -73,3 +77,18 @@ export const TEMPORAL_OUTCOME_LABELS: Readonly<Record<string, string>> = {
   ALREADY_APPLIED: 'Decisión ya registrada',
   STALE_VERSION: 'La medición cambió; revisa su versión',
 };
+
+/** Rotulos del informe semanal oficial. Iguales a UptimeLabels (backend); una prueba compara ambos (FR-135). */
+export const WEEKLY_LABELS = {
+  officialReport: 'Informe semanal oficial',
+  reportedPercent: 'Porcentaje informado por Enerlink',
+  exactWeekMethod: 'Uptime calculado con minutos de la semana calendario exacta',
+  derivedFromStates: 'Calculado con los cuatro estados entregados por Enerlink',
+  noMeasurement: 'Sin medición',
+  inReview: 'En revisión',
+  notReported: 'No informado',
+  noRealSchedule: 'Horario real no informado',
+  sourceReportFile: 'Excel semanal',
+  sourceCapture: 'Captura',
+  captureWindow: 'Ventana de captura',
+} as const;

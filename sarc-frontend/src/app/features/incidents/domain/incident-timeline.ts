@@ -11,12 +11,15 @@ import {
   MILESTONE_STATUS_LABELS,
   MilestoneStatus,
   PRIORITY_LABELS,
+  TICKETLESS_OUTCOME_LABELS,
+  TicketlessOutcomeValue,
   Priority,
   REPORT_ORIGIN_LABELS,
   ReportOrigin,
   VISIT_STAGE_LABELS,
   VisitStage,
   fileSizeText,
+  ticketCode,
 } from './incident-labels';
 import {
   CAUSE_KIND_LABELS,
@@ -152,6 +155,37 @@ export function eventSummary(
           .filter((part) => part !== undefined)
           .join(' · '),
       ];
+    }
+    case 'TICKET_CREATED':
+      return details['withTicket'] === false ? ['Registrada sin número de ticket'] : [];
+    case 'TICKET_NUMBER_ASSIGNED': {
+      const before = text(details, 'previousReference');
+      const number = details['number'];
+      return [
+        typeof number === 'number' ? `Número: ${ticketCode(number)}` : undefined,
+        before ? `Antes: ${before}` : undefined,
+      ].filter((line): line is string => line !== undefined);
+    }
+    case 'PRIOR_HANDLING': {
+      // Solo historico: la gestion previa de una incidencia registrada sin ticket antes del 2026-12-05 (FR-111).
+      const outcome = label<TicketlessOutcomeValue>(
+        TICKETLESS_OUTCOME_LABELS,
+        text(details, 'outcome'),
+      );
+      const lines = [`Resultado: ${outcome ?? '—'}`];
+      const reportedAt = text(details, 'reportedAt');
+      if (reportedAt) lines.push(`Hora del aviso: ${formatInstant(reportedAt)}`);
+      const action = text(details, 'actionTaken');
+      if (action) lines.push(`Acción realizada: ${action}`);
+      const confirmation = text(details, 'resolutionConfirmation');
+      if (confirmation) lines.push(`Cómo se confirmó la solución: ${confirmation}`);
+      const resolvedAt = text(details, 'resolvedAt');
+      if (resolvedAt) lines.push(`Hora de la solución: ${formatInstant(resolvedAt)}`);
+      const reason = text(details, 'noActionReason');
+      if (reason) lines.push(`Motivo: ${reason}`);
+      const evidence = details['evidenceCount'];
+      if (typeof evidence === 'number' && evidence > 0) lines.push(`Evidencias: ${evidence}`);
+      return lines;
     }
     default:
       return [];

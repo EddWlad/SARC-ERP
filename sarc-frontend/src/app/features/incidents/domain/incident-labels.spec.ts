@@ -2,6 +2,7 @@ import {
   suggestedCommunicationKind,
   COMMUNICATION_CHANNEL_LABELS,
   ELEMENT_CLASS_LABELS,
+  EVENT_TYPE_LABELS,
   INCIDENT_TYPE_LABELS,
   IncidentType,
   milestoneMark,
@@ -17,6 +18,10 @@ import {
 } from './incident-labels';
 
 describe('incident-labels', () => {
+  it('la gestion previa sin ticket tiene su rotulo en la cronologia', () => {
+    expect(EVENT_TYPE_LABELS.PRIOR_HANDLING).toBe('Gestión previa sin ticket');
+  });
+
   it('cada tipo del catalogo tiene una etiqueta distinta', () => {
     const labels = Object.values(INCIDENT_TYPE_LABELS);
     expect(labels).toHaveLength(12);

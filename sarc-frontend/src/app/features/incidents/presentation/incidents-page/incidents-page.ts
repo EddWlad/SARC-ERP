@@ -23,9 +23,9 @@ import { INCIDENT_NUMBERING } from '../../domain/incident-permissions';
   ],
   template: `
     <nav aria-label="Secciones de incidencias" class="tabs">
-      <a routerLink="tickets" routerLinkActive="active" ariaCurrentWhenActive="page">
+      <a routerLink="registro" routerLinkActive="active" ariaCurrentWhenActive="page">
         <svg lucideList [size]="18" aria-hidden="true"></svg>
-        Tickets
+        Registro
       </a>
       <a routerLink="tablero" routerLinkActive="active" ariaCurrentWhenActive="page">
         <svg lucideChartColumn [size]="18" aria-hidden="true"></svg>

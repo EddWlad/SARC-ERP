@@ -62,6 +62,9 @@ public final class IncidentErrors {
 	public static final String EVIDENCE_TOO_LARGE = "EVIDENCE_TOO_LARGE";
 	public static final String EVIDENCE_NOT_FOUND = "EVIDENCE_NOT_FOUND";
 
+	// Incidencias sin ticket (feature 012)
+	public static final String TICKET_ALREADY_NUMBERED = "TICKET_ALREADY_NUMBERED";
+
 	// Informes
 	public static final String MAX_PERIOD_DAYS = "MAX_PERIOD_DAYS";
 
@@ -240,5 +243,13 @@ public final class IncidentErrors {
 	public static SarcException versionConflict() {
 		return new ConflictException(VERSION_CONFLICT,
 				"El ticket fue modificado por otro usuario; recargue e intente de nuevo");
+	}
+
+	// ----- Incidencia sin ticket -----
+
+	/** El caso ya tiene ticket: no se renumera. */
+	public static SarcException ticketAlreadyNumbered(String code) {
+		return new ConflictException(TICKET_ALREADY_NUMBERED, "Esta incidencia ya tiene el ticket " + code,
+				Map.of("ticketCode", code));
 	}
 }

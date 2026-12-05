@@ -16,10 +16,11 @@ export const INCIDENTS_ROUTES: Routes = [
     loadComponent: () =>
       import('./presentation/incidents-page/incidents-page').then((m) => m.IncidentsPage),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'tickets' },
+      { path: '', pathMatch: 'full', redirectTo: 'registro' },
+      { path: 'tickets', pathMatch: 'full', redirectTo: 'registro' },
       {
-        path: 'tickets',
-        title: 'Tickets | SARC',
+        path: 'registro',
+        title: 'Registro | SARC',
         loadComponent: () =>
           import('./presentation/tickets-page/tickets-page').then((m) => m.TicketsPage),
       },

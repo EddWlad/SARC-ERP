@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tidsec.sarc_bakend.modules.incident.domain.IncidentErrors;
-import com.tidsec.sarc_bakend.modules.incident.domain.model.numbering.TicketCode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.EventType;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.RelationKind;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.Ticket;
@@ -67,12 +66,12 @@ public class TicketRelationService {
 		ticket.touch(now);
 		Map<String, Object> details = new HashMap<>();
 		details.put("relatedTicketId", relatedTicketId.toString());
-		details.put("relatedCode", new TicketCode(related.getTicketNumber()).text());
+		details.put("relatedCode", related.reference());
 		details.put("kind", kind.name());
 		events.save(TicketEvent.record(ticketId, ticket.latestEpisode().getId(), EventType.RELATION_ADDED, now, now, author,
 				false, blankToNull(reason), null, null, details, false));
 		audit.record("TICKET_RELATION_ADDED", "INCIDENT_TICKET", ticketId, Map.of("related",
-				new TicketCode(related.getTicketNumber()).text(), "kind", kind.name()));
+				related.reference(), "kind", kind.name()));
 	}
 
 	/** Quita la relacion con otro ticket; queda en la auditoria. */

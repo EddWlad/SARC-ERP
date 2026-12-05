@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tidsec.sarc_bakend.modules.incident.domain.IncidentErrors;
-import com.tidsec.sarc_bakend.modules.incident.domain.model.numbering.TicketCode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.Episode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.EventType;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.MilestoneKind;
@@ -85,7 +84,7 @@ public class MilestoneService {
 						: reason, null, null, details, false));
 		ticket.touch(now);
 		audit.record(correction ? "MILESTONE_CORRECTED" : "MILESTONE_RECORDED", "INCIDENT_TICKET", ticketId,
-				Map.of("code", new TicketCode(ticket.getTicketNumber()).text(), "milestone", kind.name(), "status",
+				Map.of("code", ticket.reference(), "milestone", kind.name(), "status",
 						status.name(), "episode", Integer.toString(ordinal)));
 	}
 }

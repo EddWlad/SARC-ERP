@@ -34,7 +34,15 @@ export interface TicketInput {
   readonly t0?: string;
   readonly t0Reason?: string;
   readonly duplicateOverrideReason?: string;
+  /**
+   * Falso registra la incidencia sin ticket: mismo flujo, hitos T0 a T4 y cierre, pero sin tomar número (FR-102,
+   * corrección del 2026-12-05). Sin indicar, abre ticket.
+   */
+  readonly withTicket?: boolean;
 }
+
+/** Lo que decide el analista al registrar: abrir un ticket o registrar la incidencia sin ticket (FR-102). */
+export type RegistrationChoice = 'TICKET' | 'TICKETLESS';
 
 /** Por que la numeracion impide crear: sin configurar, o con el ambiente del servidor distinto (research R2). */
 export type NumberingBlock = 'NOT_CONFIGURED' | 'ENVIRONMENT_MISMATCH';
@@ -198,7 +206,7 @@ export class TicketCreateFacade {
     );
   }
 
-  /** Crea el ticket. Devuelve el detalle, o `null` si no se pudo (el motivo queda en `error`, `matches` o `numberingBlock`). */
+  /** Crea el caso, con ticket o sin él. Devuelve el detalle, o `null` si no se pudo (el motivo queda en `error`, `matches` o `numberingBlock`). */
   async submit(input: TicketInput): Promise<TicketDetailResponse | null> {
     const missing = this.missingElement();
     if (missing !== '') {
@@ -311,6 +319,7 @@ export class TicketCreateFacade {
       t0: input.t0 || null,
       t0Reason: input.t0Reason?.trim() || null,
       duplicateOverrideReason: input.duplicateOverrideReason?.trim() || null,
+      withTicket: input.withTicket ?? true,
     };
   }
 

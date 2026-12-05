@@ -221,6 +221,16 @@ public abstract class IncidentApiSupport {
 				.andExpect(status().isCreated()));
 	}
 
+	/**
+	 * Registra una incidencia sin ticket del equipo, con el mismo flujo que un ticket y sin numero (feature 012);
+	 * devuelve su id y espera un 201. {@code extra} se agrega al final del cuerpo.
+	 */
+	protected UUID createTicketlessEquipment(Cookie session, UUID equipment, String type, String description,
+			String extra) throws Exception {
+		return idOf(createTicket(session, equipmentBody(UUID.randomUUID(), equipment, List.of(), type, description,
+				",\"withTicket\":false" + extra)).andExpect(status().isCreated()));
+	}
+
 	// ----- Tickets de cada clase, hitos, cierre y reapertura (T004) -----
 
 	/** Crea un ticket del servicio de chatbot con tres datos y devuelve su id; espera un 201. */

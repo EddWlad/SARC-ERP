@@ -1,6 +1,6 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
+import { MatChipListbox, MatChipsModule } from '@angular/material/chips';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -9,6 +9,8 @@ import { MatSelectModule } from '@angular/material/select';
 import { LucideFilterX } from '@lucide/angular';
 
 import { ScopeConnectorResponse } from '../../../../core/api/generated';
+import { WeekSelect } from '../../../../shared/ui/week-select/week-select';
+import { WeekOption } from '../../../../shared/ui/week-select/week-option';
 import {
   BRAND_LABELS,
   BRANDS,
@@ -49,6 +51,11 @@ const isoDate = (date: Date): string =>
     String(date.getDate()).padStart(2, '0'),
   ].join('-');
 
+const shiftMonday = (monday: string, weeks: number): string => {
+  const [year, month, day] = monday.split('-').map(Number);
+  return isoDate(new Date(year, month - 1, day + 7 * weeks));
+};
+
 /** Periodo en chips y filtros en una fila, el mismo patron de la barra de Consumo. */
 @Component({
   selector: 'sarc-uptime-filter-bar',
@@ -61,31 +68,49 @@ const isoDate = (date: Date): string =>
     MatSelectModule,
     LucideFilterX,
     ConnectorFilter,
+    WeekSelect,
   ],
   providers: [provideNativeDateAdapter()],
   template: `
     <div class="period">
       <mat-chip-listbox aria-label="Período" [value]="choice()" (change)="choose($event.value)">
         @for (option of choices; track option) {
-          <mat-chip-option [value]="option" [selectable]="choice() !== option">
+          <mat-chip-option [value]="option">
             {{ labels[option] }}
           </mat-chip-option>
         }
       </mat-chip-listbox>
       @if (choice() === 'ROLLING_7D') {
-        <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Semana de referencia (lunes)</mat-label>
-          <input
-            matInput
-            type="date"
-            [value]="filters().referenceWeek ?? ''"
-            (change)="referenceChanged($any($event.target).value)"
+        <sarc-week-select
+          label="Semana"
+          [weeks]="weeks()"
+          [loading]="weeksLoading()"
+          [value]="filters().referenceWeek ?? null"
+          (valueChange)="weekChanged($event)"
+        />
+      }
+      @if (choice() === 'OFFICIAL') {
+        <div class="official" role="group" aria-label="Rango de semanas oficiales">
+          <sarc-week-select
+            label="Desde la semana"
+            hint="Vacío: desde el primer informe semanal oficial"
+            [weeks]="weeks()"
+            [loading]="weeksLoading()"
+            [value]="officialFrom()"
+            (valueChange)="officialChanged($event, officialTo())"
           />
-          <mat-hint>Vacío: última referencia con datos validados.</mat-hint>
-          @if (rangeError(); as message) {
-            <mat-error>{{ message }}</mat-error>
-          }
-        </mat-form-field>
+          <sarc-week-select
+            label="Hasta la semana"
+            hint="Vacío: hasta la última semana cerrada"
+            [weeks]="weeks()"
+            [loading]="weeksLoading()"
+            [value]="officialTo()"
+            (valueChange)="officialChanged(officialFrom(), $event)"
+          />
+        </div>
+        @if (rangeError(); as message) {
+          <p class="range-error" role="alert">{{ message }}</p>
+        }
       }
       @if (choice() === 'CUSTOM') {
         <mat-form-field
@@ -107,6 +132,9 @@ const isoDate = (date: Date): string =>
         </mat-form-field>
       }
     </div>
+    @if (applied()) {
+      <p class="applied">{{ applied() }}</p>
+    }
     <section class="fields" aria-label="Filtros">
       <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
         <mat-label>Red</mat-label>
@@ -183,6 +211,30 @@ const isoDate = (date: Date): string =>
       min-width: 260px;
     }
 
+    /* «Desde» y «Hasta» van juntos: si no caben al lado de los chips, bajan los dos. */
+    .official {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: var(--sarc-space-2) var(--sarc-space-4);
+    }
+
+    .official:has(.wide) {
+      flex-basis: 100%;
+    }
+
+    .applied {
+      margin: calc(-1 * var(--sarc-space-1)) 0 0;
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-medium);
+    }
+
+    .range-error {
+      margin: 0;
+      color: var(--mat-sys-error);
+      font: var(--mat-sys-body-small);
+    }
+
     .fields {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
@@ -202,6 +254,11 @@ export class UptimeFilterBar {
   readonly filters = input.required<UptimeFilters>();
   readonly scope = input.required<readonly ScopeConnectorResponse[]>();
   readonly hasFilters = input.required<boolean>();
+  /** Semanas con datos para los filtros activos; las da la fachada del tablero. */
+  readonly weeks = input<readonly WeekOption[]>([]);
+  readonly weeksLoading = input(false);
+  /** Período aplicado, en texto bajo los chips (FR-153). */
+  readonly applied = input('');
   readonly filtersChange = output<Partial<UptimeFilters>>();
   readonly cleared = output<void>();
   readonly searched = output<string>();
@@ -215,14 +272,31 @@ export class UptimeFilterBar {
   protected readonly brands = BRANDS;
   protected readonly brandLabels = BRAND_LABELS;
   protected readonly choice = signal<PeriodChoice>('LATEST');
+  private readonly listbox = viewChild.required(MatChipListbox);
   protected readonly start = signal<Date | null>(null);
   protected readonly rangeError = signal<string | undefined>(undefined);
+  /** «Semanas oficiales»: lunes de la primera y de la última semana; vacíos = todo el histórico (R12). */
+  // Siguen a los filtros aplicados: si la fachada descarta un rango sin datos, los selectores se vacían.
+  protected readonly officialFrom = linkedSignal<string | null>(() => {
+    const filters = this.filters();
+    return filters.periodKind === 'OFFICIAL' ? (filters.from ?? null) : null;
+  });
+  protected readonly officialTo = linkedSignal<string | null>(() => {
+    const filters = this.filters();
+    return filters.periodKind === 'OFFICIAL' && filters.to ? shiftMonday(filters.to, -1) : null;
+  });
 
   protected choose(choice: PeriodChoice | undefined): void {
-    // Un chip ya elegido no se deselecciona: siempre hay un periodo.
-    if (choice === undefined) return;
+    // Un chip ya elegido no se deselecciona: siempre hay un periodo. Sigue seleccionable para que conserve
+    // aria-selected="true" (FR-153); si se pulsa otra vez, la lista vuelve a marcarlo.
+    if (choice === undefined) {
+      this.listbox().value = this.choice();
+      return;
+    }
     this.choice.set(choice);
     this.rangeError.set(undefined);
+    this.officialFrom.set(null);
+    this.officialTo.set(null);
     if (choice === 'LATEST') {
       this.filtersChange.emit(NO_PERIOD);
     } else if (choice === 'OFFICIAL') {
@@ -245,23 +319,48 @@ export class UptimeFilterBar {
     this.filtersChange.emit({ ...NO_PERIOD, from: isoDate(start), to: isoDate(next) });
   }
 
-  protected referenceChanged(value: string): void {
-    if (value && new Date(value + 'T12:00:00Z').getUTCDay() !== 1) {
-      this.rangeError.set('Elige un lunes como referencia.');
-      return;
-    }
-    this.rangeError.set(undefined);
+  protected weekChanged(week: string | null): void {
     this.filtersChange.emit({
       ...NO_PERIOD,
       periodKind: 'PROVISIONAL',
       periodType: 'ROLLING_7D',
-      referenceWeek: value || undefined,
+      referenceWeek: week ?? undefined,
+    });
+  }
+
+  /** Con las dos semanas se aplica el rango; el fin va como el lunes siguiente, exclusivo. */
+  protected officialChanged(from: string | null, to: string | null): void {
+    this.officialFrom.set(from);
+    this.officialTo.set(to);
+    if (from && to && from > to) {
+      this.rangeError.set('«Desde la semana» no puede ser posterior a «Hasta la semana».');
+      return;
+    }
+    this.rangeError.set(undefined);
+    if (from === null && to === null) {
+      this.filtersChange.emit({ ...NO_PERIOD, periodKind: 'OFFICIAL' });
+      return;
+    }
+    // Un extremo vacío es la primera o la última semana con datos de la lista.
+    const starts = this.weeks()
+      .map((week) => week.weekStart)
+      .sort();
+    const first = from ?? starts[0] ?? to;
+    const last = to ?? starts.at(-1) ?? from;
+    if (!first || !last) return;
+    this.filtersChange.emit({
+      ...NO_PERIOD,
+      periodKind: 'OFFICIAL',
+      from: first,
+      to: shiftMonday(last, 1),
     });
   }
 
   protected clear(): void {
     this.choice.set('LATEST');
     this.start.set(null);
+    this.officialFrom.set(null);
+    this.officialTo.set(null);
     this.rangeError.set(undefined);
     this.cleared.emit();
   }

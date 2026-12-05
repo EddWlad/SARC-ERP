@@ -302,4 +302,96 @@ class ManagementReportApiTest extends IncidentReportSupport {
 		get(analyst(), "/reports/management?format=PDF").andExpect(status().isBadRequest());
 		get(analyst(), "/summary?" + period("")).andExpect(jsonPath("$.totals.episodes").value(5));
 	}
+
+	// ----- Incidencias sin ticket (US6, A16; correccion del 2026-12-05) -----
+
+	/**
+	 * Quita el numero a dos casos del fixture, el cerrado 9003 y el abierto 9004: siguen con sus episodios y sus hitos,
+	 * como una incidencia registrada sin ticket.
+	 */
+	private List<UUID> withoutNumber() {
+		List<UUID> ids = jdbc.queryForList(
+				"SELECT id FROM inc_ticket WHERE ticket_number IN (9003, 9004) ORDER BY ticket_number", UUID.class);
+		jdbc.update("UPDATE inc_ticket SET ticket_number = NULL WHERE ticket_number IN (9003, 9004)");
+		return ids;
+	}
+
+	@Test
+	void scenarioA16TicketlessCasesCountInTheIndicatorsAndTheBlockAgreesEverywhere() throws Exception {
+		fixture();
+		String before = summaryJson("");
+		withoutNumber();
+		String json = summaryJson("");
+
+		for (String path : List.of("$.totals", "$.measures", "$.validation", "$.byType", "$.byPriority", "$.byClass",
+				"$.references", "$.visits", "$.openTicketsAtCutOff")) {
+			assertThat(JsonPath.<Object>read(json, path)).as("mismo flujo: " + path).isEqualTo(JsonPath.read(before, path));
+		}
+		assertThat(JsonPath.<Integer>read(before, "$.ticketless.total")).isZero();
+		assertThat(JsonPath.<Integer>read(json, "$.ticketless.total")).isEqualTo(2);
+		assertThat(JsonPath.<Integer>read(json, "$.ticketless.open")).isEqualTo(1);
+		assertThat(JsonPath.<Integer>read(json, "$.ticketless.closed")).isEqualTo(1);
+		assertThat(JsonPath.<String>read(json, "$.ticketless.byType[0].key")).isEqualTo("DISCONNECTION");
+		assertThat(JsonPath.<Integer>read(json, "$.ticketless.byType[0].count")).isEqualTo(2);
+		assertThat(JsonPath.<String>read(json, "$.ticketless.note")).isEqualTo(ManagementData.Ticketless.NOTE);
+
+		String pdf = pdfText(report("PDF", "").getResponse().getContentAsByteArray());
+		assertThat(pdf).contains("7. Incidencias sin ticket", "Incidencias sin ticket: 2 · Abiertas: 1 · Cerradas: 1");
+		assertThat(pdf.replaceAll("\\s+", " ")).as("el detalle nombra el caso sin numero").contains("Sin ticket ·");
+
+		MvcResult excel = report("XLSX", "");
+		try (var book = new XSSFWorkbook(new ByteArrayInputStream(excel.getResponse().getContentAsByteArray()))) {
+			Sheet summary = book.getSheet("Resumen");
+			assertThat(summaryRow(summary, "Incidencias sin ticket").get(0)).isEqualTo("2");
+			assertThat(summaryRow(summary, "Sin ticket · Abiertas").get(0)).isEqualTo("1");
+			assertThat(summaryRow(summary, "Sin ticket · Cerradas").get(0)).isEqualTo("1");
+			assertThat(summaryRow(summary, "Tickets únicos").get(0)).isEqualTo("5");
+			assertThat(book.getSheet("Sin ticket")).as("ya no hay hoja aparte").isNull();
+		}
+		String id = excel.getResponse().getHeader("X-Report-Id");
+		assertThat(jdbc.queryForObject("SELECT details->>'ticketlessCount' FROM audit_event WHERE entity_id = ?::uuid"
+				+ " AND action = 'INCIDENT_MANAGEMENT_REPORT_GENERATED'", String.class, id)).isEqualTo("2");
+	}
+
+	@Test
+	void theFiltersApplyToTicketlessCasesLikeToTickets() throws Exception {
+		fixture();
+		withoutNumber();
+
+		assertThat(JsonPath.<Integer>read(summaryJson("&priority=HIGH"), "$.ticketless.total")).isEqualTo(2);
+		assertThat(JsonPath.<Integer>read(summaryJson("&priority=MEDIUM"), "$.ticketless.total")).isZero();
+		assertThat(JsonPath.<Integer>read(summaryJson("&network=JAC"), "$.ticketless.total")).isZero();
+	}
+
+	@Test
+	void aReportIssuedBeforeAssigningTheNumberKeepsItsFingerprint() throws Exception {
+		fixture();
+		UUID closed = withoutNumber().get(0);
+		// El fixture inserta 9001 a 9005 sin pasar por el contador; el siguiente numero va despues.
+		jdbc.update("UPDATE inc_ticket_numbering SET next_number = 9100 WHERE id = 1");
+		MvcResult first = report("XLSX", "");
+		String id = first.getResponse().getHeader("X-Report-Id");
+		java.time.Instant cutOff = java.time.Instant.parse(first.getResponse().getHeader("X-Report-Cut-Off"));
+		String issuedRows = jdbc.queryForObject("SELECT details->>'rowsSha256' FROM audit_event WHERE entity_id = ?::uuid"
+				+ " AND action = 'INCIDENT_MANAGEMENT_REPORT_GENERATED'", String.class, id);
+		Thread.sleep(25);
+		post(analyst(), "/tickets/" + closed + "/assign-number", "{\"version\":%d}".formatted(versionOf(closed)))
+				.andExpect(status().isOk());
+
+		SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("lector", "x", "ROLE_ANALISTA"));
+		try {
+			var selection = new IncidentManagementQuery.Selection(M2, last(M2), null, null, null, null);
+			ManagementData rebuilt = new TransactionTemplate(transactions).execute(status -> query.management(selection, cutOff));
+			ManagementData now = new TransactionTemplate(transactions)
+					.execute(status -> query.management(selection, java.time.Instant.now()));
+			assertThat(ManagementReportService.rowsSha256(rebuilt)).as("el caso sigue «Sin ticket» en su corte")
+					.isEqualTo(issuedRows);
+			assertThat(rebuilt.ticketless().total()).isEqualTo(2);
+			assertThat(now.ticketless().total()).isEqualTo(1);
+			assertThat(ManagementReportService.rowsSha256(now)).isNotEqualTo(issuedRows);
+		}
+		finally {
+			SecurityContextHolder.clearContext();
+		}
+	}
 }

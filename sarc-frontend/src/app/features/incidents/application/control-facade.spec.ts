@@ -28,6 +28,7 @@ function summary(
     lastActivityAt: '2026-11-21T15:00:00Z',
     episodeCount: 1,
     version: 0,
+    withTicket: true,
     ...overrides,
   };
 }

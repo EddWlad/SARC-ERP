@@ -47,12 +47,12 @@ class TicketRepositoryAdapter implements TicketRepository {
 
 	@Override
 	public List<Ticket> findCreatedUntil(java.time.Instant cutOff) {
-		return jpa.findByCreatedAtLessThanEqualOrderByTicketNumberAsc(cutOff);
+		return jpa.findByCreatedAtLessThanEqualOrderByTicketNumberAscCreatedAtAsc(cutOff);
 	}
 
 	@Override
 	public List<Ticket> findOpenByDuplicateKey(String duplicateKey) {
-		return jpa.findByDuplicateKeyAndStateOrderByTicketNumberAsc(duplicateKey,
+		return jpa.findByDuplicateKeyAndStateOrderByTicketNumberAscCreatedAtAsc(duplicateKey,
 				com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.TicketState.OPEN);
 	}
 }
@@ -140,9 +140,9 @@ interface TicketJpaRepository extends JpaRepository<Ticket, UUID> {
 
 	Optional<Ticket> findByClientRequestId(UUID clientRequestId);
 
-	List<Ticket> findByCreatedAtLessThanEqualOrderByTicketNumberAsc(java.time.Instant cutOff);
+	List<Ticket> findByCreatedAtLessThanEqualOrderByTicketNumberAscCreatedAtAsc(java.time.Instant cutOff);
 
-	List<Ticket> findByDuplicateKeyAndStateOrderByTicketNumberAsc(String duplicateKey,
+	List<Ticket> findByDuplicateKeyAndStateOrderByTicketNumberAscCreatedAtAsc(String duplicateKey,
 			com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.TicketState state);
 }
 

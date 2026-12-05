@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tidsec.sarc_bakend.modules.incident.domain.IncidentErrors;
-import com.tidsec.sarc_bakend.modules.incident.domain.model.numbering.TicketCode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.IncidentType;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.Priority;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.ReportOrigin;
@@ -241,7 +240,7 @@ public class TicketFollowUpService {
 	}
 
 	private static String code(Ticket ticket) {
-		return new TicketCode(ticket.getTicketNumber()).text();
+		return ticket.reference();
 	}
 
 	private static String requireText(String text, String message) {

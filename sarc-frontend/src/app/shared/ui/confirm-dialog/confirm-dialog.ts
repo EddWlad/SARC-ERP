@@ -6,6 +6,8 @@ export interface ConfirmDialogData {
   readonly title: string;
   readonly message: string;
   readonly confirmLabel: string;
+  /** Accion de efecto amplio: el foco inicial queda en «Cancelar». */
+  readonly focusCancel?: boolean;
 }
 
 /** Confirmacion generica. Se cierra con `true` solo si el usuario confirma. */
@@ -18,8 +20,20 @@ export interface ConfirmDialogData {
       <p>{{ data.message }}</p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close>Cancelar</button>
-      <button matButton="filled" type="button" [mat-dialog-close]="true" cdkFocusInitial>
+      <button
+        matButton
+        type="button"
+        mat-dialog-close
+        [attr.cdkFocusInitial]="data.focusCancel ? '' : null"
+      >
+        Cancelar
+      </button>
+      <button
+        matButton="filled"
+        type="button"
+        [mat-dialog-close]="true"
+        [attr.cdkFocusInitial]="data.focusCancel ? null : ''"
+      >
         {{ data.confirmLabel }}
       </button>
     </mat-dialog-actions>

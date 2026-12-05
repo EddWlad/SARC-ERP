@@ -60,6 +60,7 @@ abstract class UptimeApiSupport {
 
 	Cookie analyst;
 	Cookie manager;
+	Cookie admin;
 
 	@BeforeEach
 	void prepare() throws Exception {
@@ -68,8 +69,10 @@ abstract class UptimeApiSupport {
 		Feature005Fixtures.seedInventory(jdbc);
 		user("analista", Role.ANALISTA);
 		user("gerente", Role.GERENTE);
+		user("admin", Role.ADMINISTRADOR);
 		analyst = WebSessions.login(mvc, "analista@qa005.example.test", PASSWORD);
 		manager = WebSessions.login(mvc, "gerente@qa005.example.test", PASSWORD);
+		admin = WebSessions.login(mvc, "admin@qa005.example.test", PASSWORD);
 	}
 
 	private void user(String name, Role role) {

@@ -26,9 +26,25 @@ class InterruptedUptimeImportRecoveryTest {
 				PeriodType.ROLLING_24H, ImportOrigin.PASTE, "pegado.txt", "sha", "ref");
 		when(imports.findBatchesInProgress()).thenReturn(List.of(batch));
 
-		new InterruptedUptimeImportRecovery(imports,mock(com.tidsec.sarc_bakend.modules.uptime.domain.repository.TemporalTransitionWorkRepository.class),java.time.Clock.systemUTC()).markInterrupted();
+		new InterruptedUptimeImportRecovery(imports,mock(com.tidsec.sarc_bakend.modules.uptime.domain.repository.TemporalTransitionWorkRepository.class),java.time.Clock.systemUTC(),mock(com.tidsec.sarc_bakend.modules.uptime.domain.repository.WeeklyRecognitionRunRepository.class)).markInterrupted();
 
 		assertThat(batch.getStatus()).isEqualTo(ImportStatus.FAILED);
 		verify(imports).saveBatch(batch);
+	}
+
+	@Test
+	void aRecognitionRunInProgressAtStartupIsMarkedInterrupted() {
+		var runs = mock(com.tidsec.sarc_bakend.modules.uptime.domain.repository.WeeklyRecognitionRunRepository.class);
+		var run = com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.WeeklyRecognitionRun.queue(UUID.randomUUID().toString(),
+				UUID.randomUUID(), null, null);
+		run.start("a".repeat(64), java.time.Instant.now());
+		when(runs.findRunning()).thenReturn(List.of(run));
+
+		new InterruptedUptimeImportRecovery(mock(UptimeImportRepository.class),
+				mock(com.tidsec.sarc_bakend.modules.uptime.domain.repository.TemporalTransitionWorkRepository.class),
+				java.time.Clock.systemUTC(), runs).markInterrupted();
+
+		assertThat(run.getStatus()).isEqualTo(com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.RecognitionRunStatus.INTERRUPTED);
+		verify(runs).save(run);
 	}
 }

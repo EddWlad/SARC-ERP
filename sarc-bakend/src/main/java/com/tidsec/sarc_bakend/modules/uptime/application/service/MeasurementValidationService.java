@@ -21,6 +21,7 @@ import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.Measuremen
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.MeasurementRevision;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.ReviewState;
 import com.tidsec.sarc_bakend.modules.uptime.domain.repository.MeasurementRepository;
+import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.RecognitionTrigger;
 import com.tidsec.sarc_bakend.shared.audit.AuditTrail;
 import com.tidsec.sarc_bakend.shared.error.NotFoundException;
 import com.tidsec.sarc_bakend.shared.security.CurrentActor;
@@ -38,9 +39,11 @@ public class MeasurementValidationService {
 	private final CurrentActor actor;
 	private final Clock clock;
 	private final TransactionTemplate transactions;
+	private final WeeklyRecognitionLedger recognition;
 
 	MeasurementValidationService(MeasurementRepository measurements, AuditTrail audit, CurrentActor actor, Clock clock,
-			TransactionTemplate transactions) {
+			TransactionTemplate transactions, WeeklyRecognitionLedger recognition) {
+		this.recognition = recognition;
 		this.measurements = measurements;
 		this.audit = audit;
 		this.actor = actor;
@@ -110,6 +113,7 @@ public class MeasurementValidationService {
 				: measurements.findRevision(measurement.getId(), measurement.getEffectiveRevision()).orElseThrow();
 		measurement.validate(latest, effective, actor.id().orElse(null), clock.instant(), blankToNull(justification));
 		measurements.save(measurement);
+		recognition.record(measurement, latest, RecognitionTrigger.VALIDATION);
 		audit.record("UPTIME_MEASUREMENT_VALIDATED", "UPTIME_MEASUREMENT", measurement.getId(),
 				Map.of("revision", Integer.toString(latest.getRevision())));
 		return new MeasurementView(measurement, latest);
@@ -139,6 +143,8 @@ public class MeasurementValidationService {
 				saved.getVersion(), actor.id().orElse(null), now));
 		audit.record(auditAction, "UPTIME_MEASUREMENT", saved.getId(), Map.of("excluded",
 				Boolean.toString(saved.isExcluded())));
+		recognition.record(saved, latest(saved), action == MeasurementExclusion.Action.EXCLUDED
+				? RecognitionTrigger.EXCLUSION : RecognitionTrigger.RESTORATION);
 		return new MeasurementView(saved, latest(saved));
 	}
 

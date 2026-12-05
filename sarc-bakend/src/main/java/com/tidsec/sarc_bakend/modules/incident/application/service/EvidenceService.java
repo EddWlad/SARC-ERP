@@ -15,7 +15,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.tidsec.sarc_bakend.modules.incident.application.port.IncidentSettings;
 import com.tidsec.sarc_bakend.modules.incident.domain.IncidentErrors;
-import com.tidsec.sarc_bakend.modules.incident.domain.model.numbering.TicketCode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.Evidence;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.EvidenceFormat;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.EvidencePurpose;
@@ -145,7 +144,7 @@ public class EvidenceService {
 					sha256, sanitize(originalName), author, now));
 			ticket.touch(now);
 			audit.record("TICKET_EVIDENCE_ADDED", "INCIDENT_TICKET", ticketId, Map.of("code",
-					new TicketCode(ticket.getTicketNumber()).text(), "evidence", evidenceId.toString(), "sha256", sha256,
+					ticket.reference(), "evidence", evidenceId.toString(), "sha256", sha256,
 					"format", format.name()));
 		}
 		catch (RuntimeException ex) {

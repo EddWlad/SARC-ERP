@@ -4,6 +4,7 @@ import { inject, Service } from '@angular/core';
 import { MessageOptions } from '../domain/incident-message';
 import {
   AddRelationRequest,
+  AssignNumberRequest,
   AnnulRequest,
   ConfigureNumberingRequest,
   CloseRequest,
@@ -21,6 +22,7 @@ import {
   NumberingResponse,
   OpenMatchResponse,
   PriorityRequest,
+  RegistryPageResponse,
   ReopenRequest,
   ReclassifyRequest,
   ResponsibleRequest,
@@ -46,6 +48,23 @@ export interface TicketQuery {
   readonly to?: string;
   /** `campo` o `campo,asc|desc`. */
   readonly sort?: string;
+  readonly page?: number;
+  readonly size?: number;
+}
+
+/** Filtros, orden y pagina del «Registro» unificado (feature 012). Los vacios no se envian. */
+export interface RegistryQuery {
+  /** `ALL` (inicial), `TICKET` o `TICKETLESS`. */
+  readonly record?: string;
+  readonly state?: string;
+  readonly elementClass?: string;
+  readonly incidentType?: string;
+  readonly priority?: string;
+  readonly network?: string;
+  readonly condition?: string;
+  readonly search?: string;
+  readonly sort?: string;
+  readonly direction?: string;
   readonly page?: number;
   readonly size?: number;
 }
@@ -106,6 +125,13 @@ export class IncidentsApi {
 
   tickets(query: TicketQuery) {
     return this.http.get<TicketPageResponse>(`${this.baseUrl}/tickets`, { params: params(query) });
+  }
+
+  /** El Registro unificado de tickets e incidencias sin ticket (FR-108). */
+  registry(query: RegistryQuery) {
+    return this.http.get<RegistryPageResponse>(`${this.baseUrl}/registry`, {
+      params: params(query),
+    });
   }
 
   /** «Control de tickets» en PDF o Excel, con las mismas filas que el listado del mismo periodo (FR-077). */
@@ -223,6 +249,14 @@ export class IncidentsApi {
   }
 
   /** Reabre el ticket con un episodio nuevo (FR-049). */
+  /** Da el siguiente número a una incidencia sin ticket; conserva su flujo y su cronología. */
+  assignTicketNumber(id: string, body: AssignNumberRequest) {
+    return this.http.post<TicketDetailResponse>(
+      `${this.baseUrl}/tickets/${id}/assign-number`,
+      body,
+    );
+  }
+
   reopenTicket(id: string, body: ReopenRequest) {
     return this.http.post<TicketDetailResponse>(`${this.baseUrl}/tickets/${id}/reopen`, body);
   }

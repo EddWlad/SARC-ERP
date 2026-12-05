@@ -31,7 +31,7 @@ import { AnnulDialog } from '../annul-dialog/annul-dialog';
         @for (event of timeline(); track event.id) {
           <li [class.annulled]="event.annulled">
             <div class="head">
-              <strong>{{ typeLabels[asType(event.type)] }}</strong>
+              <strong>{{ typeLabel(event.type) }}</strong>
               @if (event.targetKind) {
                 <span>· a {{ targetLabels[asTarget(event.targetKind)] }}</span>
               }
@@ -52,7 +52,7 @@ import { AnnulDialog } from '../annul-dialog/annul-dialog';
                   matButton="text"
                   type="button"
                   [attr.aria-label]="
-                    'Anular ' + typeLabels[asType(event.type)] + ' del ' + instant(event.occurredAt)
+                    'Anular ' + typeLabel(event.type) + ' del ' + instant(event.occurredAt)
                   "
                   (click)="annul(event)"
                 >
@@ -116,9 +116,13 @@ export class TimelinePanel {
   private readonly dialog = inject(MatDialog);
   private readonly notifier = inject(Notifier);
 
-  protected readonly typeLabels = EVENT_TYPE_LABELS;
   protected readonly targetLabels = TARGET_KIND_LABELS;
   protected readonly instant = formatInstant;
+
+  /** Un tipo que esta version no conoce se muestra con un rotulo generico en lugar de romper la cronologia. */
+  protected typeLabel(type: string): string {
+    return EVENT_TYPE_LABELS[type as EventType] ?? 'Evento';
+  }
 
   protected asType(type: string): EventType {
     return type as EventType;

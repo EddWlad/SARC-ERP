@@ -60,9 +60,11 @@ public class UptimeQueryService {
 	private final UptimeReadAccess access;
 	private final OperatingZone zone;
 	private final Clock clock;
+	private final WeeklyOfficialService weeklyOfficial;
 
 	UptimeQueryService(MeasurementRepository measurements, ConnectorDirectory connectors, UptimeReadAccess access,
-			OperatingZone zone, Clock clock) {
+			OperatingZone zone, Clock clock, WeeklyOfficialService weeklyOfficial) {
+		this.weeklyOfficial = weeklyOfficial;
 		this.measurements = measurements;
 		this.connectors = connectors;
 		this.access = access;
@@ -70,8 +72,23 @@ public class UptimeQueryService {
 		this.clock = clock;
 	}
 
+	/** El resumen de siempre y, si el reconocimiento esta habilitado, el bloque «Informe semanal oficial». */
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public UptimeView view(UptimeFilter filter) {
+		check(filter);
+		var weekly = weeklyOfficial.compute(filter, connectorsOf(filter));
+		Set<UUID> recognized = weekly.map(com.tidsec.sarc_bakend.modules.uptime.application.result.WeeklyOfficialView::recognizedMeasurements)
+				.orElse(Set.of());
+		UptimeView base = baseView(filter, recognized);
+		return weekly.map(base::withWeeklyOfficial).orElse(base);
+	}
+
+	private UptimeView baseView(UptimeFilter filter) {
+		return baseView(filter, Set.of());
+	}
+
+	/** {@code recognized}: lecturas que ya son «Informe semanal oficial» y no se repiten como provisionales. */
+	private UptimeView baseView(UptimeFilter filter, Set<UUID> recognized) {
 		check(filter);
 		Instant now = clock.instant();
 		List<MeasurableConnector> scope = connectorsOf(filter);
@@ -79,7 +96,7 @@ public class UptimeQueryService {
 		boolean chosen = filter.from() != null;
         boolean weekly = filter.referenceWeek()!=null || !chosen && filter.periodKind()==Kind.PROVISIONAL
             && filter.periodType()==PeriodType.ROLLING_7D;
-        if (weekly) return referenceView(filter,scope,now);
+        if (weekly) return referenceView(filter,scope,now,recognized);
 		Instant from = chosen ? zone.startOf(filter.from()) : now.minus(LOOKBACK);
 		Instant to = chosen ? zone.startOf(filter.to()) : now;
 		List<MeasurementFact> unfilteredFacts = measurements.findFacts(from, to);
@@ -95,7 +112,7 @@ public class UptimeQueryService {
 		Kpis official = published(officialUnits);
 		Kpis provisional = published(provisionalUnits);
         if (!chosen && filter.periodKind()==null && windows.stream().noneMatch(w->w.type().isExact()) && measurements.latestIncludedReference().isPresent())
-            return referenceView(filter,scope,now);
+            return referenceView(filter,scope,now,recognized);
 
 		Kind kind = headline(filter, official, provisional);
         if(kind==Kind.NONE && !chosen && filter.periodKind()==null)kind=OpeningPeriodPolicy.resolve(windows).kind();
@@ -135,20 +152,21 @@ public class UptimeQueryService {
 	}
 
     private UptimeView resultsView(UptimeFilter filter) {
-        UptimeView view=view(filter);
+        UptimeView view=baseView(filter);
         if (view.selection().basis()==UptimeView.SelectionBasis.REFERENCE_WEEK && filter.temporalSection()==null)
             throw new BusinessRuleException("UPTIME_SECTION_REQUIRED","Elige el apartado temporal de los resultados.");
         return view;
     }
 
-    private UptimeView referenceView(UptimeFilter filter,List<MeasurableConnector> scope,Instant now) {
+    private UptimeView referenceView(UptimeFilter filter,List<MeasurableConnector> scope,Instant now,Set<UUID> recognized) {
         LocalDate week=filter.referenceWeek()!=null?filter.referenceWeek():measurements.latestIncludedReference().orElse(null);
         var resolved=new UptimeView.ResolvedPeriod(week==null?Kind.NONE:Kind.PROVISIONAL,
             PeriodType.ROLLING_7D,null,null,zone.zone().getId());
         var selection=new UptimeView.Selection(week==null?UptimeView.SelectionBasis.NONE:UptimeView.SelectionBasis.REFERENCE_WEEK,
             week,PeriodType.ROLLING_7D,zone.zone().getId(),filter.temporalSection());
         List<MeasurementFact> facts=week==null?List.of():measurements.findReferenceFacts(week,
-            scope.stream().map(MeasurableConnector::connectorId).toList());
+            scope.stream().map(MeasurableConnector::connectorId).toList()).stream()
+            .filter(f->!recognized.contains(f.measurementId())).toList();
         List<MeasurementFact> known=facts.stream().filter(f->f.belongsTo(TemporalPrecision.KNOWN_RANGE))
             .filter(f->f.periodType()==PeriodType.ROLLING_7D).toList();
         List<MeasurementFact> reference=facts.stream().filter(f->f.belongsTo(TemporalPrecision.REFERENCE_WEEK)).toList();
@@ -193,7 +211,7 @@ public class UptimeQueryService {
 			throw new BusinessRuleException("UPTIME_RANGE_TOO_LONG", "El rango no puede superar 366 dias.");
 		}
 		if (filter.periodKind() == Kind.PROVISIONAL && (filter.periodType() == null || filter.periodType().isExact())) {
-			throw new BusinessRuleException("UPTIME_PERIOD_TYPE_REQUIRED", "Elige el tipo de ventana provisional.");
+			throw new BusinessRuleException("UPTIME_PERIOD_TYPE_REQUIRED", "Elige el tipo de ventana.");
 		}
 		if (filter.periodKind() == Kind.OFFICIAL && filter.from() != null
 				&& (filter.from().getDayOfWeek() != DayOfWeek.MONDAY || filter.to().getDayOfWeek() != DayOfWeek.MONDAY)) {

@@ -19,15 +19,22 @@ class InterruptedUptimeImportRecovery {
 	private final UptimeImportRepository imports;
     private final com.tidsec.sarc_bakend.modules.uptime.domain.repository.TemporalTransitionWorkRepository temporal;
     private final java.time.Clock clock;
+    private final com.tidsec.sarc_bakend.modules.uptime.domain.repository.WeeklyRecognitionRunRepository recognition;
 
-	InterruptedUptimeImportRecovery(UptimeImportRepository imports,com.tidsec.sarc_bakend.modules.uptime.domain.repository.TemporalTransitionWorkRepository temporal,java.time.Clock clock) {
-		this.imports = imports;this.temporal=temporal;this.clock=clock;
+	InterruptedUptimeImportRecovery(UptimeImportRepository imports,com.tidsec.sarc_bakend.modules.uptime.domain.repository.TemporalTransitionWorkRepository temporal,java.time.Clock clock,
+			com.tidsec.sarc_bakend.modules.uptime.domain.repository.WeeklyRecognitionRunRepository recognition) {
+		this.imports = imports;this.temporal=temporal;this.clock=clock;this.recognition=recognition;
 	}
 
 	@EventListener(ApplicationReadyEvent.class)
 	@Transactional
 	void markInterrupted() {
         for (var work:temporal.findInProgress()) {work.interrupt(clock.instant());temporal.save(work);}
+        // Una ejecucion del reconocimiento en curso se interrumpio: queda lista para continuarla con «retry».
+        for (var run:recognition.findRunning()) {
+            run.interrupt(clock.instant());recognition.save(run);
+            log.warn("Reconocimiento semanal {} interrumpido por reinicio", run.getId());
+        }
 		for (UptimeImportBatch batch : imports.findBatchesInProgress()) {
 			batch.failBecauseInterrupted();
 			imports.saveBatch(batch);

@@ -19,7 +19,7 @@ import com.tidsec.sarc_bakend.shared.report.ReportFormat;
  * Excel de «Gestión de incidencias» (FR-085): una hoja por bloque, con encabezados y filtros, para que cada cifra de
  * {@code Resumen} se compruebe con un conteo o un promedio sobre {@code Episodios}. Los tiempos van como numeros y un hito
  * sin hora queda vacio, nunca en cero. Las hojas son {@code Resumen}, {@code Tickets}, {@code Episodios},
- * {@code Bitácora}, {@code Comunicaciones}, {@code Visitas} y {@code Metodología}.
+ * {@code Bitácora}, {@code Comunicaciones}, {@code Visitas} y {@code Metodología}; los casos sin ticket van en {@code Tickets} y {@code Episodios} como cualquier caso.
  */
 @Component
 class ManagementReportExcelRenderer implements ManagementReportRenderer {
@@ -102,6 +102,14 @@ class ManagementReportExcelRenderer implements ManagementReportRenderer {
 		rows.add(row("Visitas canceladas o aplazadas", kpis.visits().cancelledOrPostponed(), kpis.visits().requested(), null,
 				"Etapa alcanzada"));
 		rows.add(row("Visitas ejecutadas", kpis.visits().executed(), kpis.visits().requested(), null, "Etapa alcanzada"));
+		var ticketless = data.ticketless();
+		rows.add(row(ManagementLabels.TICKETLESS_TOTAL, ticketless.total(), null, null, ticketless.note()));
+		rows.add(row("Sin ticket · " + ManagementLabels.TICKETLESS_OPEN, ticketless.open(), ticketless.total(), null,
+				"Estado al corte"));
+		rows.add(row("Sin ticket · " + ManagementLabels.TICKETLESS_CLOSED, ticketless.closed(), ticketless.total(), null,
+				"Estado al corte"));
+		ticketless.byType().forEach((type, count) -> rows.add(row("Sin ticket · " + ManagementLabels.key("type", type),
+				count, ticketless.total(), null, "Incidencias sin ticket por tipo")));
 		return rows;
 	}
 

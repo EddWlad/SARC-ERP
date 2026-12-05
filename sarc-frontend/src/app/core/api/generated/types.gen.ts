@@ -38,7 +38,7 @@ export type UptimeImportRowResponse = {
     reportedPercent?: string | null;
     classification: 'NEW' | 'IDENTICAL' | 'CONFLICT' | 'INVALID' | 'PENDING_LINK';
     issues: Array<RowIssue>;
-    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH'>;
+    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH' | 'ZERO_PERCENT_WITH_UPTIME_STATES' | 'FULL_OFFLINE_WITH_PERCENT'>;
     approved: boolean;
     justification?: string | null;
     existingMeasurementId?: string | null;
@@ -47,6 +47,7 @@ export type UptimeImportRowResponse = {
     version: number;
     temporalPrecision: 'KNOWN_RANGE' | 'REFERENCE_WEEK' | 'REQUIRES_RECONCILIATION';
     referenceWeek?: string | null;
+    statesReported: boolean;
 };
 
 export type UpdateConnectorAliasRequest = {
@@ -178,7 +179,7 @@ export type TicketEquipment = {
 
 export type TicketEventResponse = {
     id: string;
-    type: 'TICKET_CREATED' | 'VALIDATION' | 'CORRECTIVE_ACTION' | 'ESCALATED' | 'OBSERVATION' | 'DATA_CORRECTED' | 'PRIORITY_CHANGED' | 'RESPONSIBLE_ASSIGNED' | 'SHIFT_HANDOVER' | 'RECLASSIFIED' | 'VISIT_STAGE' | 'COMMUNICATION_RECORDED' | 'EVIDENCE_ADDED' | 'MILESTONE_RECORDED' | 'MILESTONE_CORRECTED' | 'TICKET_CLOSED' | 'TICKET_REOPENED' | 'RELATION_ADDED';
+    type: 'TICKET_CREATED' | 'VALIDATION' | 'CORRECTIVE_ACTION' | 'ESCALATED' | 'OBSERVATION' | 'DATA_CORRECTED' | 'PRIORITY_CHANGED' | 'RESPONSIBLE_ASSIGNED' | 'SHIFT_HANDOVER' | 'RECLASSIFIED' | 'VISIT_STAGE' | 'COMMUNICATION_RECORDED' | 'EVIDENCE_ADDED' | 'MILESTONE_RECORDED' | 'MILESTONE_CORRECTED' | 'TICKET_CLOSED' | 'TICKET_REOPENED' | 'RELATION_ADDED' | 'PRIOR_HANDLING' | 'TICKET_NUMBER_ASSIGNED';
     occurredAt: string;
     recordedAt: string;
     recordedBy?: string | null;
@@ -270,6 +271,7 @@ export type TicketSummaryResponse = {
     episodeCount: number;
     version: number;
     stateAtPeriodEnd?: 'OPEN' | 'CLOSED';
+    withTicket: boolean;
 };
 
 export type TicketVisitResponse = {
@@ -494,6 +496,67 @@ export type TemporaryPasswordResponse = {
     temporaryPassword: string;
 };
 
+export type RecognitionRun = {
+    runId: string;
+    status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'INTERRUPTED' | 'REVOKED';
+    failureReason?: 'CHECKSUM_CHANGED' | 'ERROR';
+    attempt: number;
+    summary?: {
+        [key: string]: unknown;
+    } | null;
+    beforeChecksum?: string | null;
+    afterChecksum?: string | null;
+    startedAt?: string | null;
+    finishedAt?: string | null;
+    processed: number;
+    revokedAt?: string | null;
+    revokeReason?: string | null;
+};
+
+export type RevokeRecognitionRequest = {
+    reason: string;
+};
+
+export type WeeklySingleDecision = {
+    connectorId?: string | null;
+    referenceWeek?: string | null;
+    action: 'CHOOSE' | 'ASSIGN_WEEK' | 'KEEP_PROVISIONAL';
+    chosenMeasurementId?: string | null;
+    measurementId?: string | null;
+    assignedWeek?: string | null;
+    candidateRevisions: {
+        [key: string]: string;
+    };
+    justification?: string | null;
+};
+
+export type WeeklyBatchDecision = {
+    route: 'CAPTURE' | 'REPORT_FILE';
+    justification?: string | null;
+    cases: Array<WeeklyCaseRef>;
+};
+
+export type WeeklyCaseRef = {
+    connectorId: string;
+    referenceWeek: string;
+    candidateRevisions: {
+        [key: string]: string;
+    };
+};
+
+export type WeeklyBatchCase = {
+    connectorId: string;
+    referenceWeek: string;
+    reason: string;
+};
+
+export type WeeklyBatchResponse = {
+    batchId: string;
+    applied: number;
+    keptInReview: Array<WeeklyBatchCase>;
+    rejected: Array<WeeklyBatchCase>;
+};
+
 export type LinkRowRequest = {
     version: number;
     connectorId: string;
@@ -503,18 +566,20 @@ export type LinkRowRequest = {
 export type RegisterMeasurementRequest = {
     connectorId: string;
     source: 'ENERLINK';
-    periodStart: string;
-    periodEnd: string;
-    periodType: 'ROLLING_24H' | 'ROLLING_7D' | 'ROLLING_30D' | 'EXACT_WEEK';
+    periodStart?: string | null;
+    periodEnd?: string | null;
+    periodType?: 'ROLLING_24H' | 'ROLLING_7D' | 'ROLLING_30D' | 'EXACT_WEEK';
     exactConfirmed?: boolean;
-    availableMinutes: number;
-    occupiedMinutes: number;
-    faultMinutes: number;
-    offlineMinutes: number;
+    availableMinutes?: number | null;
+    occupiedMinutes?: number | null;
+    faultMinutes?: number | null;
+    offlineMinutes?: number | null;
     reportedPercent?: number;
     origin: 'MANUAL' | 'BLOCK' | 'FILE' | 'PASTE';
     sourceText?: string;
     referenceWeek?: string;
+    captureMode?: 'RANGE' | 'WEEKLY_REPORT';
+    statesReported?: boolean | null;
 };
 
 export type MeasurementResponse = {
@@ -538,12 +603,23 @@ export type MeasurementResponse = {
     evaluatedMinutes?: number | null;
     uptimePercent?: string | null;
     reportedPercent?: string | null;
-    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH'>;
+    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH' | 'ZERO_PERCENT_WITH_UPTIME_STATES' | 'FULL_OFFLINE_WITH_PERCENT'>;
     validatable: boolean;
     excluded: boolean;
     uptimeBasis: 'STATES' | 'REPORTED_PERCENT';
     temporalPrecision: 'KNOWN_RANGE' | 'REFERENCE_WEEK' | 'REQUIRES_RECONCILIATION';
     referenceWeek?: string | null;
+    statesReported: boolean;
+    observationDetails: Array<ObservationDetailResponse>;
+};
+
+export type ObservationDetailResponse = {
+    code: 'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH' | 'ZERO_PERCENT_WITH_UPTIME_STATES' | 'FULL_OFFLINE_WITH_PERCENT';
+    validatable: boolean;
+    field?: string | null;
+    entered?: string | null;
+    expected?: string | null;
+    message: string;
 };
 
 export type ValidateMeasurementRequest = {
@@ -588,7 +664,7 @@ export type MeasurementDetailResponse = {
     evaluatedMinutes?: number | null;
     uptimePercent?: string | null;
     factLabel: FactLabel;
-    observations?: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH'> | null;
+    observations?: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH' | 'ZERO_PERCENT_WITH_UPTIME_STATES' | 'FULL_OFFLINE_WITH_PERCENT'> | null;
     validatable?: boolean | null;
     reportedPercent?: string | null;
     justification?: string | null;
@@ -597,6 +673,8 @@ export type MeasurementDetailResponse = {
     uptimeBasis: 'STATES' | 'REPORTED_PERCENT';
     temporalPrecision: 'KNOWN_RANGE' | 'REFERENCE_WEEK' | 'REQUIRES_RECONCILIATION';
     referenceWeek?: string | null;
+    statesReported: boolean;
+    observationDetails?: Array<ObservationDetailResponse> | null;
 };
 
 export type JustifiedVersionRequest = {
@@ -615,6 +693,7 @@ export type CorrectMeasurementRequest = {
     offlineMinutes?: number;
     reportedPercent?: number;
     justification: string;
+    statesReported?: boolean | null;
 };
 
 export type BatchValidationRequest = {
@@ -976,6 +1055,7 @@ export type CreateTicketRequest = {
     t0?: string | null;
     t0Reason?: string | null;
     duplicateOverrideReason?: string | null;
+    withTicket?: boolean | null;
 };
 
 export type SiteElementRequest = {
@@ -1055,7 +1135,7 @@ export type EvidenceMeta = {
 
 export type EventRequest = {
     version: number;
-    type: 'TICKET_CREATED' | 'VALIDATION' | 'CORRECTIVE_ACTION' | 'ESCALATED' | 'OBSERVATION' | 'DATA_CORRECTED' | 'PRIORITY_CHANGED' | 'RESPONSIBLE_ASSIGNED' | 'SHIFT_HANDOVER' | 'RECLASSIFIED' | 'VISIT_STAGE' | 'COMMUNICATION_RECORDED' | 'EVIDENCE_ADDED' | 'MILESTONE_RECORDED' | 'MILESTONE_CORRECTED' | 'TICKET_CLOSED' | 'TICKET_REOPENED' | 'RELATION_ADDED';
+    type: 'TICKET_CREATED' | 'VALIDATION' | 'CORRECTIVE_ACTION' | 'ESCALATED' | 'OBSERVATION' | 'DATA_CORRECTED' | 'PRIORITY_CHANGED' | 'RESPONSIBLE_ASSIGNED' | 'SHIFT_HANDOVER' | 'RECLASSIFIED' | 'VISIT_STAGE' | 'COMMUNICATION_RECORDED' | 'EVIDENCE_ADDED' | 'MILESTONE_RECORDED' | 'MILESTONE_CORRECTED' | 'TICKET_CLOSED' | 'TICKET_REOPENED' | 'RELATION_ADDED' | 'PRIOR_HANDLING' | 'TICKET_NUMBER_ASSIGNED';
     occurredAt?: string | null;
     text: string;
     targetKind?: 'TECHNICAL' | 'SUPERVISION' | 'PLATFORM_SUPPORT' | 'OTHER';
@@ -1096,6 +1176,10 @@ export type CloseRequest = {
     finalEvidenceWaiver?: string | null;
     closureCommunicationWaiver?: string | null;
     deviationJustification?: string | null;
+};
+
+export type AssignNumberRequest = {
+    version: number;
 };
 
 export type ExternalIdentityResponse = {
@@ -1470,6 +1554,86 @@ export type PageResultUserResponse = {
     totalPages: number;
 };
 
+export type Week = {
+    weekStart: string;
+    weekEnd: string;
+    label: string;
+    hasReadings: boolean;
+    officialStatus: 'OFFICIAL' | 'IN_REVIEW' | 'PARTIAL' | 'NONE';
+};
+
+export type WeeksResponse = {
+    weeks: Array<Week>;
+    defaultWeek?: string | null;
+};
+
+export type RecognitionPreview = {
+    policyVersion: string;
+    evaluatedMeasurements: number;
+    byWeek: Array<RecognitionWeek>;
+    byReason: {
+        [key: string]: number;
+    };
+    marginHistogram: {
+        [key: string]: number;
+    };
+    marginSensitivity: {
+        [key: string]: number;
+    };
+    measurementsChecksum: string;
+};
+
+export type RecognitionWeek = {
+    weekStart: string;
+    official: number;
+    inReview: {
+        [key: string]: number;
+    };
+    notApplicable: {
+        [key: string]: number;
+    };
+};
+
+export type WeeklyCandidate = {
+    measurementId: string;
+    validatedRevisionId?: string | null;
+    route: 'CAPTURE' | 'REPORT_FILE';
+    percent?: number | null;
+    realStart?: string | null;
+    realEnd?: string | null;
+};
+
+export type WeeklyCaseItem = {
+    caseId: string;
+    connectorId: string;
+    connectorLabel: string;
+    referenceWeek?: string | null;
+    reason: 'DUPLICATE' | 'NO_REFERENCE_WEEK' | 'INCOHERENT_WEEK';
+    samePercent: boolean;
+    candidates: Array<WeeklyCandidate>;
+    previousDecision?: WeeklyPreviousDecision;
+};
+
+export type WeeklyCaseTotals = {
+    duplicate: number;
+    noReferenceWeek: number;
+    incoherentWeek: number;
+};
+
+export type WeeklyCasesResponse = {
+    items: Array<WeeklyCaseItem>;
+    totals: WeeklyCaseTotals;
+    page: number;
+    size: number;
+    totalElements: number;
+};
+
+export type WeeklyPreviousDecision = {
+    action: 'CHOOSE' | 'ASSIGN_WEEK' | 'KEEP_PROVISIONAL';
+    justification: string;
+    decidedAt: string;
+};
+
 export type ByState = {
     validated: number;
     pendingReview: number;
@@ -1567,6 +1731,54 @@ export type UptimeSummaryResponse = {
     provisionalCoverage?: Coverage;
     provisionalComposition?: StateCompositionResponse;
     temporalReconciliationCount: number;
+    weeklyOfficial?: WeeklyOfficial;
+};
+
+export type WeeklyConnector = {
+    connectorId: string;
+    label: string;
+    weekStart: string;
+    value: string;
+    provenance: string;
+    provenanceLabel: string;
+    route: string;
+    realStart?: string | null;
+    realEnd?: string | null;
+    states?: WeeklyStates;
+};
+
+export type WeeklyKpi = {
+    value?: string | null;
+    pairs: number;
+    expectedPairs: number;
+    coverage: number;
+    inReview: number;
+};
+
+export type WeeklyOfficial = {
+    enabled: boolean;
+    method: string;
+    methodLabel: string;
+    label: string;
+    fromWeek?: string | null;
+    toWeek?: string | null;
+    kpi: WeeklyKpi;
+    weeks: Array<WeeklyWeek>;
+    connectors: Array<WeeklyConnector>;
+};
+
+export type WeeklyStates = {
+    available: number;
+    occupied: number;
+    fault: number;
+    offline: number;
+};
+
+export type WeeklyWeek = {
+    weekStart: string;
+    value?: string | null;
+    status: string;
+    pairs: number;
 };
 
 export type ScopeConnectorResponse = {
@@ -1689,7 +1901,7 @@ export type Revision = {
     faultMinutes?: number | null;
     offlineMinutes?: number | null;
     uptimePercent?: string | null;
-    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH'>;
+    observations: Array<'SUM_BELOW_DURATION' | 'PERCENT_MISMATCH' | 'SUM_ABOVE_DURATION' | 'SUM_ZERO' | 'PERCENT_OUT_OF_RANGE' | 'DURATION_INVALID' | 'WINDOW_DURATION_MISMATCH' | 'ZERO_PERCENT_WITH_UPTIME_STATES' | 'FULL_OFFLINE_WITH_PERCENT'>;
     justification?: string | null;
     origin: 'MANUAL' | 'BLOCK' | 'FILE' | 'PASTE';
     enteredBy?: string | null;
@@ -2153,6 +2365,15 @@ export type IncidentSummaryResponse = {
     visits: IncidentVisits;
     repeaters: Array<IncidentCount>;
     referenceVersions: string;
+    ticketless: IncidentTicketless;
+};
+
+export type IncidentTicketless = {
+    total: number;
+    open: number;
+    closed: number;
+    byType: Array<IncidentCount>;
+    note: string;
 };
 
 export type IncidentTimeMeasure = {
@@ -2190,6 +2411,33 @@ export type IncidentVisits = {
 export type EligibleResponsibleResponse = {
     id: string;
     name: string;
+};
+
+export type RegistryItem = {
+    kind: string;
+    id: string;
+    code?: string | null;
+    numberLabel: string;
+    state: string;
+    stateLabel: string;
+    elementLabel: string;
+    network?: string | null;
+    elementClass: 'EQUIPMENT' | 'CHATBOT_SERVICE' | 'SITE_ELEMENT';
+    incidentType: 'WAIT_FOR_CONNECTION' | 'DISCONNECTION' | 'CONNECTOR_FAILURE' | 'EMERGENCY_STOP' | 'CONNECTOR_STUCK' | 'CANNOT_STOP_CHARGING' | 'KIA_PERSISTENT_OUTAGE' | 'INTERMITTENCY' | 'INSTALLATION_OR_CONNECTIVITY' | 'CHATBOT_SERVICE_FAILURE' | 'SITE_ELEMENT_FAILURE' | 'UNCATALOGED';
+    incidentTypeLabel: string;
+    reportedAt: string;
+    lastActivityAt: string;
+    priority?: 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    responsibleName?: string | null;
+};
+
+export type RegistryPageResponse = {
+    items: Array<RegistryItem>;
+    page: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
+    notice?: string | null;
 };
 
 export type AssetConnector = {
@@ -2674,6 +2922,94 @@ export type ResetPasswordResponses = {
 
 export type ResetPasswordResponse = ResetPasswordResponses[keyof ResetPasswordResponses];
 
+export type ApplyData = {
+    body?: never;
+    headers?: {
+        'Idempotency-Key'?: string;
+    };
+    path?: never;
+    query?: {
+        fromWeek?: string;
+        toWeek?: string;
+    };
+    url: '/api/v1/uptime/weekly-official/recognition';
+};
+
+export type ApplyResponses = {
+    /**
+     * OK
+     */
+    200: RecognitionRun;
+};
+
+export type ApplyResponse = ApplyResponses[keyof ApplyResponses];
+
+export type RevokeData = {
+    body: RevokeRecognitionRequest;
+    path: {
+        runId: string;
+    };
+    query?: never;
+    url: '/api/v1/uptime/weekly-official/recognition/{runId}/revoke';
+};
+
+export type RevokeResponses = {
+    /**
+     * OK
+     */
+    200: RecognitionRun;
+};
+
+export type RevokeResponse = RevokeResponses[keyof RevokeResponses];
+
+export type RetryData = {
+    body?: never;
+    path: {
+        runId: string;
+    };
+    query?: never;
+    url: '/api/v1/uptime/weekly-official/recognition/{runId}/retry';
+};
+
+export type RetryResponses = {
+    /**
+     * OK
+     */
+    200: RecognitionRun;
+};
+
+export type RetryResponse = RetryResponses[keyof RetryResponses];
+
+export type Decide2Data = {
+    body: WeeklySingleDecision;
+    path?: never;
+    query?: never;
+    url: '/api/v1/uptime/weekly-cases/decisions';
+};
+
+export type Decide2Responses = {
+    /**
+     * OK
+     */
+    200: unknown;
+};
+
+export type DecideBatchData = {
+    body: WeeklyBatchDecision;
+    path?: never;
+    query?: never;
+    url: '/api/v1/uptime/weekly-cases/decisions/batch';
+};
+
+export type DecideBatchResponses = {
+    /**
+     * OK
+     */
+    200: WeeklyBatchResponse;
+};
+
+export type DecideBatchResponse = DecideBatchResponses[keyof DecideBatchResponses];
+
 export type LinkData = {
     body: LinkRowRequest;
     path: {
@@ -2944,7 +3280,7 @@ export type UploadResponses = {
 
 export type UploadResponse = UploadResponses[keyof UploadResponses];
 
-export type RetryData = {
+export type Retry1Data = {
     body: VersionRequest;
     path: {
         id: string;
@@ -2953,14 +3289,14 @@ export type RetryData = {
     url: '/api/v1/uptime/imports/{id}/retry';
 };
 
-export type RetryResponses = {
+export type Retry1Responses = {
     /**
      * Accepted
      */
     202: UptimeImportBatchResponse;
 };
 
-export type RetryResponse = RetryResponses[keyof RetryResponses];
+export type Retry1Response = Retry1Responses[keyof Retry1Responses];
 
 export type DiscardData = {
     body: VersionRequest;
@@ -3272,7 +3608,7 @@ export type Link1Responses = {
 
 export type Link1Response = Link1Responses[keyof Link1Responses];
 
-export type Decide2Data = {
+export type Decide3Data = {
     body: ImportRowDecisionRequest;
     path: {
         id: string;
@@ -3282,16 +3618,16 @@ export type Decide2Data = {
     url: '/api/v1/intermittency/import-batches/{id}/rows/{rowId}/decision';
 };
 
-export type Decide2Responses = {
+export type Decide3Responses = {
     /**
      * OK
      */
     200: RowChangeResponse;
 };
 
-export type Decide2Response = Decide2Responses[keyof Decide2Responses];
+export type Decide3Response = Decide3Responses[keyof Decide3Responses];
 
-export type Retry1Data = {
+export type Retry2Data = {
     body: VersionRequest;
     path: {
         id: string;
@@ -3300,14 +3636,14 @@ export type Retry1Data = {
     url: '/api/v1/intermittency/import-batches/{id}/retry';
 };
 
-export type Retry1Responses = {
+export type Retry2Responses = {
     /**
      * Accepted
      */
     202: IntermittencyImportBatchResponse;
 };
 
-export type Retry1Response = Retry1Responses[keyof Retry1Responses];
+export type Retry2Response = Retry2Responses[keyof Retry2Responses];
 
 export type Discard1Data = {
     body: VersionRequest;
@@ -3646,6 +3982,24 @@ export type CloseTicketResponses = {
 };
 
 export type CloseTicketResponse = CloseTicketResponses[keyof CloseTicketResponses];
+
+export type AssignTicketNumberData = {
+    body: AssignNumberRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/incidents/tickets/{id}/assign-number';
+};
+
+export type AssignTicketNumberResponses = {
+    /**
+     * OK
+     */
+    200: TicketDetailResponse;
+};
+
+export type AssignTicketNumberResponse = AssignTicketNumberResponses[keyof AssignTicketNumberResponses];
 
 export type VerifyData = {
     body: VersionRequest;
@@ -4011,7 +4365,7 @@ export type RefreshResponses = {
 
 export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
 
-export type Decide3Data = {
+export type Decide4Data = {
     body: DecisionRequest;
     path: {
         id: string;
@@ -4020,14 +4374,14 @@ export type Decide3Data = {
     url: '/api/v1/energy/physical-reviews/{id}/decision';
 };
 
-export type Decide3Responses = {
+export type Decide4Responses = {
     /**
      * OK
      */
     200: View;
 };
 
-export type Decide3Response = Decide3Responses[keyof Decide3Responses];
+export type Decide4Response = Decide4Responses[keyof Decide4Responses];
 
 export type History2Data = {
     body?: never;
@@ -4069,7 +4423,7 @@ export type Upload2Responses = {
 
 export type Upload2Response = Upload2Responses[keyof Upload2Responses];
 
-export type Retry2Data = {
+export type Retry3Data = {
     body: VersionRequest;
     path: {
         id: string;
@@ -4078,14 +4432,14 @@ export type Retry2Data = {
     url: '/api/v1/energy/imports/{id}/retry';
 };
 
-export type Retry2Responses = {
+export type Retry3Responses = {
     /**
      * Accepted
      */
     202: ImportBatchResponse;
 };
 
-export type Retry2Response = Retry2Responses[keyof Retry2Responses];
+export type Retry3Response = Retry3Responses[keyof Retry3Responses];
 
 export type PortalPreviewData = {
     body: PortalPreviewRequest;
@@ -4420,6 +4774,112 @@ export type Update3Responses = {
 
 export type Update3Response = Update3Responses[keyof Update3Responses];
 
+export type WeeksData = {
+    body?: never;
+    path?: never;
+    query: {
+        purpose: 'DASHBOARD' | 'CAPTURE';
+        periodKind?: 'OFFICIAL' | 'PROVISIONAL' | 'NONE';
+        periodType?: 'ROLLING_24H' | 'ROLLING_7D' | 'ROLLING_30D' | 'EXACT_WEEK';
+        from?: string;
+        to?: string;
+        network?: 'KIA' | 'JAC' | 'CONECTZ';
+        type?: 'CHARGING_POINT' | 'CHARGING_STATION';
+        brand?: string;
+        equipmentId?: string;
+        connectorId?: string;
+        referenceWeek?: string;
+        temporalSection?: 'KNOWN_RANGE' | 'REFERENCE_WEEK' | 'REQUIRES_RECONCILIATION';
+    };
+    url: '/api/v1/uptime/weeks';
+};
+
+export type WeeksResponses = {
+    /**
+     * OK
+     */
+    200: WeeksResponse;
+};
+
+export type WeeksResponse2 = WeeksResponses[keyof WeeksResponses];
+
+export type Get1Data = {
+    body?: never;
+    path: {
+        runId: string;
+    };
+    query?: never;
+    url: '/api/v1/uptime/weekly-official/recognition/{runId}';
+};
+
+export type Get1Responses = {
+    /**
+     * OK
+     */
+    200: RecognitionRun;
+};
+
+export type Get1Response = Get1Responses[keyof Get1Responses];
+
+export type PreviewData = {
+    body?: never;
+    path?: never;
+    query?: {
+        fromWeek?: string;
+        toWeek?: string;
+    };
+    url: '/api/v1/uptime/weekly-official/recognition/preview';
+};
+
+export type PreviewResponses = {
+    /**
+     * OK
+     */
+    200: RecognitionPreview;
+};
+
+export type PreviewResponse = PreviewResponses[keyof PreviewResponses];
+
+export type CurrentData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/uptime/weekly-official/recognition/current';
+};
+
+export type CurrentResponses = {
+    /**
+     * OK
+     */
+    200: RecognitionRun;
+};
+
+export type CurrentResponse = CurrentResponses[keyof CurrentResponses];
+
+export type CasesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        reason?: 'DUPLICATE' | 'NO_REFERENCE_WEEK' | 'INCOHERENT_WEEK';
+        samePercent?: boolean;
+        network?: 'KIA' | 'JAC' | 'CONECTZ';
+        fromWeek?: string;
+        toWeek?: string;
+        page?: number;
+        size?: number;
+    };
+    url: '/api/v1/uptime/weekly-cases';
+};
+
+export type CasesResponses = {
+    /**
+     * OK
+     */
+    200: WeeklyCasesResponse;
+};
+
+export type CasesResponse = CasesResponses[keyof CasesResponses];
+
 export type SummaryData = {
     body?: never;
     path?: never;
@@ -4661,7 +5121,7 @@ export type TransitionWorkResponses = {
 
 export type TransitionWorkResponse = TransitionWorkResponses[keyof TransitionWorkResponses];
 
-export type Get1Data = {
+export type Get2Data = {
     body?: never;
     path: {
         id: string;
@@ -4670,14 +5130,14 @@ export type Get1Data = {
     url: '/api/v1/uptime/imports/{id}';
 };
 
-export type Get1Responses = {
+export type Get2Responses = {
     /**
      * OK
      */
     200: UptimeImportBatchResponse;
 };
 
-export type Get1Response = Get1Responses[keyof Get1Responses];
+export type Get2Response = Get2Responses[keyof Get2Responses];
 
 export type RowsData = {
     body?: never;
@@ -4980,7 +5440,7 @@ export type List6Responses = {
 
 export type List6Response = List6Responses[keyof List6Responses];
 
-export type Get2Data = {
+export type Get3Data = {
     body?: never;
     path: {
         id: string;
@@ -4989,14 +5449,14 @@ export type Get2Data = {
     url: '/api/v1/intermittency/import-batches/{id}';
 };
 
-export type Get2Responses = {
+export type Get3Responses = {
     /**
      * OK
      */
     200: IntermittencyImportBatchResponse;
 };
 
-export type Get2Response = Get2Responses[keyof Get2Responses];
+export type Get3Response = Get3Responses[keyof Get3Responses];
 
 export type Rows1Data = {
     body?: never;
@@ -5187,6 +5647,39 @@ export type ControlReportResponses = {
 };
 
 export type ControlReportResponse = ControlReportResponses[keyof ControlReportResponses];
+
+export type List7Data = {
+    body?: never;
+    path?: never;
+    query?: {
+        record?: 'ALL' | 'TICKET' | 'TICKETLESS';
+        state?: Array<'OPEN' | 'CLOSED'>;
+        elementClass?: 'EQUIPMENT' | 'CHATBOT_SERVICE' | 'SITE_ELEMENT';
+        incidentType?: 'WAIT_FOR_CONNECTION' | 'DISCONNECTION' | 'CONNECTOR_FAILURE' | 'EMERGENCY_STOP' | 'CONNECTOR_STUCK' | 'CANNOT_STOP_CHARGING' | 'KIA_PERSISTENT_OUTAGE' | 'INTERMITTENCY' | 'INSTALLATION_OR_CONNECTIVITY' | 'CHATBOT_SERVICE_FAILURE' | 'SITE_ELEMENT_FAILURE' | 'UNCATALOGED';
+        network?: string;
+        equipmentId?: string;
+        search?: string;
+        priority?: 'MEDIUM' | 'HIGH' | 'CRITICAL';
+        responsibleId?: string;
+        condition?: 'RECOVERED_OBSERVING' | 'IN_ATTENTION' | 'PENDING_VALIDATION';
+        from?: string;
+        to?: string;
+        sort?: 'REPORTED_AT' | 'CODE' | 'STATE' | 'TYPE' | 'NETWORK' | 'PRIORITY' | 'RESPONSIBLE' | 'LAST_ACTIVITY';
+        direction?: 'ASC' | 'DESC';
+        page?: number;
+        size?: number;
+    };
+    url: '/api/v1/incidents/registry';
+};
+
+export type List7Responses = {
+    /**
+     * OK
+     */
+    200: RegistryPageResponse;
+};
+
+export type List7Response = List7Responses[keyof List7Responses];
 
 export type VisitProvidersData = {
     body?: never;
@@ -5395,7 +5888,7 @@ export type Report3Responses = {
 
 export type Report3Response = Report3Responses[keyof Report3Responses];
 
-export type List7Data = {
+export type List8Data = {
     body?: never;
     path?: never;
     query?: {
@@ -5407,16 +5900,16 @@ export type List7Data = {
     url: '/api/v1/energy/physical-reviews';
 };
 
-export type List7Responses = {
+export type List8Responses = {
     /**
      * OK
      */
     200: PageResultView;
 };
 
-export type List7Response = List7Responses[keyof List7Responses];
+export type List8Response = List8Responses[keyof List8Responses];
 
-export type Get3Data = {
+export type Get4Data = {
     body?: never;
     path: {
         id: string;
@@ -5425,16 +5918,16 @@ export type Get3Data = {
     url: '/api/v1/energy/physical-reviews/{id}';
 };
 
-export type Get3Responses = {
+export type Get4Responses = {
     /**
      * OK
      */
     200: View;
 };
 
-export type Get3Response = Get3Responses[keyof Get3Responses];
+export type Get4Response = Get4Responses[keyof Get4Responses];
 
-export type Get4Data = {
+export type Get5Data = {
     body?: never;
     path: {
         id: string;
@@ -5443,14 +5936,14 @@ export type Get4Data = {
     url: '/api/v1/energy/imports/{id}';
 };
 
-export type Get4Responses = {
+export type Get5Responses = {
     /**
      * OK
      */
     200: ImportBatchResponse;
 };
 
-export type Get4Response = Get4Responses[keyof Get4Responses];
+export type Get5Response = Get5Responses[keyof Get5Responses];
 
 export type Rows2Data = {
     body?: never;

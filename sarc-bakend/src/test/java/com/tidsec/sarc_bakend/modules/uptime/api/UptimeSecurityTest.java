@@ -135,4 +135,51 @@ class UptimeSecurityTest extends UptimeApiSupport {
             .isEqualTo(operational(roles)?202:403);
     }
 
+
+    /** Casos y decisiones semanales: Administrador y Analista (FR-123, FR-124). El resto, 403. */
+    @ParameterizedTest @MethodSource("roleSets")
+    void weeklyCasesAndDecisionsAreForEditors(Set<Role> roles) throws Exception {
+        Cookie session=session(roles);
+        String decision="{\"connectorId\":\""+JAC_1+"\",\"referenceWeek\":\"2026-11-02\",\"action\":\"KEEP_PROVISIONAL\","
+            +"\"candidateRevisions\":{},\"justification\":\"x\"}";
+        String batch="{\"route\":\"REPORT_FILE\",\"justification\":\"x\",\"cases\":[{\"connectorId\":\""+JAC_1
+            +"\",\"referenceWeek\":\"2026-11-02\",\"candidateRevisions\":{}}]}";
+        assertThat(statusOf(get("/api/v1/uptime/weekly-cases").cookie(session))).isEqualTo(operational(roles)?200:403);
+        int denied=operational(roles)?-1:403;
+        if (!operational(roles)) {
+            assertThat(statusOf(post("/api/v1/uptime/weekly-cases/decisions").cookie(session).with(WebSessions.xsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(decision))).isEqualTo(denied);
+            assertThat(statusOf(post("/api/v1/uptime/weekly-cases/decisions/batch").cookie(session).with(WebSessions.xsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(batch))).isEqualTo(denied);
+        }
+    }
+
+    /** Reconocimiento del historico: todo es solo del Administrador, tambien las lecturas (contrato §5). */
+    @ParameterizedTest @MethodSource("roleSets")
+    void recognitionIsForTheAdministratorOnly(Set<Role> roles) throws Exception {
+        Cookie session=session(roles);
+        boolean admin=roles.contains(Role.ADMINISTRADOR);
+        String base="/api/v1/uptime/weekly-official/recognition";
+        UUID run=UUID.randomUUID();
+        assertThat(statusOf(get(base+"/preview").cookie(session))).isEqualTo(admin?200:403);
+        assertThat(statusOf(get(base+"/current").cookie(session))).isEqualTo(admin?204:403);
+        assertThat(statusOf(get(base+"/"+run).cookie(session))).isEqualTo(admin?404:403);
+        if (!admin) {
+            assertThat(statusOf(post(base).cookie(session).with(WebSessions.xsrf())
+                .header("Idempotency-Key",UUID.randomUUID().toString()))).isEqualTo(403);
+            assertThat(statusOf(post(base+"/"+run+"/retry").cookie(session).with(WebSessions.xsrf()))).isEqualTo(403);
+            assertThat(statusOf(post(base+"/"+run+"/revoke").cookie(session).with(WebSessions.xsrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"x\"}"))).isEqualTo(403);
+        }
+    }
+
+    @Test
+    void weeklyEndpointsRequireASessionAndTheCsrfToken() throws Exception {
+        assertThat(statusOf(get("/api/v1/uptime/weekly-cases"))).isEqualTo(401);
+        assertThat(statusOf(get("/api/v1/uptime/weekly-official/recognition/preview"))).isEqualTo(401);
+        assertThat(statusOf(post("/api/v1/uptime/weekly-official/recognition").cookie(admin)
+            .header("Idempotency-Key",UUID.randomUUID().toString()))).isEqualTo(403);
+        assertThat(statusOf(post("/api/v1/uptime/weekly-cases/decisions").cookie(analyst)
+            .contentType(MediaType.APPLICATION_JSON).content("{}"))).isEqualTo(403);
+    }
 }

@@ -12,6 +12,8 @@ export interface JustificationData {
   readonly title: string;
   readonly action: string;
   readonly required: boolean;
+  /** Texto de ayuda bajo el titulo: que cambia y que no con la accion. */
+  readonly message?: string;
   readonly temporal?: { referenceWeek?: string | null };
   readonly submitTemporal?: (request: {
     temporalPrecision: 'REFERENCE_WEEK' | 'KNOWN_RANGE';
@@ -38,6 +40,9 @@ export interface JustificationData {
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>
+      @if (data.message) {
+        <p class="field">{{ data.message }}</p>
+      }
       <mat-form-field
         floatLabel="always"
         appearance="outline"

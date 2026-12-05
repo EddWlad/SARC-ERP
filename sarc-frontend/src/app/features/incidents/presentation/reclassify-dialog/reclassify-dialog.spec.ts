@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { errors, openDialog, submitDialog, typeInto } from '../../testing/dialog-fixtures';
 import { ReclassifyDialog } from './reclassify-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 function optionLabels(): (string | undefined)[] {
   return Array.from(document.querySelectorAll('mat-option')).map((o) => o.textContent?.trim());
@@ -77,4 +78,17 @@ describe('ReclassifyDialog', () => {
     });
     expect(harness.close).toHaveBeenCalledWith(true);
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const harness = await openDialog(ReclassifyDialog, {
+      elementClass: 'EQUIPMENT',
+      current: 'DISCONNECTION',
+      save: vi.fn(),
+    });
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

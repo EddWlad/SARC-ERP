@@ -35,6 +35,7 @@
     "@eslint/js": "^10.0.1",
     "@hey-api/openapi-ts": "^0.99.0",
     "angular-eslint": "22.6.0",
+    "axe-core": "^4.14.1",
     "eslint": "^10.12.0",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
@@ -46,7 +47,7 @@
     "@hey-api/json-schema-ref-parser": {
       "js-yaml": "4.3.2"
     },
-    "cross-spawn": "7.1.0",
+    "cross-spawn": "7.1.2",
     "minimatch": "11.0.8"
   }
 }

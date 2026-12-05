@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, signal, viewChild } from '@angular/core';
 import { provideNativeDateAdapter } from '@angular/material/core';
-import { MatChipsModule } from '@angular/material/chips';
+import { MatChipListbox, MatChipsModule } from '@angular/material/chips';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -34,7 +34,7 @@ import {
       class="presets"
     >
       @for (preset of shown(); track preset) {
-        <mat-chip-option [value]="preset" [selectable]="period().preset() !== preset">
+        <mat-chip-option [value]="preset">
           {{ labels[preset] }}
         </mat-chip-option>
       }
@@ -91,6 +91,7 @@ import {
   `,
 })
 export class PeriodFilter {
+  private readonly listbox = viewChild.required(MatChipListbox);
   readonly period = input.required<PeriodSelection>();
   /** Ofrece «Todo el historial» al inicio (informes de incidencias). Apagado: Consumo no lo muestra. */
   readonly allowAllHistory = input(false);
@@ -115,10 +116,13 @@ export class PeriodFilter {
   }
 
   protected onPreset(preset: PeriodPreset | undefined): void {
-    // Un chip ya elegido no se deselecciona: siempre hay un periodo.
-    if (preset !== undefined) {
-      this.period().choose(preset);
+    // Un chip ya elegido no se deselecciona: siempre hay un periodo. Sigue seleccionable para que conserve
+    // aria-selected="true" (FR-163); si se pulsa otra vez, la lista vuelve a marcarlo.
+    if (preset === undefined) {
+      this.listbox().value = this.period().preset();
+      return;
     }
+    this.period().choose(preset);
   }
 
   protected onEnd(end: Date | null): void {

@@ -33,6 +33,7 @@ function detail(overrides: Partial<TicketDetailResponse> = {}): TicketDetailResp
       condition: 'PENDING_VALIDATION',
       episodeCount: 1,
       version: 0,
+      withTicket: true,
     },
     description: 'Sin comunicación',
     reportOrigin: 'PLATFORM',
@@ -180,6 +181,13 @@ describe('TicketDetailPage', () => {
     expect(text()).toContain('TICKET-9001');
     expect(text()).toContain('Abierto');
     expect(text()).toContain('KIA Norte Renombrada / Conector 2');
+  });
+
+  it('el enlace de vuelta a Tickets mide al menos 24 px de alto (FR-165)', async () => {
+    await open(detail());
+    const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('a.back');
+    expect(back?.textContent?.trim()).toBe('Tickets');
+    expect(getComputedStyle(back!).minHeight).toBe('24px');
   });
 
   it('conserva la etiqueta de T0 cuando el equipo cambio de nombre y la posicion de los conectores', async () => {

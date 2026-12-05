@@ -24,6 +24,7 @@ function detail(version: number): TicketDetailResponse {
       lastActivityAt: '2026-11-21T15:00:00Z',
       episodeCount: 1,
       version,
+      withTicket: true,
     },
     description: 'Sin comunicación',
     reportOrigin: 'PLATFORM',
@@ -289,6 +290,16 @@ describe('TicketDetailFacade', () => {
     await expect(saving).rejects.toMatchObject({ error: { missing: ['T1', 'CAUSE'] } });
     expect(facade.detail()?.summary.version).toBe(3);
     expect(facade.conflict()).toBe(false);
+  });
+
+  it('asignar ticket a una incidencia sin ticket manda solo la version', async () => {
+    const saving = facade.assignNumber();
+    const request = http.expectOne(`${URL}/assign-number`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ version: 3 });
+    request.flush(detail(4));
+    await saving;
+    expect(facade.detail()?.summary.version).toBe(4);
   });
 
   it('reabrir manda el motivo y la hora con la version', async () => {

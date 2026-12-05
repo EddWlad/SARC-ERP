@@ -15,6 +15,7 @@ import {
   typeInto,
 } from '../../testing/dialog-fixtures';
 import { CloseDialog } from './close-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 type Harness = Awaited<ReturnType<typeof openDialog<CloseDialog>>>;
 
@@ -90,6 +91,7 @@ function ticket(code: string): TicketSummaryResponse {
     lastActivityAt: T0_RECORDED,
     episodeCount: 1,
     version: 0,
+    withTicket: true,
   };
 }
 
@@ -147,6 +149,14 @@ describe('CloseDialog', () => {
     expect(t4.value).toBe('');
     expect(text(harness)).toContain('Vacía, es el momento actual');
     expect(hasField(harness.element, 'Motivo de la hora anterior')).toBe(false);
+  });
+
+  it('nombra el caso: «Cerrar ticket» por omisión y «Cerrar incidencia» sin número', async () => {
+    const withTicket = await openDialog(CloseDialog, data());
+    expect(text(withTicket)).toContain('Cerrar ticket');
+    const ticketless = await openDialog(CloseDialog, data({ noun: 'incidencia' }));
+    expect(text(ticketless)).toContain('Cerrar incidencia');
+    expect(text(ticketless)).not.toContain('Cerrar ticket');
   });
 
   it('una hora de cierre anterior pide su motivo', async () => {
@@ -359,4 +369,13 @@ describe('CloseDialog', () => {
     );
     expect(harness.close).not.toHaveBeenCalled();
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const harness = await openDialog(CloseDialog, data());
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

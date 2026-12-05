@@ -79,7 +79,8 @@ class ManagementReportTest {
 		}
 		return new ManagementData(CUT_OFF, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), null, null, null, null,
 				IncidentKpiCalculator.compute(facts, List.of(), ZONE), withEpisodes ? 0 : 0, List.of(), lines, List.of(),
-				List.of(), List.of(), withEpisodes ? "V1" : "");
+				List.of(), List.of(), withEpisodes ? "V1" : "", new ManagementData.Ticketless(0, 0, 0, java.util.Map.of(),
+						ManagementData.Ticketless.NOTE));
 	}
 
 	private static String pdfText(byte[] bytes) throws Exception {
@@ -98,7 +99,8 @@ class ManagementReportTest {
 
 		assertThat(text).contains("Gestión de incidencias", "1. Resumen ejecutivo", "2. Indicadores de tiempo",
 				"3. Referencias operativas", "4. Gráficos (sin ponderar)", "5. Repartos", "6. Visitas técnicas",
-				"7. Detalle por ticket y episodio", "8. Fuentes externas", "9. Metodología");
+				"7. Incidencias sin ticket", "8. Detalle por ticket y episodio", "9. Fuentes externas",
+				"10. Metodología");
 		assertThat(text).contains("Referencia operativa, no SLA contractual", "Versión de referencias: V1");
 		assertThat(text).contains("Falla del proveedor", "Período: 01/10/2026 al 31/10/2026");
 		assertThat(text).contains("Uptime", "Intermitencias", "no se recalculan aquí");
@@ -110,7 +112,7 @@ class ManagementReportTest {
 	void anEmptyPeriodOmitsTheChartsAndSaysThereAreNoData() throws Exception {
 		String text = pdfText(new ManagementReportPdfRenderer(branding()).render(data(false)));
 
-		assertThat(text).contains("Gestión de incidencias", "Sin datos en el período", "8. Fuentes externas");
+		assertThat(text).contains("Gestión de incidencias", "Sin datos en el período", "9. Fuentes externas");
 		assertThat(text).doesNotContain("Episodios por tipo", "Episodios por red", "Equipos con más episodios");
 	}
 

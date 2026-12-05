@@ -248,4 +248,32 @@ class IncidentSecurityTest extends IncidentApiSupport {
 		assertThat(get(analyst(), "/tickets/" + ticket).andReturn().getResponse().getContentAsString())
 				.doesNotContain("\"allowedActions\":[]");
 	}
+
+	// ----- Registro unificado y numero para una incidencia sin ticket (feature 012, FR-119) -----
+
+	@Test
+	void theRegistryIsReadByTheFiveRolesAndAssigningANumberOnlyByTheEditors() throws Exception {
+		UUID incident = createTicketlessEquipment(analyst(), Feature010Fixtures.JAC_POINT, "CONNECTOR_STUCK",
+				"Reinicio remoto desde la app", "");
+		String assign = "{\"version\":%d}";
+		Integer number = jdbc.queryForObject("SELECT next_number FROM inc_ticket_numbering WHERE id = 1", Integer.class);
+
+		for (Set<Role> roles : Feature010Fixtures.ROLE_SETS) {
+			Cookie session = as(roles.toArray(Role[]::new));
+			get(session, "/registry").andExpect(status().isOk());
+			if (!isEditor(roles)) {
+				post(session, "/tickets/" + incident + "/assign-number", assign.formatted(versionOf(incident)))
+						.andExpect(status().isForbidden());
+			}
+		}
+		assertThat(jdbc.queryForObject("SELECT next_number FROM inc_ticket_numbering WHERE id = 1", Integer.class))
+				.as("un rol de solo lectura no toma numero").isEqualTo(number);
+
+		mvc.perform(MockMvcRequestBuilders.get(BASE + "/registry")).andExpect(status().isUnauthorized());
+		mvc.perform(MockMvcRequestBuilders.post(BASE + "/tickets/" + incident + "/assign-number")
+				.contentType(MediaType.APPLICATION_JSON).content(assign.formatted(versionOf(incident)))
+				.cookie(analyst())).andExpect(status().isForbidden());
+		post(analyst(), "/tickets/" + incident + "/assign-number", assign.formatted(versionOf(incident)))
+				.andExpect(status().isOk());
+	}
 }

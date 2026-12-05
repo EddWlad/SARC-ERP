@@ -214,9 +214,42 @@ type Dimension = 'type' | 'priority' | 'class' | 'origin' | 'network' | 'equipme
         </section>
       }
 
+      @if (summary.ticketless; as ticketless) {
+        <section class="panel" aria-labelledby="ticketless-title">
+          <h2 id="ticketless-title">Incidencias sin ticket</h2>
+          <ul>
+            <li class="metric-row">
+              <span>Incidencias sin ticket</span>
+              <strong>{{ ticketless.total }}</strong>
+            </li>
+            <li class="metric-row">
+              <span>Abiertas</span>
+              <strong>{{ ticketless.open }}</strong>
+            </li>
+            <li class="metric-row">
+              <span>Cerradas</span>
+              <strong>{{ ticketless.closed }}</strong>
+            </li>
+          </ul>
+          @if (ticketless.byType.length > 0) {
+            <h3>Por tipo</h3>
+            <ul>
+              @for (item of ticketless.byType; track item.key) {
+                <li class="metric-row">
+                  <span>{{ typeLabel(item.key) }}</span>
+                  <strong>{{ item.count }}</strong>
+                </li>
+              }
+            </ul>
+          }
+          <p class="dashboard-note">{{ ticketless.note }}</p>
+        </section>
+      }
+
       <section class="panel" aria-labelledby="times-title">
         <h2 id="times-title">Indicadores de tiempo</h2>
-        <div class="table-wrap">
+        <!-- Las tablas pueden desplazarse a lo ancho: se alcanzan con Tab para moverlas con las flechas. -->
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="times-title">
           <table class="plain">
             <caption class="sr-only">
               Promedios por medida, con su denominador y los episodios que no entran
@@ -261,7 +294,7 @@ type Dimension = 'type' | 'priority' | 'class' | 'origin' | 'network' | 'equipme
         @if (summary.references.length === 0) {
           <p class="dashboard-note">Ningún episodio con referencia evaluable en el período.</p>
         } @else {
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-labelledby="references-title">
             <table class="plain">
               <thead>
                 <tr>

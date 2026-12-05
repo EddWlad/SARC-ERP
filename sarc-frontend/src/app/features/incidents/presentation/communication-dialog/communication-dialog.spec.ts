@@ -11,6 +11,7 @@ import {
   typeInto,
 } from '../../testing/dialog-fixtures';
 import { CommunicationDialog } from './communication-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 async function choose(
   harness: Awaited<ReturnType<typeof openDialog<CommunicationDialog>>>,
@@ -190,4 +191,16 @@ describe('CommunicationDialog', () => {
     expect(alertText(harness.element)).toContain('no puede estar en el futuro');
     expect(harness.close).not.toHaveBeenCalled();
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const harness = await openDialog(CommunicationDialog, {
+      suggestedKind: 'CLOSURE',
+      save: vi.fn(),
+    });
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

@@ -19,7 +19,6 @@ import java.util.stream.Collectors;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
-import com.tidsec.sarc_bakend.modules.incident.domain.model.numbering.TicketCode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.ElementClass;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.Episode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.MilestoneKind;
@@ -83,8 +82,11 @@ public class IncidentReportQuery {
 	public record EpisodeFacts(int ordinal, Instant t0, Instant t4) {
 	}
 
-	/** Una fila del informe de control, con el estado al final del periodo y lo necesario para su huella. */
-	public record ControlRow(UUID ticketId, int number, String code, ElementClass elementClass, String elementLabel,
+	/**
+	 * Una fila del informe de control, con el estado al final del periodo y lo necesario para su huella. {@code number}
+	 * es nulo en una incidencia sin ticket (feature 012).
+	 */
+	public record ControlRow(UUID ticketId, Integer number, String code, ElementClass elementClass, String elementLabel,
 			String network, TicketState stateAtEnd, List<EpisodeFacts> episodes) {
 	}
 
@@ -152,7 +154,7 @@ public class IncidentReportQuery {
 		List<ControlRow> rows = included.stream().map(ticket -> {
 			List<EpisodeFacts> episodes = facts.get(ticket.getId());
 			List<Span> spans = episodes.stream().map(episode -> new Span(episode.t0(), episode.t4())).toList();
-			return new ControlRow(ticket.getId(), ticket.getTicketNumber(), new TicketCode(ticket.getTicketNumber()).text(),
+			return new ControlRow(ticket.getId(), ticket.numberAt(cutOff), ticket.referenceAt(cutOff),
 					ticket.getElementClass(), ElementLabelComposer.compose(ticket, currentAssets), ticket.getNetworkAtT0(),
 					TicketStateAt.at(spans, stateInstant), episodes);
 		}).toList();
@@ -210,7 +212,7 @@ public class IncidentReportQuery {
 	public static String rowsSha256(List<ControlRow> rows) {
 		StringBuilder csv = new StringBuilder("ticketId,number,elementClass,network,stateAtEnd,episodes\n");
 		for (ControlRow row : rows) {
-			csv.append(row.ticketId()).append(',').append(row.number()).append(',').append(row.elementClass()).append(',')
+			csv.append(row.ticketId()).append(',').append(row.number() == null ? "" : row.number()).append(',').append(row.elementClass()).append(',')
 					.append(row.network() == null ? "" : row.network()).append(',').append(row.stateAtEnd()).append(',')
 					.append(row.episodes().stream()
 							.map(episode -> episode.ordinal() + ":" + episode.t0() + ":"

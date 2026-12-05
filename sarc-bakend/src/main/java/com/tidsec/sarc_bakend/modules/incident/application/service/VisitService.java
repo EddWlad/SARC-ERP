@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tidsec.sarc_bakend.modules.incident.domain.IncidentErrors;
-import com.tidsec.sarc_bakend.modules.incident.domain.model.numbering.TicketCode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.EventType;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.Ticket;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.TicketEvent;
@@ -110,7 +109,7 @@ public class VisitService {
 				details, false));
 		ticket.touch(now);
 		audit.record(auditAction, "INCIDENT_TICKET", ticket.getId(), Map.of("code",
-				new TicketCode(ticket.getTicketNumber()).text(), "stage", visit.getStage().name()));
+				ticket.reference(), "stage", visit.getStage().name()));
 	}
 
 	private static String limited(String text, int max, String message) {

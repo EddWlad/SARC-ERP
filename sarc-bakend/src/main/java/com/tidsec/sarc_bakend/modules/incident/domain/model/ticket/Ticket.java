@@ -11,6 +11,7 @@ import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
 import com.tidsec.sarc_bakend.modules.incident.domain.IncidentErrors;
+import com.tidsec.sarc_bakend.modules.incident.domain.model.numbering.TicketCode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.ChatbotScope;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.ElementClass;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.IncidentType;
@@ -30,7 +31,9 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 /**
- * Raiz del agregado: un caso unico con numero inmutable {@code TICKET-NNN}, un solo elemento afectado, y sus episodios.
+ * Raiz del agregado: un caso unico con un solo elemento afectado y sus episodios. Con ticket lleva un numero inmutable
+ * {@code TICKET-NNN}; sin ticket (feature 012) sigue exactamente el mismo flujo, con sus hitos T0 a T4, pero sin numero
+ * hasta que alguien se lo asigne. Un numero asignado ya no cambia.
  * Los unicos estados son Abierto y Cerrado (FR-030); el ticket esta abierto si y solo si su ultimo episodio lo esta.
  * Guarda lo que el elemento era en T0 (etiqueta, red, ubicacion) para que los informes no cambien si el equipo se
  * renombra o cambia de red despues (D12, P-14). Nada se borra: las colecciones no tienen cascada de borrado.
@@ -39,11 +42,25 @@ import jakarta.persistence.Table;
 @Table(name = "inc_ticket")
 public class Ticket extends BaseAuditableEntity {
 
-	@Column(nullable = false, updatable = false)
-	private int ticketNumber;
+	/** Rotulo de un caso sin numero. */
+	public static final String WITHOUT_TICKET = "Sin ticket";
 
-	/** Columna generada por la base: {@code TICKET-} y el numero con al menos tres digitos, sin recortar. */
-	@Generated(event = EventType.INSERT)
+	/** Nulo mientras la incidencia no tenga ticket; una vez asignado no cambia. */
+	@Column
+	private Integer ticketNumber;
+
+	/**
+	 * Cuando una incidencia sin ticket recibio su numero; nulo si lo tuvo desde que se abrio. Los informes lo usan para
+	 * nombrar el caso como se conocia en su corte (FR-086).
+	 */
+	@Column
+	private Instant numberAssignedAt;
+
+	/**
+	 * Columna generada por la base: {@code TICKET-} y el numero con al menos tres digitos, sin recortar; nula sin
+	 * ticket.
+	 */
+	@Generated(event = { EventType.INSERT, EventType.UPDATE })
 	@Column(insertable = false, updatable = false)
 	private String ticketCode;
 
@@ -182,7 +199,7 @@ public class Ticket extends BaseAuditableEntity {
 	/**
 	 * Abre un ticket con su primer episodio y los cinco hitos: T0 registrado con la hora informada y T1 a T4
 	 * pendientes. Un T0 futuro se rechaza, y uno retroactivo (mas de un minuto antes del registro) exige un motivo
-	 * (FR-018). El numero ya viene asignado por el contador: aqui nunca se genera.
+	 * (FR-018). El numero, si hay ticket, ya viene asignado por el contador: aqui nunca se genera.
 	 */
 	public static Ticket open(NewTicket in) {
 		RetroactivePolicy.Kind kind = RetroactivePolicy.evaluate(in.t0(), in.now());
@@ -200,13 +217,57 @@ public class Ticket extends BaseAuditableEntity {
 		return ticket;
 	}
 
-	public int getTicketNumber() {
+	/** El numero, o nulo si la incidencia no tiene ticket. */
+	public Integer getTicketNumber() {
 		return ticketNumber;
 	}
 
-	/** El codigo, por ejemplo {@code TICKET-086}; lo genera la base al guardar. */
+	/** El codigo, por ejemplo {@code TICKET-086}, o nulo sin ticket; lo genera la base al guardar. */
 	public String getTicketCode() {
 		return ticketCode;
+	}
+
+	public boolean hasTicket() {
+		return ticketNumber != null;
+	}
+
+	/**
+	 * Como se nombra el caso en pantallas, informes y auditoria: el codigo del ticket o, sin ticket,
+	 * {@code Sin ticket · } y los primeros ocho caracteres de su identidad, que no consumen numeracion.
+	 */
+	public String reference() {
+		if (ticketNumber != null) {
+			return new TicketCode(ticketNumber).text();
+		}
+		return WITHOUT_TICKET + " · " + getId().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
+	}
+
+	/** El numero tal como se conocia en {@code cutOff}: nulo si entonces aun no tenia ticket. */
+	public Integer numberAt(Instant cutOff) {
+		return numberAssignedAt != null && numberAssignedAt.isAfter(cutOff) ? null : ticketNumber;
+	}
+
+	/**
+	 * La referencia tal como se conocia en {@code cutOff}: un informe emitido antes de asignar el numero sigue nombrando
+	 * el caso «Sin ticket», asi su huella se reproduce despues (FR-086).
+	 */
+	public String referenceAt(Instant cutOff) {
+		Integer number = numberAt(cutOff);
+		return number != null ? new TicketCode(number).text()
+				: WITHOUT_TICKET + " · " + getId().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
+	}
+
+	/**
+	 * Da numero a una incidencia sin ticket (feature 012). El numero lo toma el contador en la misma transaccion; un
+	 * caso que ya tiene ticket no se renumera.
+	 */
+	public void assignNumber(int number, Instant now) {
+		if (ticketNumber != null) {
+			throw IncidentErrors.ticketAlreadyNumbered(reference());
+		}
+		this.ticketNumber = number;
+		this.numberAssignedAt = now;
+		this.lastActivityAt = now;
 	}
 
 	public UUID getClientRequestId() {

@@ -8,7 +8,12 @@ import { RouterLink } from '@angular/router';
 import { LucideArrowLeft, LucideChevronDown, LucideMapPin } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 
+import { toProblem } from '../../../../core/http/problem';
 import { Notifier } from '../../../../core/notifications/notifier';
+import {
+  ConfirmDialog,
+  ConfirmDialogData,
+} from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { WIDE_DIALOG } from '../../../../shared/ui/dialog-sizes';
 import { RefreshStatusIndicator } from '../../../../shared/ui/refresh-status/refresh-status';
 import { TicketDetailFacade } from '../../application/ticket-detail-facade';
@@ -89,6 +94,11 @@ import { VisitsPanel } from '../visits-panel/visits-panel';
             <sarc-ticket-state-badge [state]="detail.summary.state" />
           </h1>
           <p>{{ detail.summary.elementLabel }} · {{ detail.summary.incidentTypeLabel }}</p>
+          @if (!detail.summary.withTicket) {
+            <p class="without-number">
+              Sin número de ticket: sigue el mismo flujo, con sus tiempos T, evidencias y cierre.
+            </p>
+          }
           <sarc-refresh-status [status]="facade.refresh" />
         </div>
         <div class="header-actions">
@@ -96,10 +106,17 @@ import { VisitsPanel } from '../visits-panel/visits-panel';
             <button matButton="filled" type="button" (click)="addEvent()">Registrar evento</button>
           }
           @if (can('REOPEN')) {
-            <button matButton="filled" type="button" (click)="reopen()">Reabrir ticket</button>
+            <button matButton="filled" type="button" (click)="reopen()">
+              Reabrir {{ noun() }}
+            </button>
           }
           @if (can('CLOSE')) {
-            <button matButton="tonal" type="button" (click)="closeTicket()">Cerrar ticket</button>
+            <button matButton="tonal" type="button" (click)="closeTicket()">
+              Cerrar {{ noun() }}
+            </button>
+          }
+          @if (can('ASSIGN_NUMBER')) {
+            <button matButton="tonal" type="button" (click)="assignNumber()">Asignar ticket</button>
           }
           @if (can('HANDOVER')) {
             <button matButton="tonal" type="button" (click)="handover('handover')">
@@ -321,7 +338,7 @@ import { VisitsPanel } from '../visits-panel/visits-panel';
       <section class="panel" aria-labelledby="relations-title">
         <h2 id="relations-title">Tickets relacionados</h2>
         @if (detail.relations.length === 0) {
-          <p class="muted">Este ticket no está relacionado con otros.</p>
+          <p class="muted">No está relacionado con otros casos.</p>
         } @else {
           <ul>
             @for (relation of detail.relations; track relation.ticketId) {
@@ -354,8 +371,15 @@ import { VisitsPanel } from '../visits-panel/visits-panel';
       display: inline-flex;
       align-items: center;
       gap: var(--sarc-space-1);
+      /* Objetivo táctil de al menos 24 px (FR-165). */
+      min-height: 24px;
       margin-bottom: var(--sarc-space-2);
       color: var(--mat-sys-primary);
+    }
+
+    .without-number {
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
     }
 
     h1 {
@@ -495,6 +519,11 @@ export class TicketDetailPage {
   /** Acciones que el servidor permite a quien mira, según su rol y el estado del ticket (solo para mostrar botones). */
   private readonly actions = computed(() => new Set(this.facade.detail()?.allowedActions ?? []));
 
+  /** Con o sin número el flujo es el mismo; solo cambia cómo se nombra el caso en los botones y avisos. */
+  protected readonly noun = computed(() =>
+    this.facade.detail()?.summary.withTicket === false ? 'incidencia' : 'ticket',
+  );
+
   constructor() {
     effect(() => void this.facade.open(this.id()));
   }
@@ -606,6 +635,7 @@ export class TicketDetailPage {
             episode,
             evidence: detail.evidence,
             communications: detail.communications,
+            noun: this.noun(),
             searchTickets: (text: string) => this.facade.searchTickets(text),
             save: (result: Parameters<TicketDetailFacade['closeTicket']>[0]) =>
               this.facade.closeTicket(result),
@@ -615,7 +645,29 @@ export class TicketDetailPage {
     );
     if (closed === true) {
       this.selected.set(null);
-      this.notifier.success('Ticket cerrado');
+      this.notifier.success(this.noun() === 'ticket' ? 'Ticket cerrado' : 'Incidencia cerrada');
+    }
+  }
+
+  /**
+   * Da número a una incidencia sin ticket. Toma el siguiente de la numeración y no se deshace: se confirma antes, con el
+   * foco en «Cancelar».
+   */
+  protected async assignNumber(): Promise<void> {
+    const data: ConfirmDialogData = {
+      title: 'Asignar ticket',
+      message:
+        'La incidencia recibe el siguiente número de ticket y conserva sus hitos, su cronología y sus evidencias. El número no se puede quitar después.',
+      confirmLabel: 'Asignar número',
+      focusCancel: true,
+    };
+    const confirmed = await firstValueFrom(this.dialog.open(ConfirmDialog, { data }).afterClosed());
+    if (confirmed !== true) return;
+    try {
+      await this.facade.assignNumber();
+      this.notifier.success(`Ticket ${this.facade.detail()?.summary.code} asignado`);
+    } catch (error) {
+      this.notifier.error(toProblem(error).detail);
     }
   }
 
@@ -628,6 +680,7 @@ export class TicketDetailPage {
           ...WIDE_DIALOG,
           data: {
             code: detail.summary.code,
+            noun: this.noun(),
             save: (result: Parameters<TicketDetailFacade['reopenTicket']>[0]) =>
               this.facade.reopenTicket(result),
           },
@@ -636,7 +689,7 @@ export class TicketDetailPage {
     );
     if (reopened === true) {
       this.selected.set(null);
-      this.notifier.success('Ticket reabierto');
+      this.notifier.success(this.noun() === 'ticket' ? 'Ticket reabierto' : 'Incidencia reabierta');
     }
   }
 

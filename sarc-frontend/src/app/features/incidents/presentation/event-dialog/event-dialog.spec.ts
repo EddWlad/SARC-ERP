@@ -8,6 +8,7 @@ import {
   typeInto,
 } from '../../testing/dialog-fixtures';
 import { EventDialog } from './event-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 describe('EventDialog', () => {
   it('registra una observacion con el detalle y sin destino', async () => {
@@ -59,4 +60,14 @@ describe('EventDialog', () => {
     expect(save).not.toHaveBeenCalled();
     expect(errors(harness.element)).toContain('Seleccione el destino del escalamiento');
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const harness = await openDialog(EventDialog, { save });
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

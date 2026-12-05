@@ -1,6 +1,7 @@
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { EMPTY } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -19,6 +20,7 @@ export async function openDialog<T>(component: Type<T>, data: unknown): Promise<
   TestBed.configureTestingModule({
     imports: [component],
     providers: [
+      provideRouter([]),
       { provide: MAT_DIALOG_DATA, useValue: data },
       {
         provide: MatDialogRef,

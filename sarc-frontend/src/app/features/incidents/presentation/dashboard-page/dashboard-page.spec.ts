@@ -72,6 +72,36 @@ describe('DashboardPage', () => {
     expect(content).toContain('Recuperados en observación (con T3)');
   });
 
+  it('muestra las incidencias sin ticket en un bloque propio, separado de los indicadores de tiempo', async () => {
+    const fixture = setup();
+    await load(fixture);
+
+    const host = fixture.nativeElement as HTMLElement;
+    const block = host.querySelector('[aria-labelledby="ticketless-title"]') as HTMLElement;
+    const content = block.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(content).toMatch(/Incidencias sin ticket ?3/);
+    expect(content).toMatch(/Abiertas ?1/);
+    expect(content).toMatch(/Cerradas ?2/);
+    expect(content).toMatch(/Conector retenido en el vehículo ?2/);
+    expect(content).toContain('siguen el mismo flujo y cuentan en los indicadores de tiempo');
+    expect(block.contains(host.querySelector('#times-title'))).toBe(false);
+  });
+
+  it('las tablas desplazables se alcanzan con el teclado y tienen nombre (FR-163)', async () => {
+    const fixture = setup();
+    await load(fixture, summaryResponse());
+    const regions = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.table-wrap'),
+    );
+
+    expect(regions.length).toBeGreaterThan(0);
+    for (const region of regions) {
+      expect(region.getAttribute('tabindex')).toBe('0');
+      expect(region.getAttribute('role')).toBe('region');
+      expect(region.getAttribute('aria-labelledby')).toMatch(/-title$/);
+    }
+  });
+
   it('cada promedio lleva su denominador y un periodo sin datos no se muestra como cero', async () => {
     const fixture = setup();
     await load(

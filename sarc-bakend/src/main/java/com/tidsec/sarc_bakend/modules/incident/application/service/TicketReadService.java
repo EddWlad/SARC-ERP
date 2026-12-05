@@ -239,7 +239,7 @@ public class TicketReadService {
 			}
 		};
 		return tickets.findOpenByDuplicateKey(key).stream()
-				.map(ticket -> new OpenMatchView(ticket.getId(), new TicketCode(ticket.getTicketNumber()).text(),
+				.map(ticket -> new OpenMatchView(ticket.getId(), ticket.reference(),
 						IncidentLabels.type(ticket.getIncidentType()), ticket.getPriority(), ticket.getCreatedAt()))
 				.toList();
 	}
@@ -251,12 +251,12 @@ public class TicketReadService {
 		Episode latest = ticket.latestEpisode();
 		Instant t0 = latest.milestone(MilestoneKind.T0).getOccurredAt();
 		String responsibleName = names.getOrDefault(ticket.getCurrentResponsibleId(), ticket.getCurrentResponsibleName());
-		return new TicketSummaryView(ticket.getId(), new TicketCode(ticket.getTicketNumber()).text(), ticket.getState(),
+		return new TicketSummaryView(ticket.getId(), ticket.reference(), ticket.getState(),
 				ticket.getElementClass(), ElementLabelComposer.compose(ticket, currentAssets), ticket.getNetworkAtT0(),
 				ticket.getIncidentType(), IncidentLabels.type(ticket.getIncidentType()), ticket.getPriority(),
 				new ResponsibleView(ticket.getCurrentResponsibleId(), responsibleName), t0, ticket.getLastActivityAt(),
 				TicketCondition.of(latest).orElse(null), ticket.getEpisodes().size(), ticket.getVersion(),
-				stateAtPeriodEnd);
+				stateAtPeriodEnd, ticket.hasTicket());
 	}
 
 	private Map<UUID, IncidentAsset> assetsOf(List<Ticket> ofTickets) {
@@ -371,7 +371,7 @@ public class TicketReadService {
 			return Map.of();
 		}
 		return tickets.findAllById(ids).stream()
-				.collect(Collectors.toMap(Ticket::getId, found -> new TicketCode(found.getTicketNumber()).text()));
+				.collect(Collectors.toMap(Ticket::getId, found -> found.reference()));
 	}
 
 	private static ClosureView closureView(Episode episode, Map<UUID, String> originals) {
@@ -393,7 +393,7 @@ public class TicketReadService {
 	private static RelationView relationView(TicketRelation relation, UUID ticketId, Map<UUID, Ticket> others) {
 		UUID otherId = relation.otherThan(ticketId);
 		Ticket other = others.get(otherId);
-		return new RelationView(otherId, other == null ? null : new TicketCode(other.getTicketNumber()).text(),
+		return new RelationView(otherId, other == null ? null : other.reference(),
 				relation.getKind(), relation.getReason());
 	}
 
@@ -412,12 +412,21 @@ public class TicketReadService {
 		if (!actor.hasAnyRole("ADMINISTRADOR", "ANALISTA")) {
 			return List.of();
 		}
+		List<String> actions = new java.util.ArrayList<>();
 		if (ticket.getState() == TicketState.CLOSED) {
 			boolean reopenable = ticket.latestEpisode().closureResult().map(result -> !result.excludedFromIndicators())
 					.orElse(true);
-			return reopenable ? List.of("REOPEN", "MESSAGE", "RELATE", "CORRECT_MILESTONES") : List.of("MESSAGE", "RELATE");
+			actions.addAll(reopenable ? List.of("REOPEN", "MESSAGE", "RELATE", "CORRECT_MILESTONES")
+					: List.of("MESSAGE", "RELATE"));
 		}
-		return List.of("MILESTONE", "EVENT", "CORRECT", "RECLASSIFY", "PRIORITY", "RESPONSIBLE", "HANDOVER", "VISIT",
-				"EVIDENCE", "COMMUNICATION", "MESSAGE", "RELATE", "CLOSE");
+		else {
+			actions.addAll(List.of("MILESTONE", "EVENT", "CORRECT", "RECLASSIFY", "PRIORITY", "RESPONSIBLE", "HANDOVER",
+					"VISIT", "EVIDENCE", "COMMUNICATION", "MESSAGE", "RELATE", "CLOSE"));
+		}
+		// Una incidencia sin ticket puede recibir numero en cualquier estado (feature 012).
+		if (!ticket.hasTicket()) {
+			actions.add("ASSIGN_NUMBER");
+		}
+		return List.copyOf(actions);
 	}
 }

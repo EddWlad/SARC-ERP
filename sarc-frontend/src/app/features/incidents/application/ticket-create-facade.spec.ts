@@ -327,6 +327,40 @@ describe('TicketCreateFacade', () => {
     });
   });
 
+  describe('sin ticket', () => {
+    const input = {
+      incidentType: 'CONNECTOR_STUCK' as const,
+      description: ' Reinicio remoto desde la app ',
+      reportOrigin: 'CHATBOT' as const,
+    };
+
+    it('sin indicar abre ticket: envía withTicket verdadero', async () => {
+      await choose();
+      const submitting = facade.submit(input);
+      const request = http.expectOne({ url: `${BASE}/tickets`, method: 'POST' });
+      expect(request.request.body).toMatchObject({ withTicket: true });
+      request.flush({ summary: { id: 't1', code: 'TICKET-9001', version: 0 } });
+      await submitting;
+    });
+
+    it('sin ticket usa el mismo envío y el mismo endpoint, con withTicket falso', async () => {
+      await choose();
+      const submitting = facade.submit({ ...input, withTicket: false });
+      const request = http.expectOne({ url: `${BASE}/tickets`, method: 'POST' });
+      expect(request.request.body).toMatchObject({
+        elementClass: 'EQUIPMENT',
+        incidentType: 'CONNECTOR_STUCK',
+        description: 'Reinicio remoto desde la app',
+        reportOrigin: 'CHATBOT',
+        withTicket: false,
+      });
+      request.flush({
+        summary: { id: 'inc-5', code: 'Sin ticket · INC5', version: 0, withTicket: false },
+      });
+      expect((await submitting)?.summary.withTicket).toBe(false);
+    });
+  });
+
   describe('evidencia inicial', () => {
     const created = {
       summary: { id: 't1', code: 'TICKET-9001', version: 2 },

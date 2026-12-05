@@ -66,6 +66,7 @@ public class ManagementReportService {
 		details.put("rowCount", String.valueOf(data.episodes().size()));
 		details.put("rowsSha256", rowsSha256(data));
 		details.put("cutOff", data.cutOff().toString());
+		details.put("ticketlessCount", String.valueOf(data.ticketless().total()));
 		UUID id = archive.archive(new ReportArchive.IssuedReportFile(KIND, scope(data), file, details,
 				publication(data)));
 		return new GeneratedReport(file, id, data.cutOff());
@@ -73,7 +74,8 @@ public class ManagementReportService {
 
 	/**
 	 * Huella de las filas de episodios: SHA-256 de un CSV canonico con codigo, episodio, estado, instantes y minutos, sin
-	 * nombres visibles ni textos, que pueden cambiar despues (FR-086).
+	 * nombres visibles ni textos, que pueden cambiar despues (FR-086). Las incidencias sin ticket ya son filas de
+	 * episodio.
 	 */
 	public static String rowsSha256(ManagementData data) {
 		StringBuilder csv = new StringBuilder("code,ordinal,state,t0,t1,t2,t3,t4,m1,m2,m3,m4,m43\n");
@@ -83,13 +85,7 @@ public class ManagementReportService {
 					text(line.t2Minutes()), text(line.t3Minutes()), text(line.t4Minutes()), text(line.t4MinusT3())))
 					.append('\n');
 		}
-		try {
-			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-					.digest(csv.toString().getBytes(StandardCharsets.UTF_8)));
-		}
-		catch (NoSuchAlgorithmException ex) {
-			throw new IllegalStateException("SHA-256 no disponible", ex);
-		}
+		return sha256(csv.toString());
 	}
 
 	private static String text(Object value) {
@@ -132,5 +128,15 @@ public class ManagementReportService {
 			criteria.put("priority", data.priority().name());
 		}
 		return new ReportPublication(ReportContentProfile.OFFICIAL_ONLY, data.cutOff(), criteria);
+	}
+
+	private static String sha256(String csv) {
+		try {
+			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+					.digest(csv.getBytes(StandardCharsets.UTF_8)));
+		}
+		catch (NoSuchAlgorithmException ex) {
+			throw new IllegalStateException("SHA-256 no disponible", ex);
+		}
 	}
 }

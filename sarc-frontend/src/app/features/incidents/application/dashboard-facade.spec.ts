@@ -63,6 +63,10 @@ describe('DashboardFacade', () => {
     expect(params.has('network')).toBe(false);
     expect(conditions).toHaveLength(3);
     expect(facade.summary()?.totals.episodes).toBe(5);
+    // El bloque sin ticket llega aparte de los totales de tickets (FR-116).
+    expect(facade.summary()?.ticketless).toEqual(
+      expect.objectContaining({ total: 3, open: 1, closed: 2 }),
+    );
     expect(facade.conditions()).toEqual({
       pendingValidation: 3,
       inAttention: 2,
