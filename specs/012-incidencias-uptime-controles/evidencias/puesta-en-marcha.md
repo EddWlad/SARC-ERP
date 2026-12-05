@@ -8,7 +8,7 @@ Este procedimiento está preparado y no se ha ejecutado. Publicar y operar en pr
 - Migraciones nuevas: `V024__incidencias_sin_ticket.sql`, `V025__uptime_informe_semanal_oficial.sql`, `V026__incidencias_sin_ticket_con_hitos.sql` y `V027__retirar_tablas_sin_ticket_v024.sql`. No escriben en `upt_measurement*` ni en filas existentes de `inc_ticket*` (V026 solo quita el `NOT NULL` del número y agrega una columna nula). V027 retira las tablas `inc_ticketless_*` y la columna `inc_ticket.source_ticketless_id` que creó V024: en producción nacen y se retiran en el mismo despliegue, sin datos.
 - Puertas locales en verde (T117) y rendimiento dentro de las metas (T113, ver `rendimiento.md`). El tablero con 52 semanas oficiales va justo.
 - Ensayo sobre una copia restaurada de producción (T012) hecho el 2026-12-05: ver [`ensayo-migraciones.md`](ensayo-migraciones.md). El paso 1 queda cumplido.
-- Pendiente antes de publicar: la sesión cronometrada (T120), con una persona.
+- Sesión cronometrada (T120) hecha el 2026-12-05: ver [`sesion-cronometrada.md`](sesion-cronometrada.md). SC-101 y SC-108 cumplen; el cronómetro con un analista queda para el primer uso real. Solo falta la autorización del responsable para publicar.
 
 ## 1. Ensayo previo sobre copia (B2 del quickstart) — Autorización
 
@@ -32,7 +32,7 @@ Este procedimiento está preparado y no se ha ejecutado. Publicar y operar en pr
 ## 2. Revisión humana — Responsable
 
 - Revisar el resumen del reconocimiento por semana y motivo (FR-126) y el efecto del margen de 7 días (B3, `reconocimiento/margen.md`).
-- Confirmar el resultado de la sesión cronometrada (T120): SC-101 y SC-108.
+- Confirmar el resultado de la sesión cronometrada (T120, [`sesion-cronometrada.md`](sesion-cronometrada.md)): SC-101 y SC-108, y decidir la observación 2 (aviso de semana en revisión en «Más reciente»).
 
 ## 3. Publicación — Autorización
 

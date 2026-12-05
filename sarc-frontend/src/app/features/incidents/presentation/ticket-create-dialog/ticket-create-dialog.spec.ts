@@ -147,7 +147,7 @@ describe('TicketCreateDialog', () => {
     ]);
     const duplicate = root().querySelector('.duplicate') as HTMLElement;
     expect(duplicate.textContent).toContain('TICKET-9001');
-    expect(duplicate.textContent).toContain('Agregar seguimiento al ticket');
+    expect(duplicate.textContent).toContain('Agregar seguimiento a ese caso');
     pick('TICKET');
     const create = root().querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(create.disabled).toBe(true);
@@ -283,7 +283,7 @@ describe('TicketCreateDialog', () => {
       await vi.waitFor(() => expect(facade.hasMatches()).toBe(true));
       fixture.detectChanges();
       expect(root().querySelector('.duplicate')?.textContent).toContain(
-        'El servicio de chatbot ya tiene tickets abiertos',
+        'El servicio de chatbot ya tiene casos abiertos',
       );
     });
 

@@ -208,4 +208,4 @@ Trazado completo: la prueba `ZeroPercentTraceTest` recorre Captura → validaci�
 - Rendimiento: [evidencias/rendimiento.md](evidencias/rendimiento.md).
 - Seguridad, arquitectura y migraciones: [evidencias/seguridad.md](evidencias/seguridad.md).
 - §F, preparada y sin ejecutar: [evidencias/puesta-en-marcha.md](evidencias/puesta-en-marcha.md).
-- Pendiente: B2 sobre una copia de producción (T012) y la sesión cronometrada (T120).
+- B2 sobre una copia de producción (T012): [evidencias/ensayo-migraciones.md](evidencias/ensayo-migraciones.md). Sesión cronometrada (T120): [evidencias/sesion-cronometrada.md](evidencias/sesion-cronometrada.md). Ambas del 2026-12-05.

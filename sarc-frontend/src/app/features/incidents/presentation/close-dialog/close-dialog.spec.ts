@@ -151,6 +151,14 @@ describe('CloseDialog', () => {
     expect(hasField(harness.element, 'Motivo de la hora anterior')).toBe(false);
   });
 
+  it('nombra el caso: «Cerrar ticket» por omisión y «Cerrar incidencia» sin número', async () => {
+    const withTicket = await openDialog(CloseDialog, data());
+    expect(text(withTicket)).toContain('Cerrar ticket');
+    const ticketless = await openDialog(CloseDialog, data({ noun: 'incidencia' }));
+    expect(text(ticketless)).toContain('Cerrar incidencia');
+    expect(text(ticketless)).not.toContain('Cerrar ticket');
+  });
+
   it('una hora de cierre anterior pide su motivo', async () => {
     const harness = await openDialog(CloseDialog, data());
     typeInto(harness.element, 'Hora de cierre (T4)', '2020-01-01T10:00');

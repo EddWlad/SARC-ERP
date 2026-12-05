@@ -142,7 +142,7 @@ export { operatingInstant };
                 <li>
                   <strong>{{ match.code }}</strong> · {{ match.incidentTypeLabel }}
                   <a [routerLink]="['/incidencias/tickets', match.id]" (click)="close()">
-                    Agregar seguimiento al ticket
+                    Agregar seguimiento a ese caso
                   </a>
                 </li>
               }
@@ -440,11 +440,11 @@ export class TicketCreateDialog {
   protected readonly duplicateTitle = computed(() => {
     switch (this.facade.elementClass()) {
       case 'EQUIPMENT':
-        return 'Este equipo ya tiene tickets abiertos';
+        return 'Este equipo ya tiene casos abiertos';
       case 'CHATBOT_SERVICE':
-        return 'El servicio de chatbot ya tiene tickets abiertos';
+        return 'El servicio de chatbot ya tiene casos abiertos';
       case 'SITE_ELEMENT':
-        return 'Este elemento del sitio ya tiene tickets abiertos';
+        return 'Este elemento del sitio ya tiene casos abiertos';
     }
   });
   protected readonly typeLabels = INCIDENT_TYPE_LABELS;

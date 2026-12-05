@@ -45,6 +45,8 @@ export interface CloseDialogData {
   /** Busca tickets para elegir el original de un duplicado. */
   readonly searchTickets: (text: string) => Promise<TicketSummaryResponse[]>;
   readonly save: (result: CloseResult) => Promise<void>;
+  /** Cómo se nombra el caso: «incidencia» cuando no tiene número de ticket. Por omisión, «ticket». */
+  readonly noun?: 'ticket' | 'incidencia';
 }
 
 interface CloseFormValue {
@@ -86,7 +88,7 @@ const CLOSE_REQUIREMENTS = 'TICKET_CLOSE_REQUIREMENTS';
     LucideTriangleAlert,
   ],
   template: `
-    <h2 mat-dialog-title>Cerrar ticket</h2>
+    <h2 mat-dialog-title>Cerrar {{ noun }}</h2>
     <form novalidate (submit)="onSubmit($event)">
       <mat-dialog-content class="fields">
         @if (errorMessage(); as message) {
@@ -256,7 +258,7 @@ const CLOSE_REQUIREMENTS = 'TICKET_CLOSE_REQUIREMENTS';
           Cancelar
         </button>
         <button matButton="filled" type="submit" [disabled]="busy() || missing().length > 0">
-          {{ busy() ? 'Cerrando…' : 'Cerrar ticket' }}
+          {{ busy() ? 'Cerrando…' : 'Cerrar ' + noun }}
         </button>
       </mat-dialog-actions>
     </form>
@@ -329,6 +331,7 @@ const CLOSE_REQUIREMENTS = 'TICKET_CLOSE_REQUIREMENTS';
 })
 export class CloseDialog {
   protected readonly data = inject<CloseDialogData>(MAT_DIALOG_DATA);
+  protected readonly noun = this.data.noun ?? 'ticket';
   private readonly dialogRef = inject<MatDialogRef<CloseDialog, boolean>>(MatDialogRef);
   protected readonly unsaved = guardUnsavedChanges(() => this.closeForm().dirty());
 

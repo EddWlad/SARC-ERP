@@ -21,6 +21,19 @@ describe('ReopenDialog', () => {
     expect(hasField(harness.element, 'Motivo de la hora anterior')).toBe(false);
   });
 
+  it('una incidencia sin ticket se nombra como incidencia y no promete un número', async () => {
+    const harness = await openDialog(ReopenDialog, {
+      code: 'Sin ticket · 84E48CDC',
+      noun: 'incidencia',
+      save: vi.fn(),
+    });
+    const text = harness.element.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(text).toContain('Reabrir Sin ticket · 84E48CDC');
+    expect(text).toContain('Reabrir incidencia');
+    expect(text).toContain('sigue sin número de ticket');
+    expect(text).not.toContain('conserva su número');
+  });
+
   it('exige el motivo y no guarda sin el', async () => {
     const save = vi.fn();
     const harness = await openDialog(ReopenDialog, { code: 'TICKET-9001', save });

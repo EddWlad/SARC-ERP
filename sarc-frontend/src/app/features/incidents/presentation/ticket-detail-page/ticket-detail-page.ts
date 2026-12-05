@@ -635,6 +635,7 @@ export class TicketDetailPage {
             episode,
             evidence: detail.evidence,
             communications: detail.communications,
+            noun: this.noun(),
             searchTickets: (text: string) => this.facade.searchTickets(text),
             save: (result: Parameters<TicketDetailFacade['closeTicket']>[0]) =>
               this.facade.closeTicket(result),
@@ -679,6 +680,7 @@ export class TicketDetailPage {
           ...WIDE_DIALOG,
           data: {
             code: detail.summary.code,
+            noun: this.noun(),
             save: (result: Parameters<TicketDetailFacade['reopenTicket']>[0]) =>
               this.facade.reopenTicket(result),
           },
