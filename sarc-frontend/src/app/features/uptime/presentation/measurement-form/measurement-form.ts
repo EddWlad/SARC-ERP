@@ -320,7 +320,10 @@ export class MeasurementForm {
     required(path.occupied, { message: 'Ingrese los minutos ocupados', when: states });
     required(path.fault, { message: 'Ingrese los minutos con falla', when: states });
     required(path.offline, { message: 'Ingrese los minutos fuera de línea', when: states });
-    required(path.reportedPercent, { message: 'Ingrese el porcentaje informado', when: () => !states() });
+    required(path.reportedPercent, {
+      message: 'Ingrese el porcentaje informado',
+      when: () => !states(),
+    });
     // Lo que el servidor observó se señala bajo cada campo mientras conserve ese valor (FR-146).
     validate(path.available, ({ value }) => this.observedError('availableMinutes', value()));
     validate(path.occupied, ({ value }) => this.observedError('occupiedMinutes', value()));
@@ -369,7 +372,9 @@ export class MeasurementForm {
     afterNextRender(
       () =>
         this.host.nativeElement
-          .querySelector<HTMLElement>('.mat-form-field-invalid input, .mat-form-field-invalid mat-select')
+          .querySelector<HTMLElement>(
+            '.mat-form-field-invalid input, .mat-form-field-invalid mat-select',
+          )
           ?.focus(),
       { injector: this.injector },
     );

@@ -207,7 +207,10 @@ export class CorrectionForm {
   readonly correction = form(this.model, (path) => {
     const states = () => !this.percentOnly;
     required(path.available, { message: 'Ingrese los minutos disponibles', when: states });
-    required(path.occupied, { message: 'Ingrese los minutos ocupados', when: () => states() && !this.reported });
+    required(path.occupied, {
+      message: 'Ingrese los minutos ocupados',
+      when: () => states() && !this.reported,
+    });
     required(path.fault, { message: 'Ingrese los minutos con falla', when: states });
     required(path.offline, { message: 'Ingrese los minutos fuera de línea', when: states });
     validate(path.available, ({ value }) => this.observedError('availableMinutes', value()));

@@ -87,7 +87,7 @@ Fixture de Testcontainers (`WeeklyOfficialFixture`), con semanas cerradas al 30-
 ### B2. Simulación sobre una copia aislada
 
 1. Restaurar la copia cifrada más reciente en un PostgreSQL 18 desechable (sin red, sin puertos publicados, rol sin superusuario), con el procedimiento del ensayo de V021 (quickstart de 010, T009). La clave y la copia se usan desde su ubicación local, sin imprimirlas.
-2. Arrancar la versión candidata contra esa base. Flyway aplica V023 y V024.
+2. Arrancar la versión candidata contra esa base. Flyway aplica V024 y V025 (la V023 de Enerlink ya está en producción).
 3. Antes: guardar los conteos por tabla y la huella `measurementsChecksum` de `GET /weekly-official/recognition/preview`, y las huellas de los informes archivados de Uptime.
 4. `GET …/preview` para todo el histórico: guardar `byWeek`, `byReason`, `marginHistogram` y `marginSensitivity` como evidencia en `evidencias/reconocimiento/preview-<fecha>.json`.
 5. `POST …/recognition` con una `Idempotency-Key`; interrumpir el proceso a mitad (detener el contenedor de la aplicación) y luego `POST …/{runId}/retry`.
@@ -187,14 +187,25 @@ Trazado completo: la prueba `ZeroPercentTraceTest` recorre Captura → validaci�
 | Seguridad | `IncidentSecurityTest` y `UptimeSecurityTest` ampliadas con los endpoints nuevos y los seis conjuntos de roles; sin sesión 401, sin CSRF 403 | matriz completa [FR-119, FR-137] |
 | Arquitectura | ArchUnit: dominio sin Spring; `WeeklyOfficialPolicy` y `TicketlessIncident` en dominio | verde |
 | Rendimiento | `Feature012PerformanceBench` (Testcontainers), tras una llamada de calentamiento, p95 de 20 repeticiones: Registro con 5.000 + 5.000 filas p95 < 1 s; `summary` de Uptime con 52 semanas y 300 conectores p95 < 1,5 s; apertura de ticket p95 < 0,5 s; preview del histórico con 20.000 lecturas < 30 s en la peor de 3 ejecuciones | dentro de límites |
-| Migraciones | Flyway en Testcontainers desde cero y sobre una copia restaurada (B2) | V023 y V024 aplican sin tocar datos existentes |
+| Migraciones | Flyway en Testcontainers desde cero y sobre una copia restaurada (B2) | V024 y V025 aplican sin tocar datos existentes |
 
 ---
 
 ## F. Antes de publicar (referencia; no se ejecuta en esta etapa)
 
-1. Ensayo de V023 y V024 y de la simulación del reconocimiento sobre la copia restaurada (B2), con evidencia.
+1. Ensayo de V024 y V025 y de la simulación del reconocimiento sobre la copia restaurada (B2), con evidencia.
 2. Revisión humana del resumen del reconocimiento (FR-126) y del margen (B3).
 3. Flujo de publicación vigente (`ci.yml`, `version-candidata.yml`, `publicar.yml` con aprobación del entorno `production`).
 4. Después de publicar, un Administrador ejecuta `POST /weekly-official/recognition` en producción, fuera del horario de captura y avisando antes a los analistas para que no validen, corrijan, excluyan ni importen lecturas de Uptime mientras corre. Revisa el resumen y resuelve los casos semanales. Hasta entonces el tablero se ve como en 006. Si la ejecución termina `FAILED` con `CHECKSUM_CHANGED` (alguien cambió mediciones durante la ejecución), la revoca y vuelve a aplicar con una clave nueva; `retry` solo sirve para una ejecución `INTERRUPTED` o `FAILED` por `ERROR`.
 5. Cerrar el *issue* `ensayo-restauracion` del cambio con migración en 7 días.
+
+---
+
+## Evidencia del cierre (2026-12-05)
+
+- A a E: el recorrido está en [evidencias/quickstart.md](evidencias/quickstart.md) (sandbox, 1440 y 360 px).
+- Puertas automáticas: [evidencias/puertas-finales.md](evidencias/puertas-finales.md).
+- Rendimiento: [evidencias/rendimiento.md](evidencias/rendimiento.md).
+- Seguridad, arquitectura y migraciones: [evidencias/seguridad.md](evidencias/seguridad.md).
+- §F, preparada y sin ejecutar: [evidencias/puesta-en-marcha.md](evidencias/puesta-en-marcha.md).
+- Pendiente: B2 sobre una copia de producción (T012) y la sesión cronometrada (T120).

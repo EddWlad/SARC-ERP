@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Aclarada (5 preguntas, 2026-11-30), planificada (`plan.md`, 2026-11-30) y con todas las decisiones [Propuesta] confirmadas por el responsable el 2026-11-30. Con `tasks.md` y análisis de consistencia (2026-11-30); sin decisiones pendientes. No incluye implementación ni operaciones en producción.
+**Status**: Aclarada (5 preguntas, 2026-11-30), planificada (`plan.md`, 2026-11-30) y con todas las decisiones [Propuesta] confirmadas por el responsable el 2026-11-30. Con `tasks.md` y análisis de consistencia (2026-11-30); sin decisiones pendientes. Implementada y sin publicar (2026-12-05): US1 a US8 y el pulido T112 a T119 completos en la rama local; pendientes T012 (ensayo sobre copia de producción, con autorización) y T120 (sesión cronometrada). Sin operaciones en producción.
 
 **Input**: Feature-012. (1) Registrar incidencias con una sola acción «Registrar incidencia», en la que el analista decide si abre un ticket o la guarda como resuelta sin ticket, sin consumir número; lista única «Registro» con filtro «Todas / Con ticket / Sin ticket» y apertura posterior del ticket sin duplicar el caso. (2) Presentar como «Informe semanal oficial» los informes semanales de Enerlink registrados y validados, también los ya registrados en producción, con tendencia semanal desde el primer informe oficial. (3) Aceptar 0 % como medición válida, distinguirlo de «Sin medición» y admitir caídas de varias semanas. (4) Sustituir el campo de fecha de «Últimos 7 días» por un selector compacto de semanas y corregir la coherencia de selectores, filtros y campos en todos los módulos.
 

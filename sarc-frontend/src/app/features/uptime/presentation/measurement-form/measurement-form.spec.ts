@@ -207,7 +207,13 @@ describe('MeasurementForm', () => {
         save: ReturnType<typeof vi.fn>;
         draft: { update: (fn: (value: typeof blank) => typeof blank) => void };
       }>(MAT_DIALOG_DATA);
-      facade.draft.update((value) => ({ ...value, available: '', occupied: '', fault: '', offline: '' }));
+      facade.draft.update((value) => ({
+        ...value,
+        available: '',
+        occupied: '',
+        fault: '',
+        offline: '',
+      }));
       fixture.detectChanges();
       const save = Array.from(host.querySelectorAll('button')).find(
         (button) => button.textContent?.trim() === 'Guardar',
@@ -227,7 +233,9 @@ describe('MeasurementForm', () => {
         expect(host.textContent).toContain(message);
       }
       expect(host.textContent).not.toContain('Requerido');
-      expect(document.activeElement?.closest('mat-form-field')?.textContent).toContain('Disponible (min)');
+      expect(document.activeElement?.closest('mat-form-field')?.textContent).toContain(
+        'Disponible (min)',
+      );
       fixture.nativeElement.remove();
     });
 
@@ -254,7 +262,9 @@ describe('MeasurementForm', () => {
         )?.textContent;
       expect(fieldText('Desde (fecha)')).toContain('Indique la fecha Desde');
       expect(fieldText('Hasta (fecha')).toContain('Indique la fecha Hasta');
-      expect(document.activeElement?.closest('mat-form-field')?.textContent).toContain('Desde (fecha)');
+      expect(document.activeElement?.closest('mat-form-field')?.textContent).toContain(
+        'Desde (fecha)',
+      );
       fixture.nativeElement.remove();
     });
 

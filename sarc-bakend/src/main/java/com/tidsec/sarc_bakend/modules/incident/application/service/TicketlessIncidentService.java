@@ -122,7 +122,8 @@ public class TicketlessIncidentService {
 		details.put("incidentType", incident.getIncidentType().name());
 		details.put("elementClass", incident.getElementClass().name());
 		if (override != null) {
-			details.put("openTicketOverrideReason", override);
+			// Solo la marca: el motivo vive en la incidencia y se muestra a quien edita.
+			details.put("openTicketOverride", true);
 		}
 		incidents.saveEvent(TicketlessEvent.record(incident.getId(), TicketlessEventType.REGISTERED, now, author, null,
 				details));

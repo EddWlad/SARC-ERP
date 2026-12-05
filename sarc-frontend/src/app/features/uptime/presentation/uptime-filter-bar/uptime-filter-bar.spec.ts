@@ -90,7 +90,8 @@ describe('UptimeFilterBar', () => {
 
     expect(host.querySelector('mat-chip-listbox')?.getAttribute('aria-label')).toBe('Período');
     const selected = (element: HTMLElement) =>
-      element.matches('[aria-selected="true"]') || !!element.querySelector('[aria-selected="true"]');
+      element.matches('[aria-selected="true"]') ||
+      !!element.querySelector('[aria-selected="true"]');
     expect(selected(chip('Últimos 7 días'))).toBe(true);
     expect(selected(chip('Más reciente'))).toBe(false);
 
@@ -166,7 +167,11 @@ describe('UptimeFilterBar', () => {
       officialFrom(): string | null;
       officialTo(): string | null;
     };
-    fixture.componentInstance.filters.set({ periodKind: 'OFFICIAL', from: '2026-11-09', to: '2026-11-30' });
+    fixture.componentInstance.filters.set({
+      periodKind: 'OFFICIAL',
+      from: '2026-11-09',
+      to: '2026-11-30',
+    });
     fixture.detectChanges();
     expect([bar.officialFrom(), bar.officialTo()]).toEqual(['2026-11-09', '2026-11-23']);
 

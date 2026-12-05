@@ -191,11 +191,20 @@ class TicketlessIncidentApiTest extends IncidentApiSupport {
 
 		String withReason = base.substring(0, base.length() - 1)
 				+ ",\"openTicketOverrideReason\":\"Es otro episodio distinto\"}";
-		post(analyst(), PATH, withReason).andExpect(status().isCreated())
-				.andExpect(jsonPath("$.openTicketOverrideReason").value("Es otro episodio distinto"));
+		String created = post(analyst(), PATH, withReason).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.openTicketOverrideReason").value("Es otro episodio distinto"))
+				.andReturn().getResponse().getContentAsString();
 		assertThat(jdbc.queryForObject("""
 				SELECT count(*) FROM audit_event WHERE action = 'TICKETLESS_REGISTERED' AND details->>'openTicketOverride' = 'true'
 				""", Integer.class)).isEqualTo(1);
+		// El motivo es solo para quien edita: la cronologia no lo repite para los roles de consulta.
+		String id = com.jayway.jsonpath.JsonPath.read(created, "$.id");
+		for (var reader : readOnlyRoles()) {
+			String detail = get(reader, PATH + "/" + id).andExpect(status().isOk())
+					.andExpect(jsonPath("$.openTicketOverrideReason").doesNotExist()).andReturn().getResponse()
+					.getContentAsString();
+			assertThat(detail).doesNotContain("Es otro episodio distinto");
+		}
 	}
 
 	@Test

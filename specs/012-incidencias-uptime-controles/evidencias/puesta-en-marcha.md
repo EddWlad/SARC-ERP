@@ -1,0 +1,71 @@
+# Puesta en marcha de la Feature 012 (T119, preparada y sin ejecutar)
+
+Este procedimiento está preparado y no se ha ejecutado. Publicar y operar en producción requiere la autorización explícita del responsable. Cada paso marcado con «Autorización» espera su visto bueno.
+
+## 0. Estado de partida
+
+- Rama `012-incidencias-uptime-controles`, solo local, sin publicar en `origin`. Ya integra `origin/main`, con la V023 de Enerlink.
+- Migraciones nuevas: `V024__incidencias_sin_ticket.sql` y `V025__uptime_informe_semanal_oficial.sql`. Son aditivas y no escriben en `upt_measurement*` ni en `inc_ticket*` existentes.
+- Puertas locales en verde (T117) y rendimiento dentro de las metas (T113, ver `rendimiento.md`). El tablero con 52 semanas oficiales va justo.
+- Pendientes antes de publicar:
+  - T012: ensayo sobre una copia restaurada de producción.
+  - T120: sesión cronometrada.
+  - Cierre de US2 (T050).
+
+## 1. Ensayo previo sobre copia (B2 del quickstart) — Autorización
+
+1. Restaurar la copia cifrada más reciente en un PostgreSQL 18 desechable, sin red, sin puertos publicados y con un rol sin superusuario. Se sigue el mismo procedimiento del ensayo de V021, y la clave y la copia se usan desde su ubicación local, sin imprimirlas.
+2. Arrancar la versión candidata contra esa base. Flyway aplica V024 y V025.
+3. Antes de aplicar, guardar:
+   - los conteos por tabla;
+   - `measurementsChecksum` de `GET /api/v1/uptime/weekly-official/recognition/preview`;
+   - las huellas de los informes archivados de Uptime.
+4. Guardar la vista previa completa (`byWeek`, `byReason`, `marginHistogram` y `marginSensitivity`) en `evidencias/reconocimiento/preview-<fecha>.json`.
+5. Aplicar con una `Idempotency-Key`. Interrumpir la aplicación a mitad y reintentar con `retry`.
+6. Comprobar:
+   - la ejecución termina en `COMPLETED`;
+   - `afterChecksum` es igual a `beforeChecksum`;
+   - los conteos de `upt_measurement*` y las huellas de los informes archivados no cambian;
+   - el libro no tiene filas duplicadas.
+7. Revocar: el tablero vuelve a la presentación de 006. Volver a aplicar con una clave nueva: las cifras salen iguales.
+8. Medir aquí, sobre el hardware real, el tablero con el rango de semanas oficiales completo (meta: p95 < 1,5 s; ver `rendimiento.md`, observación 1).
+9. Destruir el entorno y registrar la evidencia, sin datos personales.
+
+## 2. Revisión humana — Responsable
+
+- Revisar el resumen del reconocimiento por semana y motivo (FR-126) y el efecto del margen de 7 días (B3, `reconocimiento/margen.md`).
+- Confirmar el resultado de la sesión cronometrada (T120): SC-101 y SC-108.
+
+## 3. Publicación — Autorización
+
+1. Abrir un PR de la rama contra `main`. CI ejecuta `ci.yml`, incluida `check-migrations-immutable.sh`.
+2. Generar la versión candidata (`version-candidata.yml`).
+3. Publicar con `publicar.yml`, con la aprobación del entorno `production`.
+4. Después de publicar: smoke de salud. Comprobar:
+   - Flyway en V025;
+   - el tablero de Uptime se ve como en 006 mientras no haya un reconocimiento `COMPLETED`.
+
+## 4. Reconocimiento del histórico en producción — Administrador, con autorización
+
+1. **Aviso previo** a los analistas, con hora de inicio y duración estimada (unos 30 s con 20.000 lecturas, según `rendimiento.md`): mientras corre, nadie valida, corrige, excluye ni importa lecturas de Uptime.
+2. Elegir un momento fuera del horario de captura.
+3. Revisar la vista previa: `GET /api/v1/uptime/weekly-official/recognition/preview`.
+4. Aplicar: `POST /api/v1/uptime/weekly-official/recognition` con una `Idempotency-Key` nueva. Esperar `COMPLETED`.
+5. Si termina en otro estado:
+   - **`FAILED` con `CHECKSUM_CHANGED`** (alguien cambió mediciones durante la ejecución): revocar (`POST …/{runId}/revoke`) y volver a aplicar con una clave nueva. `retry` no aplica en este caso y devuelve 409 `UPTIME_RECOGNITION_RETRY_NOT_ALLOWED`.
+   - **`INTERRUPTED` o `FAILED` por `ERROR`:** usar `retry` con la misma ejecución.
+6. Revisar el resumen y resolver los casos semanales («Uptime › Revisión › Casos semanales»):
+   - los pares con el mismo porcentaje, en lote con una justificación;
+   - los pares con porcentajes distintos, uno por uno.
+7. Avisar a los analistas de que ya pueden seguir trabajando.
+
+## 5. Cierre
+
+- Cerrar el *issue* `ensayo-restauracion` del cambio con migración dentro de 7 días.
+- Actualizar CC-PRD-012 a «publicada» con la versión y la fecha, y actualizar la memoria de estado de features.
+- Cerrar los puertos 8080, 4200 y 5432 si quedaron abiertos tras las pruebas.
+
+## Vuelta atrás
+
+- **El reconocimiento sale mal:** revocar. El tablero vuelve a la presentación de 006, y las mediciones no cambian porque el reconocimiento no escribe en `upt_measurement*`.
+- **La versión falla:** volver a la versión anterior con el flujo vigente. V024 y V025 son aditivas, así que la versión anterior ignora sus tablas. No se editan ni se borran migraciones aplicadas.
