@@ -36,10 +36,10 @@ Hubo un hallazgo de severidad baja, y ya está corregido.
 ## Arquitectura y migraciones (T115)
 
 - **`ArchitectureTest`: 13 de 13 reglas en verde.** La regla `domain_is_free_of_spring_and_outer_layers` abarca `..modules..domain..`, así que cubre:
-  - `incident/domain/model/ticketless/`;
+  - `incident/domain/model/ticket/` (la incidencia sin ticket es el mismo agregado desde el 2026-12-05);
   - `uptime/domain/model/weekly/`;
   - `uptime/domain/policy/WeeklyOfficial*`.
 - **`Feature012MigrationOrderTest`: 2 de 2 en verde.**
 - **`.github/scripts/check-migrations-immutable.sh origin/main`: «migraciones correctas»** (el último número en la base es 23).
-  - Contra `origin/main`, la rama solo agrega V024 y V025, y de V001 a V023 no hay cambios.
+  - Contra `origin/main`, la rama solo agrega V024, V025 y V026 (esta del 2026-12-05), y de V001 a V023 no hay cambios.
   - La V023, de Enerlink, viene de `main` y está intacta. Por eso las migraciones de la 012 se renumeraron a V024 y V025.

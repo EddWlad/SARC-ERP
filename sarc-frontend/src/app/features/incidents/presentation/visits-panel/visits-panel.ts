@@ -27,7 +27,7 @@ import { VisitDialog, VisitDialogResult } from '../visit-dialog/visit-dialog';
         }
       </div>
       @if (visits().length === 0) {
-        <p class="muted">Este ticket no tiene visitas técnicas registradas.</p>
+        <p class="muted">Todavía no hay visitas técnicas registradas.</p>
       } @else {
         <ul class="visits">
           @for (visit of visits(); track visit.id) {

@@ -223,12 +223,12 @@ type Dimension = 'type' | 'priority' | 'class' | 'origin' | 'network' | 'equipme
               <strong>{{ ticketless.total }}</strong>
             </li>
             <li class="metric-row">
-              <span>Resueltas</span>
-              <strong>{{ ticketless.resolved }}</strong>
+              <span>Abiertas</span>
+              <strong>{{ ticketless.open }}</strong>
             </li>
             <li class="metric-row">
-              <span>Sin acción requerida</span>
-              <strong>{{ ticketless.noActionRequired }}</strong>
+              <span>Cerradas</span>
+              <strong>{{ ticketless.closed }}</strong>
             </li>
           </ul>
           @if (ticketless.byType.length > 0) {

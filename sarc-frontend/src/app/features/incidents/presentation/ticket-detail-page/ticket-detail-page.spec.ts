@@ -33,6 +33,7 @@ function detail(overrides: Partial<TicketDetailResponse> = {}): TicketDetailResp
       condition: 'PENDING_VALIDATION',
       episodeCount: 1,
       version: 0,
+      withTicket: true,
     },
     description: 'Sin comunicación',
     reportOrigin: 'PLATFORM',

@@ -133,12 +133,10 @@ describe('RegistryFacade', () => {
     request.flush(page([]));
   });
 
-  it('muestra el aviso del servidor: solo tickets o codigo anterior al numero inicial', async () => {
+  it('muestra el aviso del servidor: codigo anterior al numero inicial', async () => {
     void facade.load();
-    await reply(
-      page([], { notice: 'Las incidencias sin ticket no tienen prioridad ni responsable' }),
-    );
-    expect(facade.notice()).toBe('Las incidencias sin ticket no tienen prioridad ni responsable');
+    await reply(page([], { notice: 'TICKET_BEFORE_START' }));
+    expect(facade.notice()).toBe('TICKET_BEFORE_START');
 
     void facade.load();
     await reply(page([]));
@@ -203,7 +201,7 @@ describe('RegistryFacade', () => {
     expect(facade.items().map((i) => i.id)).toEqual(['NUEVA']);
   });
 
-  it('al cambiar de vista quita los filtros que esa vista no ofrece', async () => {
+  it('al cambiar de vista conserva los filtros: con o sin ticket el caso tiene los mismos datos', async () => {
     facade.filter('state', 'OPEN');
     await reply(page([]));
     facade.filter('priority', 'HIGH');
@@ -211,16 +209,8 @@ describe('RegistryFacade', () => {
 
     facade.showRecord('TICKETLESS');
     const request = http.expectOne((r) => r.url === URL);
-    expect(request.request.params.has('state')).toBe(false);
-    expect(request.request.params.has('priority')).toBe(false);
+    expect(request.request.params.get('state')).toBe('OPEN');
+    expect(request.request.params.get('priority')).toBe('HIGH');
     request.flush(page([]));
-    await new Promise((resolve) => setTimeout(resolve));
-
-    facade.filter('state', 'TICKETLESS_RESOLVED');
-    await reply(page([]));
-    facade.showRecord('ALL');
-    expect(http.expectOne((r) => r.url === URL).request.params.get('state')).toBe(
-      'TICKETLESS_RESOLVED',
-    );
   });
 });

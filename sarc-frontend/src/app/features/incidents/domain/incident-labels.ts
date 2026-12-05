@@ -191,7 +191,8 @@ export type EventType =
   | 'TICKET_CLOSED'
   | 'TICKET_REOPENED'
   | 'RELATION_ADDED'
-  | 'PRIOR_HANDLING';
+  | 'PRIOR_HANDLING'
+  | 'TICKET_NUMBER_ASSIGNED';
 
 /** Tipos de evento de la cronologia (data-model.md). */
 export const EVENT_TYPE_LABELS: Readonly<Record<EventType, string>> = {
@@ -214,6 +215,7 @@ export const EVENT_TYPE_LABELS: Readonly<Record<EventType, string>> = {
   TICKET_REOPENED: 'Ticket reabierto',
   RELATION_ADDED: 'Relación agregada',
   PRIOR_HANDLING: 'Gestión previa sin ticket',
+  TICKET_NUMBER_ASSIGNED: 'Número de ticket asignado',
 };
 
 export type MilestoneKind = 'T0' | 'T1' | 'T2' | 'T3' | 'T4';
@@ -392,36 +394,13 @@ export const MESSAGE_PROTOCOL_NOTE =
 export const EVIDENCE_PRIVACY_REMINDER =
   'Antes de adjuntar una captura, tape o recorte los datos personales de terceros (nombres, teléfonos, placas, correos) que no hagan falta.';
 
+/**
+ * Resultado de la gestion previa de las incidencias que se registraron sin ticket antes del 2026-12-05 y luego abrieron
+ * uno: la cronologia de esos tickets todavia lo muestra.
+ */
 export type TicketlessOutcomeValue = 'RESOLVED' | 'NO_ACTION_REQUIRED';
-export type TicketlessStatusValue = 'RECORDED' | 'ANNULLED' | 'CONVERTED';
-export type TicketlessEventTypeValue =
-  'REGISTERED' | 'DATA_CORRECTED' | 'EVIDENCE_ADDED' | 'ANNULLED' | 'CONVERTED';
 
-/** Resultado de una incidencia sin ticket (FR-104). */
 export const TICKETLESS_OUTCOME_LABELS: Readonly<Record<TicketlessOutcomeValue, string>> = {
   RESOLVED: 'Resuelta',
   NO_ACTION_REQUIRED: 'Sin acción requerida',
-};
-
-/** Historia de solo anexión de una incidencia sin ticket. */
-export const TICKETLESS_EVENT_LABELS: Readonly<Record<TicketlessEventTypeValue, string>> = {
-  REGISTERED: 'Registrada',
-  DATA_CORRECTED: 'Dato corregido',
-  EVIDENCE_ADDED: 'Evidencia agregada',
-  ANNULLED: 'Anulada',
-  CONVERTED: 'Convertida en ticket',
-};
-
-/** Campos que una corrección puede cambiar, con su nombre en pantalla. */
-export const TICKETLESS_FIELD_LABELS: Readonly<Record<string, string>> = {
-  description: 'Descripción',
-  reportOrigin: 'Origen del aviso',
-  reportOriginDetail: 'Detalle del origen',
-  incidentType: 'Tipo de incidencia',
-  reportedAt: 'Hora del aviso',
-  outcome: 'Resultado',
-  actionTaken: 'Acción realizada',
-  resolutionConfirmation: 'Cómo se confirmó la solución',
-  resolvedAt: 'Hora de la solución',
-  noActionReason: 'Motivo',
 };

@@ -49,17 +49,12 @@ interface Column {
 interface StateOption {
   readonly value: string;
   readonly label: string;
-  readonly ticket: boolean;
-  /** Solo la ven quienes pueden editar (FR-109). */
-  readonly editorsOnly?: boolean;
 }
 
+/** Con o sin ticket, un caso esta abierto o cerrado: siguen el mismo flujo (correccion del 2026-12-05). */
 const STATE_OPTIONS: readonly StateOption[] = [
-  { value: 'OPEN', label: 'Abierto', ticket: true },
-  { value: 'CLOSED', label: 'Cerrado', ticket: true },
-  { value: 'TICKETLESS_RESOLVED', label: 'Sin ticket · Resuelta', ticket: false },
-  { value: 'TICKETLESS_NO_ACTION', label: 'Sin ticket · Sin acción requerida', ticket: false },
-  { value: 'ANNULLED', label: 'Anulada', ticket: false, editorsOnly: true },
+  { value: 'OPEN', label: 'Abierto' },
+  { value: 'CLOSED', label: 'Cerrado' },
 ];
 
 /**
@@ -91,8 +86,8 @@ const STATE_OPTIONS: readonly StateOption[] = [
       <div>
         <h1>Registro</h1>
         <p>
-          Incidencias de equipos, del chatbot y de los elementos del sitio, con ticket o resueltas
-          sin ticket.
+          Incidencias de equipos, del chatbot y de los elementos del sitio, con o sin número de
+          ticket.
         </p>
         <sarc-refresh-status [status]="facade.refresh" />
       </div>
@@ -137,7 +132,7 @@ const STATE_OPTIONS: readonly StateOption[] = [
           (selectionChange)="facade.filter('state', $event.value)"
         >
           <mat-option value="">Todos</mat-option>
-          @for (option of stateOptions(); track option.value) {
+          @for (option of stateOptions; track option.value) {
             <mat-option [value]="option.value">{{ option.label }}</mat-option>
           }
         </mat-select>
@@ -165,7 +160,6 @@ const STATE_OPTIONS: readonly StateOption[] = [
             <mat-option [value]="priority">{{ priorityLabels[priority] }}</mat-option>
           }
         </mat-select>
-        <mat-hint>Solo tickets</mat-hint>
       </mat-form-field>
       <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
         <mat-label>Red</mat-label>
@@ -191,7 +185,6 @@ const STATE_OPTIONS: readonly StateOption[] = [
             <mat-option [value]="condition">{{ conditionLabels[condition] }}</mat-option>
           }
         </mat-select>
-        <mat-hint>Solo tickets</mat-hint>
       </mat-form-field>
       @if (facade.hasFilters()) {
         <button matButton type="button" (click)="facade.clearFilters()">Limpiar filtros</button>
@@ -234,12 +227,10 @@ const STATE_OPTIONS: readonly StateOption[] = [
                   <strong>{{ item.numberLabel }}</strong>
                 </a>
                 <span class="badge" [class]="badge(item.state)">{{ item.stateLabel }}</span>
-                @if (item.kind === 'TICKET') {
-                  <ng-container
-                    [ngTemplateOutlet]="rowMenu"
-                    [ngTemplateOutletContext]="{ $implicit: item }"
-                  />
-                }
+                <ng-container
+                  [ngTemplateOutlet]="rowMenu"
+                  [ngTemplateOutletContext]="{ $implicit: item }"
+                />
               </div>
               <span>{{ item.elementLabel }}</span>
               <span class="muted">
@@ -302,12 +293,10 @@ const STATE_OPTIONS: readonly StateOption[] = [
             <ng-container matColumnDef="actions">
               <th mat-header-cell *matHeaderCellDef><span class="sr-only">Acciones</span></th>
               <td mat-cell *matCellDef="let item">
-                @if (item.kind === 'TICKET') {
-                  <ng-container
-                    [ngTemplateOutlet]="rowMenu"
-                    [ngTemplateOutletContext]="{ $implicit: item }"
-                  />
-                }
+                <ng-container
+                  [ngTemplateOutlet]="rowMenu"
+                  [ngTemplateOutletContext]="{ $implicit: item }"
+                />
               </td>
             </ng-container>
             <tr mat-header-row *matHeaderRowDef="displayed"></tr>
@@ -500,31 +489,20 @@ export class TicketsPage {
 
   protected trackById = (_: number, ticket: { id: string }) => ticket.id;
 
-  /** Una incidencia sin ticket no tiene prioridad. */
   protected priorityText(priority: Priority | null | undefined): string {
     return priority ? PRIORITY_LABELS[priority] : '—';
   }
 
-  /** Los estados que se pueden filtrar segun lo que se esta viendo; «Anulada» solo para editores. */
-  protected stateOptions(): readonly StateOption[] {
-    const record = this.facade.record();
-    return STATE_OPTIONS.filter(
-      (option) =>
-        (!option.editorsOnly || this.canEdit) &&
-        (record === 'ALL' || (record === 'TICKET') === option.ticket),
-    );
+  protected readonly stateOptions = STATE_OPTIONS;
+
+  /** Con o sin ticket, el caso abre el mismo detalle. */
+  protected link(item: { id: string }): string[] {
+    return ['..', 'tickets', item.id];
   }
 
-  /** Un ticket va a su detalle y una incidencia sin ticket al suyo. */
-  protected link(item: { kind: string; id: string }): string[] {
-    return item.kind === 'TICKET' ? ['..', 'tickets', item.id] : ['sin-ticket', item.id];
-  }
-
-  /** Abierto se destaca; cerrada o anulada, no; sin ticket resuelta es informativa. */
+  /** Abierto se destaca; cerrado, no. */
   protected badge(state: string): string {
-    if (state === 'OPEN') return 'badge-warn';
-    if (state === 'CLOSED' || state === 'ANNULLED') return 'badge-off';
-    return 'badge-info';
+    return state === 'OPEN' ? 'badge-warn' : 'badge-off';
   }
 
   protected network = networkLabel;

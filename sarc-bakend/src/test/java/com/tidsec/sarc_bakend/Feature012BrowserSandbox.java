@@ -110,6 +110,5 @@ class Feature012BrowserSandbox {
 		com.tidsec.sarc_bakend.support.WeeklyOfficialFixture.capture(jdbc, jac1, first.plusWeeks(1), null);
 		com.tidsec.sarc_bakend.support.WeeklyOfficialFixture.report(jdbc, jac1, first.plusWeeks(3), "90", true);
 		com.tidsec.sarc_bakend.support.WeeklyOfficialFixture.capture(jdbc, jac1, first.plusWeeks(3), "80");
-		com.tidsec.sarc_bakend.support.WeeklyOfficialFixture.enableRecognition(jdbc);
 	}
 }

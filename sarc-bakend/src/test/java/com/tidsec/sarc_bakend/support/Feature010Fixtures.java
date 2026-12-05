@@ -129,12 +129,6 @@ public final class Feature010Fixtures {
 
 	/** Borra los datos de incidencias, en el orden que respeta sus claves foraneas. Deja intactas la numeracion y las referencias. */
 	public static void clearIncidents(JdbcTemplate jdbc) {
-		// Las incidencias sin ticket y los tickets se referencian entre si: se corta el enlace antes de borrar.
-		jdbc.update("UPDATE inc_ticket SET source_ticketless_id = NULL");
-		for (String table : List.of("inc_ticketless_event", "inc_ticketless_evidence", "inc_ticketless_connector",
-				"inc_ticketless_incident")) {
-			jdbc.update("DELETE FROM " + table);
-		}
 		for (String table : List.of("inc_evidence", "inc_communication", "inc_visit", "inc_event",
 				"inc_milestone_revision", "inc_milestone", "inc_episode", "inc_ticket_relation",
 				"inc_ticket_connector", "inc_ticket")) {

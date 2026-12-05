@@ -15,7 +15,6 @@ import com.tidsec.sarc_bakend.modules.incident.domain.message.TicketMessageCompo
 import com.tidsec.sarc_bakend.modules.incident.domain.message.TicketMessageComposer.Action;
 import com.tidsec.sarc_bakend.modules.incident.domain.message.TicketMessageComposer.Message;
 import com.tidsec.sarc_bakend.modules.incident.domain.message.TicketMessageComposer.Options;
-import com.tidsec.sarc_bakend.modules.incident.domain.model.numbering.TicketCode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.Episode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.EventType;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.MilestoneKind;
@@ -80,11 +79,11 @@ public class TicketMessageService {
 		}
 		List<Action> actions = includeActions ? actions(ticketId, episode) : List.of();
 		Message message = TicketMessageComposer.compose(new TicketMessageComposer.Input(
-				new TicketCode(ticket.getTicketNumber()).text(), ticket.getElementClass(),
+				ticket.reference(), ticket.getElementClass(),
 				ElementLabelComposer.compose(ticket, found), ticket.getChatbotScope(), location, maps,
 				ticket.getDescription(), ticket.getState(), episode.milestone(MilestoneKind.T0).getOccurredAt(), actions),
 				new Options(includeDetection, includeActions));
-		return new MessageView(message.text(), message.missingFields(), new TicketCode(ticket.getTicketNumber()).text(),
+		return new MessageView(message.text(), message.missingFields(), ticket.reference(),
 				ticket.getState());
 	}
 

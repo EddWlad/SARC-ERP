@@ -335,144 +335,100 @@ describe('TicketCreateDialog', () => {
       ) as HTMLElement | undefined;
     }
 
-    it('«Sin ticket» pide la hora del aviso y el resultado sin valor inicial, y oculta lo propio del ticket', async () => {
+    it('«Sin ticket» usa el mismo formulario que un ticket, con prioridad y T0', async () => {
       await chooseEquipment();
       pick('TICKETLESS');
 
-      expect(field('Hora del aviso')).toBeDefined();
-      expect(field('Resultado')).toBeDefined();
-      expect(component().model()['outcome']).toBe('');
-      expect(field('Acción realizada')).toBeUndefined();
-      expect(field('Motivo')).toBeUndefined();
+      expect(field('Hora del aviso')).toBeUndefined();
+      expect(field('Resultado')).toBeUndefined();
       (root().querySelector('.more-toggle') as HTMLButtonElement).click();
       fixture.detectChanges();
-      expect(field('Prioridad')).toBeUndefined();
-      expect(field('Hora de detección')).toBeUndefined();
+      expect(field('Prioridad')).toBeDefined();
+      expect(field('Hora de detección')).toBeDefined();
       expect(root().querySelector('button[type="submit"]')?.textContent?.trim()).toBe(
-        'Guardar sin ticket',
+        'Registrar sin ticket',
       );
     });
 
-    it('«Resuelta» pide acción, confirmación y hora de solución propuesta con la hora actual', async () => {
-      await chooseEquipment();
-      pick('TICKETLESS');
-      fill({ outcome: 'RESOLVED' });
-      await fixture.whenStable();
-      fixture.detectChanges();
-
-      expect(field('Acción realizada')).toBeDefined();
-      expect(field('Cómo se confirmó la solución')).toBeDefined();
-      expect(field('Hora de la solución')).toBeDefined();
-      expect(component().model()['resolvedAt']).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
-      expect(field('Motivo')).toBeUndefined();
-    });
-
-    it('«Sin acción requerida» pide solo el motivo', async () => {
-      await chooseEquipment();
-      pick('TICKETLESS');
-      fill({ outcome: 'NO_ACTION_REQUIRED' });
-
-      expect(field('Motivo')).toBeDefined();
-      expect(field('Acción realizada')).toBeUndefined();
-      expect(field('Hora de la solución')).toBeUndefined();
-    });
-
-    it('no envía con el resultado incompleto y muestra qué falta', async () => {
-      await chooseEquipment();
-      pick('TICKETLESS');
-      fill({
-        incidentType: 'CONNECTOR_STUCK',
-        description: 'Conector no se liberaba',
-        reportedAt: '2026-11-30T09:12',
-        outcome: 'RESOLVED',
-      });
-      await fixture.whenStable();
-      (root().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
-
-      http.expectNone({ method: 'POST' });
-      expect(root().textContent).toContain('Indique la acción realizada');
-      expect(root().textContent).toContain('Indique cómo se confirmó la solución');
-    });
-
-    it('guarda sin ticket con el mismo envío en los reintentos y abre el detalle de la incidencia', async () => {
+    it('registra sin ticket por el mismo envío, con withTicket falso, y abre el detalle del caso', async () => {
       await chooseEquipment();
       const router = TestBed.inject(Router);
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
       pick('TICKETLESS');
       fill({
         incidentType: 'CONNECTOR_STUCK',
-        description: 'Conector no se liberaba',
-        reportedAt: '2026-11-30T09:12',
-        outcome: 'RESOLVED',
-        actionTaken: 'Liberación remota',
-        resolutionConfirmation: 'El usuario confirmó por chat',
-        resolvedAt: '2026-11-30T09:25',
+        description: 'Reinicio remoto desde la app',
+        reportOrigin: 'CHATBOT',
       });
       await fixture.whenStable();
 
       (root().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
       await fixture.whenStable();
-      const request = http.expectOne({ url: `${BASE}/ticketless`, method: 'POST' });
+      const request = http.expectOne({ url: `${BASE}/tickets`, method: 'POST' });
       expect(request.request.body).toMatchObject({
         elementClass: 'EQUIPMENT',
         equipmentId: 'eq-1',
         incidentType: 'CONNECTOR_STUCK',
-        outcome: 'RESOLVED',
-        actionTaken: 'Liberación remota',
-        resolutionConfirmation: 'El usuario confirmó por chat',
-        reportedAt: '2026-11-30T14:12:00.000Z',
-        resolvedAt: '2026-11-30T14:25:00.000Z',
-        noActionReason: null,
+        reportOrigin: 'CHATBOT',
+        withTicket: false,
       });
-      expect(request.request.body).not.toHaveProperty('priority');
-      request.flush({ id: 'inc-1', status: 'RECORDED' });
+      request.flush({ summary: { id: 'inc-1', code: 'Sin ticket · ABCDEF12', withTicket: false } });
       await vi.waitFor(() =>
-        expect(navigate).toHaveBeenCalledWith(['/incidencias/registro/sin-ticket', 'inc-1']),
+        expect(navigate).toHaveBeenCalledWith(['/incidencias/tickets', 'inc-1']),
       );
       expect(close).toHaveBeenCalledWith('inc-1');
     });
 
-    it('con un ticket abierto del mismo equipo avisa y pide un motivo para registrar sin ticket', async () => {
+    it('«Abrir ticket» envía withTicket verdadero', async () => {
+      await chooseEquipment();
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      pick('TICKET');
+      fill({ incidentType: 'DISCONNECTION', description: 'Sin comunicación' });
+      await fixture.whenStable();
+
+      (root().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      const request = http.expectOne({ url: `${BASE}/tickets`, method: 'POST' });
+      expect(request.request.body).toMatchObject({ withTicket: true });
+      request.flush({ summary: { id: 'new-id', code: 'TICKET-9001' } });
+    });
+
+    it('con un caso abierto del mismo equipo avisa y pide un motivo para registrar otro', async () => {
       await chooseEquipment([
-        { id: 't1', code: 'TICKET-9001', incidentTypeLabel: 'Desconexión', priority: 'HIGH' },
+        {
+          id: 't1',
+          code: 'Sin ticket · ABCDEF12',
+          incidentTypeLabel: 'Desconexión',
+          priority: 'HIGH',
+        },
       ]);
       pick('TICKETLESS');
 
-      expect(root().querySelector('.duplicate')?.textContent).toContain('TICKET-9001');
+      expect(root().querySelector('.duplicate')?.textContent).toContain('Sin ticket · ABCDEF12');
       (root().querySelector('.duplicate mat-checkbox input') as HTMLInputElement).click();
       fixture.detectChanges();
-      expect(root().textContent).toContain('Registrar sin ticket de todos modos');
-      expect(root().textContent).toContain('Motivo para registrar sin ticket');
+      expect(root().textContent).toContain('Registrar de todos modos');
+      expect(root().textContent).toContain('Motivo para registrar otro caso');
     });
 
     it('un error del servidor no reinicia el formulario', async () => {
       await chooseEquipment();
       pick('TICKETLESS');
-      fill({
-        incidentType: 'CONNECTOR_STUCK',
-        description: 'Conector no se liberaba',
-        reportedAt: '2026-11-30T09:12',
-        outcome: 'NO_ACTION_REQUIRED',
-        noActionReason: 'Consulta sin falla',
-      });
+      fill({ incidentType: 'CONNECTOR_STUCK', description: 'Conector no se liberaba' });
       await fixture.whenStable();
       (root().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
       await fixture.whenStable();
       http
-        .expectOne({ url: `${BASE}/ticketless`, method: 'POST' })
+        .expectOne({ url: `${BASE}/tickets`, method: 'POST' })
         .flush(
-          { code: 'TICKETLESS_FUTURE_TIME', detail: 'La hora indicada no puede ser futura' },
+          { code: 'VALIDATION_FAILED', detail: 'La descripción es demasiado larga' },
           { status: 422, statusText: 'Unprocessable Entity' },
         );
-      await vi.waitFor(() => expect(facade.error()).toContain('no puede ser futura'));
+      await vi.waitFor(() => expect(facade.error()).toContain('demasiado larga'));
       fixture.detectChanges();
 
       expect(component().model()['description']).toBe('Conector no se liberaba');
-      expect(component().model()['reportedAt']).toBe('2026-11-30T09:12');
-      expect(root().textContent).toContain('La hora indicada no puede ser futura');
+      expect(root().textContent).toContain('La descripción es demasiado larga');
     });
   });
 

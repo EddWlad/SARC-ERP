@@ -174,10 +174,10 @@ class UptimeSummaryApiTest extends UptimeApiSupport {
         referenceReading(point,"2026-11-02","90",false);
         mvc.perform(get(SUMMARY).cookie(manager).param("periodKind","PROVISIONAL").param("periodType","ROLLING_7D"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.selection.referenceWeek").value("2026-10-26"))
-            .andExpect(jsonPath("$.referenceReport.aggregationMethod").value("REPORT_MEAN"))
-            .andExpect(jsonPath("$.referenceReport.uptimePercent").value("50.00"))
-            .andExpect(jsonPath("$.referenceReport.evaluatedMinutes").doesNotExist())
-            .andExpect(jsonPath("$.referenceReport.composition.occupiedMinutes").doesNotExist())
+            .andExpect(jsonPath("$.weeklyOfficial.fromWeek").value("2026-10-26"))
+            .andExpect(jsonPath("$.weeklyOfficial.kpi.value").value("50.00"))
+            // Lo validado ya es «Informe semanal oficial» y no se repite como informe de referencia (R15).
+            .andExpect(jsonPath("$.referenceReport.uptimePercent").doesNotExist())
             .andExpect(jsonPath("$.operations").doesNotExist());
         mvc.perform(get(SUMMARY).cookie(manager).param("periodKind","PROVISIONAL").param("periodType","ROLLING_7D")
             .param("equipmentId",Feature005Fixtures.JAC_POINT.toString()))
@@ -192,7 +192,8 @@ class UptimeSummaryApiTest extends UptimeApiSupport {
         referenceReading(JAC_1,"2020-10-26","20",true);
         mvc.perform(get(SUMMARY).cookie(manager).param("periodKind","PROVISIONAL").param("periodType","ROLLING_7D"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.selection.referenceWeek").value("2020-10-26"))
-            .andExpect(jsonPath("$.referenceReport.uptimePercent").value("20.00"));
+            .andExpect(jsonPath("$.weeklyOfficial.fromWeek").value("2020-10-26"))
+            .andExpect(jsonPath("$.weeklyOfficial.kpi.value").value("20.00"));
         mvc.perform(get(SUMMARY).cookie(manager).param("referenceWeek","2020-11-02"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.selection.referenceWeek").value("2020-11-02"))
             .andExpect(jsonPath("$.referenceReport.uptimePercent").doesNotExist())

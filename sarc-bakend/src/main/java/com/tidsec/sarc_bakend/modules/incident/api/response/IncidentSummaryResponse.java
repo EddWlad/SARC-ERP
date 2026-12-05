@@ -43,9 +43,11 @@ public record IncidentSummaryResponse(Instant cutOff, LocalDate from, LocalDate 
 	public record IncidentCount(String key, int count) {
 	}
 
-	/** Bloque propio, fuera de los indicadores de tiempo de tickets (FR-116); {@code byType} por codigo de tipo. */
-	public record IncidentTicketless(int total, int resolved, int noActionRequired, List<IncidentCount> byType,
-			String note) {
+	/**
+	 * Cuantas incidencias del periodo no tienen ticket, abiertas o cerradas al corte; ya cuentan en los indicadores
+	 * (FR-116). {@code byType} por codigo de tipo.
+	 */
+	public record IncidentTicketless(int total, int open, int closed, List<IncidentCount> byType, String note) {
 	}
 
 	public record IncidentVisits(int requested, int confirmed, int cancelledOrPostponed, int executed) {
@@ -71,8 +73,8 @@ public record IncidentSummaryResponse(Instant cutOff, LocalDate from, LocalDate 
 						kpis.visits().executed()),
 				kpis.repeaters().stream().map(repeater -> new IncidentCount(repeater.label(), repeater.episodes())).toList(),
 				data.referenceVersions(),
-				new IncidentTicketless(data.ticketless().total(), data.ticketless().resolved(),
-						data.ticketless().noActionRequired(), counts(data.ticketless().byType()), data.ticketless().note()));
+				new IncidentTicketless(data.ticketless().total(), data.ticketless().open(), data.ticketless().closed(),
+						counts(data.ticketless().byType()), data.ticketless().note()));
 	}
 
 	private static List<IncidentCount> counts(Map<String, Integer> values) {

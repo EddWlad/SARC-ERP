@@ -69,12 +69,6 @@ class UptimeWeeksApiTest extends UptimeApiSupport {
 				""", id, validated ? "VALIDATED" : "PENDING", validated);
 	}
 
-	private void enableRecognition() {
-		jdbc.update("""
-				INSERT INTO upt_weekly_recognition_run (id, policy_version, request_key, status, created_at, updated_at)
-				VALUES (gen_random_uuid(), '012-WEEKLY-1', 'clave-qa', 'COMPLETED', now(), now())
-				""");
-	}
 
 	/** El lunes de la ultima semana cerrada: su domingo ya termino. */
 	private LocalDate lastClosedMonday() {
@@ -113,15 +107,10 @@ class UptimeWeeksApiTest extends UptimeApiSupport {
 	}
 
 	@Test
-	void aValidatedWeeklyReportIsNotOfficialUntilTheRecognitionIsEnabled() throws Exception {
+	void aValidatedWeeklyReportIsOfficialWithoutTheHistoricalRecognition() throws Exception {
 		LocalDate week = lastClosedMonday().minusWeeks(1);
 		reportReading(JAC_1, week, true, true);
 
-		mvc.perform(get(WEEKS).param("purpose", "DASHBOARD").cookie(manager))
-				.andExpect(jsonPath("$.weeks[0].hasReadings").value(true))
-				.andExpect(jsonPath("$.weeks[0].officialStatus").value("NONE"));
-
-		enableRecognition();
 		mvc.perform(get(WEEKS).param("purpose", "DASHBOARD").cookie(manager))
 				.andExpect(jsonPath("$.weeks[0].officialStatus").value("OFFICIAL"));
 	}
@@ -129,7 +118,6 @@ class UptimeWeeksApiTest extends UptimeApiSupport {
 	@Test
 	void aPendingWeeklyReportIsNeverOfficialEvenWithTheRecognitionEnabled() throws Exception {
 		reportReading(JAC_1, lastClosedMonday().minusWeeks(1), true, false);
-		enableRecognition();
 
 		mvc.perform(get(WEEKS).param("purpose", "DASHBOARD").cookie(manager))
 				.andExpect(jsonPath("$.weeks[0].officialStatus").value("NONE"));
@@ -140,7 +128,6 @@ class UptimeWeeksApiTest extends UptimeApiSupport {
 		LocalDate week = lastClosedMonday().minusWeeks(1);
 		reportReading(JAC_1, week, true, true);
 		reportReading(JAC_1, week, false, true);
-		enableRecognition();
 
 		mvc.perform(get(WEEKS).param("purpose", "DASHBOARD").cookie(manager))
 				.andExpect(jsonPath("$.weeks.length()").value(1))

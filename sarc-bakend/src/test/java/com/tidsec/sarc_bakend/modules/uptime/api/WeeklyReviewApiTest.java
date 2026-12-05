@@ -148,7 +148,7 @@ class WeeklyReviewApiTest extends UptimeApiSupport {
 	}
 
 	@Test
-	void theDecisionIsRecordedInTheLedgerEvenBeforeTheRecognitionIsEnabled() throws Exception {
+	void theDecisionIsRecordedInTheLedgerWithoutAHistoricalRun() throws Exception {
 		Map<String, Object> item = caseOf(casesBody(""), JAC_2);
 
 		post(CASES + "/decisions", choose(item, JAC_2, idOfRoute(item, "CAPTURE"), "Es la captura con horario"))
@@ -157,9 +157,6 @@ class WeeklyReviewApiTest extends UptimeApiSupport {
 		assertThat(jdbc.queryForObject(
 				"SELECT count(*) FROM upt_weekly_recognition_entry WHERE trigger = 'REVIEW_DECISION' AND run_id IS NULL",
 				Integer.class)).isEqualTo(1);
-		// Sin ejecucion completada la vista oficial no existe: el tablero sigue como en 006.
-		mvc.perform(get("/api/v1/uptime/summary").cookie(manager).param("equipmentId",
-				Feature005Fixtures.JAC_STATION.toString())).andExpect(jsonPath("$.weeklyOfficial").doesNotExist());
 	}
 
 	@Test
@@ -167,7 +164,6 @@ class WeeklyReviewApiTest extends UptimeApiSupport {
 		Map<String, Object> item = caseOf(casesBody(""), JAC_2);
 		post(CASES + "/decisions", choose(item, JAC_2, idOfRoute(item, "REPORT_FILE"), "El Excel es el informe"))
 				.andExpect(status().isNoContent());
-		WeeklyOfficialFixture.enableRecognition(jdbc);
 
 		// JAC_2 queda oficial con 97 %; los otros dos pares siguen en revision y no entran a la cifra.
 		mvc.perform(get("/api/v1/uptime/summary").cookie(manager)
@@ -303,7 +299,6 @@ class WeeklyReviewApiTest extends UptimeApiSupport {
 		assertThat(JsonPath.<Integer>read(after, "$.totals.noReferenceWeek")).isZero();
 		assertThat(JsonPath.<Integer>read(after, "$.totals.incoherentWeek")).isZero();
 		// La lectura asignada es oficial sin haber cambiado: sigue sin semana en la medicion.
-		WeeklyOfficialFixture.enableRecognition(jdbc);
 		mvc.perform(get("/api/v1/uptime/summary").cookie(manager).param("equipmentId",
 				Feature005Fixtures.JAC_STATION.toString()).param("periodKind", "OFFICIAL").param("from", week.toString())
 				.param("to", week.plusWeeks(1).toString())).andExpect(jsonPath("$.weeklyOfficial.kpi.pairs").value(1));
@@ -315,7 +310,6 @@ class WeeklyReviewApiTest extends UptimeApiSupport {
 		jdbc.execute("TRUNCATE upt_measurement CASCADE");
 		// Termina 20 dias despues del lunes: fuera del margen de FR-120.6, por lo que queda en revision.
 		UUID late = WeeklyOfficialFixture.capture(jdbc, JAC_2, week, "91", 20, true);
-		WeeklyOfficialFixture.enableRecognition(jdbc);
 		String summary = "/api/v1/uptime/summary";
 		java.util.function.Supplier<org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder> official = () -> get(
 				summary).cookie(manager).param("equipmentId", Feature005Fixtures.JAC_STATION.toString())

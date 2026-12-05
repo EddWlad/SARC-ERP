@@ -107,8 +107,6 @@ class WeeklyRecognitionInterruptionTest extends UptimeReportSupport {
 				.andExpect(jsonPath("$.code").value("UPTIME_RECOGNITION_CHECKSUM_CHANGED"));
 		mvc.perform(get(BASE + "/" + runId).cookie(admin)).andExpect(jsonPath("$.status").value("FAILED"))
 				.andExpect(jsonPath("$.failureReason").value("CHECKSUM_CHANGED"));
-		// No habilita la vista.
-		mvc.perform(get("/api/v1/uptime/summary").cookie(manager)).andExpect(jsonPath("$.weeklyOfficial").doesNotExist());
 
 		retry(runId).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("UPTIME_RECOGNITION_RETRY_NOT_ALLOWED"));

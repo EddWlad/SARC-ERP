@@ -91,6 +91,7 @@ function ticket(code: string): TicketSummaryResponse {
     lastActivityAt: T0_RECORDED,
     episodeCount: 1,
     version: 0,
+    withTicket: true,
   };
 }
 

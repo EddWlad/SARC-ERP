@@ -19,6 +19,7 @@ import {
   VISIT_STAGE_LABELS,
   VisitStage,
   fileSizeText,
+  ticketCode,
 } from './incident-labels';
 import {
   CAUSE_KIND_LABELS,
@@ -155,8 +156,18 @@ export function eventSummary(
           .join(' · '),
       ];
     }
+    case 'TICKET_CREATED':
+      return details['withTicket'] === false ? ['Registrada sin número de ticket'] : [];
+    case 'TICKET_NUMBER_ASSIGNED': {
+      const before = text(details, 'previousReference');
+      const number = details['number'];
+      return [
+        typeof number === 'number' ? `Número: ${ticketCode(number)}` : undefined,
+        before ? `Antes: ${before}` : undefined,
+      ].filter((line): line is string => line !== undefined);
+    }
     case 'PRIOR_HANDLING': {
-      // La gestion previa de una incidencia registrada sin ticket: lo que ya se hizo antes de abrirlo (FR-111).
+      // Solo historico: la gestion previa de una incidencia registrada sin ticket antes del 2026-12-05 (FR-111).
       const outcome = label<TicketlessOutcomeValue>(
         TICKETLESS_OUTCOME_LABELS,
         text(details, 'outcome'),

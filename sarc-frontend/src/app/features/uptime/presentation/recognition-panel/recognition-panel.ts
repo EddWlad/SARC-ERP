@@ -46,7 +46,8 @@ const SCHEDULE_WARNING =
 
 /**
  * «Reconocimiento del histórico» (solo Administrador, FR-126): simula, aplica, continúa y revierte el reconocimiento de
- * los informes semanales ya registrados. Nunca cambia lecturas: solo habilita la vista oficial.
+ * los informes semanales ya registrados. Nunca cambia lecturas ni decide qué es oficial: cada lectura semanal validada ya
+ * cuenta en el informe oficial; el reconocimiento deja constancia del histórico en el libro.
  */
 @Component({
   selector: 'sarc-recognition-panel',
@@ -61,6 +62,10 @@ const SCHEDULE_WARNING =
         </p>
       </header>
 
+      <p class="note">
+        Las lecturas semanales validadas ya cuentan en el informe oficial. El reconocimiento solo
+        deja constancia del histórico en el libro.
+      </p>
       <p class="note">{{ warning }}</p>
 
       @if (facade.error(); as message) {

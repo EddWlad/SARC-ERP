@@ -329,6 +329,8 @@ description: "Lista de tareas de Feature 012: incidencias con ticket opcional, U
 - [X] T117 Ejecutar las puertas finales: `./mvnw.cmd test` completo con `OpenApiContractTest` sin actualizar, `npm run api:types` sin diferencias, `npm test -- --watch=false`, `npm run lint`, `npm run format:check` y `npm run build` (bundle inicial ≤ 500 kB), y compararlas con `{SPEC}/evidencias/linea-base.md`
 - [X] T118 Actualizar la documentación: estado de `{SPEC}/spec.md`, evidencia del cierre en `{SPEC}/quickstart.md`, CC-PRD-012 en `documents/control-cambios-prd.md` (implementada, sin publicar) y la memoria de estado de features; cerrar los puertos 8080, 4200 y 5432 si quedaron abiertos
 - [X] T119 Preparar, sin ejecutar, la puesta en marcha de `{SPEC}/quickstart.md` §F (ensayo previo, flujo de publicación con aprobación de `production`, ejecución del reconocimiento por un Administrador fuera del horario de captura, con aviso previo a los analistas y la conducta ante `CHECKSUM_CHANGED` (revocar y volver a aplicar), revisión de casos e *issue* `ensayo-restauracion`); publicar y operar en producción requiere la autorización explícita del responsable
+- [X] T121 Corrección del responsable (2026-12-05): la incidencia sin ticket sigue el mismo flujo que un ticket, sin número. Backend: `inc_ticket.ticket_number` nulo, `number_assigned_at` y evento `TICKET_NUMBER_ASSIGNED` (V026); `withTicket` en `CreateTicketRequest`; `POST /incidents/tickets/{id}/assign-number`; Registro, «Control de tickets» y bloque de gestión con los dos casos; informes con la referencia conocida al corte. Se retira la pila `ticketless` (controlador, servicios, dominio y pruebas). Frontend: mismo formulario con `withTicket`, «Asignar ticket» en el detalle, Registro con Abierto/Cerrado y un solo detalle. Pruebas: `TicketlessFlowApiTest`, `IncidentRegistryApiTest`, `ManagementReportApiTest`, `IncidentSecurityTest`, `Feature012RegressionBaseline`
+- [X] T122 Corrección del responsable (2026-12-05): el «Informe semanal oficial» se muestra siempre; se retira la compuerta `WeeklyRecognitionGate` y el reconocimiento solo escribe el libro. Pruebas de uptime ajustadas (`WeeklyOfficialSummaryApiTest`, `UptimeWeeksApiTest`, `WeeklyOfficialReportTest`, `UptimeReportConsistencyTest` y las del reconocimiento)
 - [ ] T120 Coordinar con el responsable una sesión cronometrada con una persona en el sandbox con datos sintéticos (sin producción): SC-101, cinco registros sin ticket (A1 a A3 y una de otro tipo y clase), cada uno en menos de 90 s; SC-108, cinco cifras del tablero (oficial, semana exacta y provisional), cada una identificada en menos de 10 s con su método. Registrar tiempos y observaciones, sin nombres, en `{SPEC}/evidencias/sesion-cronometrada.md`; si un criterio falla, anotar la causa y llevarla al responsable antes de publicar
 
 ---
@@ -445,7 +447,7 @@ Task: "T059 [US3] WeeklyOfficialCalculator"
 
 1. Setup + Foundational.
 2. US1 → US2 → US6: entrega de Incidencias completa.
-3. US3 → US4 → US5: entrega de Uptime semanal oficial. El reconocimiento en producción lo ejecuta un Administrador después de publicar; hasta entonces la vista es la de 006.
+3. US3 → US4 → US5: entrega de Uptime semanal oficial. Las lecturas semanales validadas son oficiales al publicar; el reconocimiento en producción solo deja constancia en el libro (corrección del 2026-12-05).
 4. US7 y US8: selector y controles.
 5. Polish.
 

@@ -18,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.tidsec.sarc_bakend.modules.incident.application.command.CloseTicketCommand;
 import com.tidsec.sarc_bakend.modules.incident.domain.IncidentErrors;
-import com.tidsec.sarc_bakend.modules.incident.domain.model.numbering.TicketCode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.ElementClass;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.ReferenceVersion;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.ClosureCheck;
@@ -121,13 +120,13 @@ public class TicketLifecycleService {
 		details.put("episode", episode.getOrdinal());
 		details.put("result", command.result().name());
 		details.put("causeKind", command.causeKind().name());
-		original.ifPresent(found -> details.put("duplicateOfCode", new TicketCode(found.getTicketNumber()).text()));
+		original.ifPresent(found -> details.put("duplicateOfCode", found.reference()));
 		events.save(TicketEvent.record(ticket.getId(), episode.getId(), EventType.TICKET_CLOSED,
 				episode.milestone(MilestoneKind.T4).getOccurredAt(), now, author,
 				episode.milestone(MilestoneKind.T4).isRetroactive(), blankToNull(command.recommendations()), null, null,
 				details, EventType.TICKET_CLOSED.isNotifiable(null)));
 		audit.record("TICKET_CLOSED", "INCIDENT_TICKET", ticket.getId(), Map.of("code",
-				new TicketCode(ticket.getTicketNumber()).text(), "result", command.result().name(), "episode",
+				ticket.reference(), "result", command.result().name(), "episode",
 				Integer.toString(episode.getOrdinal())));
 	}
 
@@ -152,7 +151,7 @@ public class TicketLifecycleService {
 				next.milestone(MilestoneKind.T0).isRetroactive(), reason.strip(), null, null, details,
 				EventType.TICKET_REOPENED.isNotifiable(null)));
 		audit.record("TICKET_REOPENED", "INCIDENT_TICKET", ticketId, Map.of("code",
-				new TicketCode(ticket.getTicketNumber()).text(), "episode", Integer.toString(next.getOrdinal())));
+				ticket.reference(), "episode", Integer.toString(next.getOrdinal())));
 	}
 
 	private ClosureRequirements.Input inputFor(Ticket ticket, Episode episode, CloseTicketCommand command,

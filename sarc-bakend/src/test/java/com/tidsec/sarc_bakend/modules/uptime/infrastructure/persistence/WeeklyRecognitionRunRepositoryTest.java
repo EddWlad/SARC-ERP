@@ -17,7 +17,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.tidsec.sarc_bakend.TestcontainersConfiguration;
-import com.tidsec.sarc_bakend.modules.uptime.application.port.WeeklyRecognitionGate;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.RecognitionFailureReason;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.RecognitionRunStatus;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.WeeklyRecognitionRun;
@@ -41,9 +40,6 @@ class WeeklyRecognitionRunRepositoryTest {
 	WeeklyRecognitionRunRepository runs;
 
 	@Autowired
-	WeeklyRecognitionGate gate;
-
-	@Autowired
 	JdbcTemplate jdbc;
 
 	@BeforeEach
@@ -54,22 +50,19 @@ class WeeklyRecognitionRunRepositoryTest {
 	}
 
 	@Test
-	void theGateIsClosedUntilARunCompletes() {
-		assertThat(gate.isEnabled()).isFalse();
+	void aRunGoesFromQueuedToCompletedAndThenToRevoked() {
 		WeeklyRecognitionRun run = runs.save(WeeklyRecognitionRun.queue("clave-1", UUID.randomUUID(), null, null));
-		assertThat(gate.isEnabled()).isFalse();
 
 		run.start(CHECKSUM, NOW);
 		run = runs.save(run);
-		assertThat(gate.isEnabled()).isFalse();
 
 		run.complete(CHECKSUM, Map.of("weeks", 3), NOW.plusSeconds(60));
 		run = runs.save(run);
-		assertThat(gate.isEnabled()).isTrue();
+		assertThat(runs.findNonRevoked(WeeklyRecognitionRun.POLICY_VERSION)).get()
+				.extracting(WeeklyRecognitionRun::getStatus).isEqualTo(RecognitionRunStatus.COMPLETED);
 
 		run.revoke(UUID.randomUUID(), "Se revierte para volver a aplicar", NOW.plusSeconds(120));
 		runs.save(run);
-		assertThat(gate.isEnabled()).isFalse();
 		assertThat(runs.findNonRevoked(WeeklyRecognitionRun.POLICY_VERSION)).isEmpty();
 		assertThat(runs.findLastRevoked(WeeklyRecognitionRun.POLICY_VERSION)).isPresent();
 	}
@@ -85,7 +78,6 @@ class WeeklyRecognitionRunRepositoryTest {
 		assertThatThrownBy(() -> run.retry(NOW)).isInstanceOf(ConflictException.class)
 				.hasMessageContaining("Reviertala");
 		runs.save(run);
-		assertThat(gate.isEnabled()).isFalse();
 	}
 
 	@Test

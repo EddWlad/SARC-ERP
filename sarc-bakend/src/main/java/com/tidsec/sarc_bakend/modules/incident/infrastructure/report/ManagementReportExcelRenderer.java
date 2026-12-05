@@ -19,7 +19,7 @@ import com.tidsec.sarc_bakend.shared.report.ReportFormat;
  * Excel de «Gestión de incidencias» (FR-085): una hoja por bloque, con encabezados y filtros, para que cada cifra de
  * {@code Resumen} se compruebe con un conteo o un promedio sobre {@code Episodios}. Los tiempos van como numeros y un hito
  * sin hora queda vacio, nunca en cero. Las hojas son {@code Resumen}, {@code Tickets}, {@code Episodios},
- * {@code Bitácora}, {@code Comunicaciones}, {@code Visitas}, {@code Sin ticket} y {@code Metodología}.
+ * {@code Bitácora}, {@code Comunicaciones}, {@code Visitas} y {@code Metodología}; los casos sin ticket van en {@code Tickets} y {@code Episodios} como cualquier caso.
  */
 @Component
 class ManagementReportExcelRenderer implements ManagementReportRenderer {
@@ -71,10 +71,6 @@ class ManagementReportExcelRenderer implements ManagementReportRenderer {
 						List.of("Código", "Proveedor", "Etapa", "Hora", "Nota"),
 						data.visits().stream().map(line -> row(line.code(), line.provider(), line.stage(),
 								ManagementLabels.instant(branding, line.at()), line.note())).toList())
-				.sheet("Sin ticket", "Incidencias sin ticket del período",
-						List.of("Fecha y hora del aviso", "Elemento", "Red", "Tipo", "Origen", "Resultado",
-								"Acción realizada", "Confirmación / Motivo", "Hora de la solución", "Registrado por"),
-						data.ticketless().lines().stream().map(this::ticketless).toList())
 				.sheet("Metodología", "Metodología y fuentes", List.of("Regla"), methodology())
 				.finish();
 	}
@@ -108,10 +104,10 @@ class ManagementReportExcelRenderer implements ManagementReportRenderer {
 		rows.add(row("Visitas ejecutadas", kpis.visits().executed(), kpis.visits().requested(), null, "Etapa alcanzada"));
 		var ticketless = data.ticketless();
 		rows.add(row(ManagementLabels.TICKETLESS_TOTAL, ticketless.total(), null, null, ticketless.note()));
-		rows.add(row(ManagementLabels.TICKETLESS_RESOLVED, ticketless.resolved(), ticketless.total(), null,
-				"Incidencias sin ticket"));
-		rows.add(row(ManagementLabels.TICKETLESS_NO_ACTION, ticketless.noActionRequired(), ticketless.total(), null,
-				"Incidencias sin ticket"));
+		rows.add(row("Sin ticket · " + ManagementLabels.TICKETLESS_OPEN, ticketless.open(), ticketless.total(), null,
+				"Estado al corte"));
+		rows.add(row("Sin ticket · " + ManagementLabels.TICKETLESS_CLOSED, ticketless.closed(), ticketless.total(), null,
+				"Estado al corte"));
 		ticketless.byType().forEach((type, count) -> rows.add(row("Sin ticket · " + ManagementLabels.key("type", type),
 				count, ticketless.total(), null, "Incidencias sin ticket por tipo")));
 		return rows;
@@ -124,16 +120,6 @@ class ManagementReportExcelRenderer implements ManagementReportRenderer {
 				line.t4(), line.t4Mark(), line.t1Minutes(), line.t2Minutes(), line.t3Minutes(), line.t4Minutes(),
 				line.t4MinusT3(), line.referenceVersion(), line.referenceResults(), line.deviation(), line.closureResult(),
 				line.cause(), line.elapsedOpenMinutes());
-	}
-
-	/** Una fila de la hoja «Sin ticket»: sin hora de solucion, «No aplica» (contracts/reports.md §1.2). */
-	private List<Object> ticketless(ManagementData.TicketlessLine line) {
-		return row(ManagementLabels.instant(branding, line.reportedAt()), line.element(), line.network(),
-				line.incidentType(), line.origin(),
-				line.resolved() ? "Resuelta" : ManagementLabels.TICKETLESS_NO_ACTION, line.actionTaken(),
-				line.confirmationOrReason(),
-				line.resolvedAt() == null ? "No aplica" : ManagementLabels.instant(branding, line.resolvedAt()),
-				line.registeredBy());
 	}
 
 	private List<List<Object>> methodology() {

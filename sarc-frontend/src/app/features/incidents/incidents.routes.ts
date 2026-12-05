@@ -25,14 +25,6 @@ export const INCIDENTS_ROUTES: Routes = [
           import('./presentation/tickets-page/tickets-page').then((m) => m.TicketsPage),
       },
       {
-        path: 'registro/sin-ticket/:id',
-        title: 'Incidencia sin ticket | SARC',
-        loadComponent: () =>
-          import('./presentation/ticketless-detail-page/ticketless-detail-page').then(
-            (m) => m.TicketlessDetailPage,
-          ),
-      },
-      {
         path: 'tickets/:id',
         title: 'Ticket | SARC',
         loadComponent: () =>

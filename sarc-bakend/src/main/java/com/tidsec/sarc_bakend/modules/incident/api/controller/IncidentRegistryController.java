@@ -29,7 +29,7 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Registro unificado de tickets e incidencias sin ticket (feature 012, contracts/incidents-registry-api.md §5). Lo
- * consultan los cinco roles; el caso de uso decide si se incluyen las anuladas.
+ * consultan los cinco roles.
  */
 @RestController
 @RequestMapping("/api/v1/incidents/registry")
@@ -61,7 +61,7 @@ class IncidentRegistryController {
 				: direction == Direction.DESC;
 		RegistryQuery query = new RegistryQuery(recordFilter, state, elementClass, incidentType, network, equipmentId,
 				search, priority, responsibleId, condition, null, null, new RegistryQuery.Sort(sort, descending), page,
-				size, false);
+				size);
 		return RegistryPageResponse.from(registry.list(query, from, to));
 	}
 

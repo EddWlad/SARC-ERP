@@ -6,14 +6,13 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Repository;
 
-import com.tidsec.sarc_bakend.modules.uptime.application.port.WeeklyRecognitionGate;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.RecognitionRunStatus;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.WeeklyRecognitionRun;
 import com.tidsec.sarc_bakend.modules.uptime.domain.repository.WeeklyRecognitionRunRepository;
 
 /** Adaptador JPA de las ejecuciones del reconocimiento; tambien responde si la presentacion oficial esta habilitada. */
 @Repository
-class WeeklyRecognitionRunRepositoryAdapter implements WeeklyRecognitionRunRepository, WeeklyRecognitionGate {
+class WeeklyRecognitionRunRepositoryAdapter implements WeeklyRecognitionRunRepository {
 
 	private final WeeklyRecognitionRunJpaRepository runs;
 
@@ -50,12 +49,5 @@ class WeeklyRecognitionRunRepositoryAdapter implements WeeklyRecognitionRunRepos
 	@Override
 	public List<WeeklyRecognitionRun> findRunning() {
 		return runs.findByStatus(RecognitionRunStatus.RUNNING);
-	}
-
-	/** Habilitada cuando existe una ejecucion {@code COMPLETED} para la politica vigente. */
-	@Override
-	public boolean isEnabled() {
-		return findNonRevoked(WeeklyRecognitionRun.POLICY_VERSION)
-				.map(run -> run.getStatus() == RecognitionRunStatus.COMPLETED).orElse(false);
 	}
 }

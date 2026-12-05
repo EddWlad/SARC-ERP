@@ -87,7 +87,6 @@ class WeeklyOfficialReportTest extends UptimeReportSupport {
 		// La semana siguiente no tiene lecturas; la ultima tiene un duplicado en revision.
 		WeeklyOfficialFixture.report(jdbc, JAC_1, lastClosed(), "90", true);
 		WeeklyOfficialFixture.capture(jdbc, JAC_1, lastClosed(), "80");
-		WeeklyOfficialFixture.enableRecognition(jdbc);
 	}
 
 	private byte[] pdf() throws Exception {
@@ -103,12 +102,12 @@ class WeeklyOfficialReportTest extends UptimeReportSupport {
 	}
 
 	@Test
-	void withoutTheRecognitionTheReportsAreTheOnesOf006() throws Exception {
+	void withoutTheHistoricalRecognitionTheReportsAlreadyHaveTheOfficialSection() throws Exception {
 		WeeklyOfficialFixture.report(jdbc, JAC_1, lastClosed().minusWeeks(1), "97.68", true);
 
-		assertThat(pdfText(pdf())).doesNotContain(TITLE);
+		assertThat(pdfText(pdf())).contains(TITLE, "97,68 %");
 		try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(excel()))) {
-			assertThat(workbook.getSheet(SHEET)).isNull();
+			assertThat(workbook.getSheet(SHEET)).isNotNull();
 		}
 	}
 
@@ -182,7 +181,6 @@ class WeeklyOfficialReportTest extends UptimeReportSupport {
 		pdf();
 		String before = jdbc.queryForObject("SELECT checksum FROM report_issued", String.class);
 
-		WeeklyOfficialFixture.enableRecognition(jdbc);
 
 		assertThat(jdbc.queryForObject("SELECT checksum FROM report_issued", String.class)).isEqualTo(before);
 	}

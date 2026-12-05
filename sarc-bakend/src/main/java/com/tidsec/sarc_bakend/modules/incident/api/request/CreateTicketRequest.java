@@ -22,7 +22,8 @@ import jakarta.validation.constraints.Size;
 /**
  * Cuerpo de {@code POST /tickets}. Solo el elemento, el tipo y la descripcion son obligatorios (FR-010); el origen
  * se propone como «Plataforma de monitoreo», la prioridad como la del tipo y T0 como el momento de creacion.
- * {@code connectorIds} vacio es el equipo completo.
+ * {@code connectorIds} vacio es el equipo completo. {@code withTicket} en falso registra la incidencia sin ticket:
+ * sigue el mismo flujo, con sus hitos T0 a T4, sin tomar numero; si falta, se abre con ticket.
  */
 public record CreateTicketRequest(
 		@NotNull UUID clientRequestId,
@@ -39,7 +40,8 @@ public record CreateTicketRequest(
 		@Schema(nullable = true) @Size(max = 300) String priorityReason,
 		@Schema(nullable = true) Instant t0,
 		@Schema(nullable = true) @Size(max = 300) String t0Reason,
-		@Schema(nullable = true) @Size(max = 300) String duplicateOverrideReason) {
+		@Schema(nullable = true) @Size(max = 300) String duplicateOverrideReason,
+		@Schema(nullable = true) Boolean withTicket) {
 
 	/** Un elemento del sitio: su clase, su nombre y una de dos ubicaciones (FR-001a). */
 	public record SiteElementRequest(
@@ -57,6 +59,7 @@ public record CreateTicketRequest(
 						siteElement.manualSiteName(), siteElement.manualLocation(), siteElement.manualMapsUrl());
 		return new CreateTicketCommand(clientRequestId, elementClass, equipmentId, connectorIds, chatbotScope, site,
 				incidentType, description, reportOrigin == null ? ReportOrigin.proposed() : reportOrigin,
-				reportOriginDetail, priority, priorityReason, t0, t0Reason, duplicateOverrideReason);
+				reportOriginDetail, priority, priorityReason, t0, t0Reason, duplicateOverrideReason,
+				withTicket == null || withTicket);
 	}
 }

@@ -17,7 +17,6 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import com.tidsec.sarc_bakend.modules.uptime.application.command.UptimeFilter;
-import com.tidsec.sarc_bakend.modules.uptime.application.port.WeeklyRecognitionGate;
 import com.tidsec.sarc_bakend.modules.uptime.application.result.WeeklyOfficialView;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.MeasurementFact;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.DecisionAction;
@@ -38,36 +37,27 @@ import com.tidsec.sarc_bakend.shared.time.OperatingZone;
 /**
  * Arma el bloque «Informe semanal oficial» del resumen (feature 012, FR-129 a FR-134): clasifica con
  * {@link WeeklyOfficialPolicy} los pares conector-semana del alcance de 005 y los resume con
- * {@link WeeklyOfficialCalculator}. Mientras no exista una ejecucion de reconocimiento {@code COMPLETED}, no hay bloque y
- * el tablero sigue como en 006.
+ * {@link WeeklyOfficialCalculator}. El bloque siempre esta presente: cada lectura semanal validada es oficial en cuanto
+ * se valida, sin esperar al reconocimiento del historico (decision del responsable, 2026-12-05).
  */
 @Component
 class WeeklyOfficialService {
 
 	private final MeasurementRepository measurements;
-	private final WeeklyRecognitionGate gate;
 	private final WeeklyReviewDecisionRepository reviewDecisions;
 	private final OperatingZone zone;
 	private final Clock clock;
 
-	WeeklyOfficialService(MeasurementRepository measurements, WeeklyRecognitionGate gate,
+	WeeklyOfficialService(MeasurementRepository measurements,
 			WeeklyReviewDecisionRepository reviewDecisions, OperatingZone zone, Clock clock) {
 		this.reviewDecisions = reviewDecisions;
 		this.measurements = measurements;
-		this.gate = gate;
 		this.zone = zone;
 		this.clock = clock;
 	}
 
-	boolean enabled() {
-		return gate.isEnabled();
-	}
-
-	/** El bloque para ese filtro y alcance, o vacio si la presentacion oficial aun no esta habilitada. */
+	/** El bloque para ese filtro y alcance. */
 	Optional<WeeklyOfficialView> compute(UptimeFilter filter, List<MeasurableConnector> scope) {
-		if (!gate.isEnabled()) {
-			return Optional.empty();
-		}
 		LocalDate today = LocalDate.now(clock.withZone(zone.zone()));
 		Set<UUID> ids = scope.stream().map(MeasurableConnector::connectorId).collect(Collectors.toSet());
 		Map<LocalDate, List<WeeklyPair>> classified = new HashMap<>();

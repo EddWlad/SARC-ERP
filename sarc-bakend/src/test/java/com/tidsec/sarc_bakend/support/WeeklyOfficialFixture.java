@@ -31,14 +31,6 @@ public final class WeeklyOfficialFixture {
 		jdbc.update("DELETE FROM upt_weekly_recognition_run");
 	}
 
-	/** Una ejecucion {@code COMPLETED}: desde aqui el tablero y los reportes presentan «Informe semanal oficial». */
-	public static void enableRecognition(JdbcTemplate jdbc) {
-		jdbc.update("""
-				INSERT INTO upt_weekly_recognition_run (id, policy_version, request_key, status, created_at, updated_at)
-				VALUES (gen_random_uuid(), '012-WEEKLY-1', 'clave-qa', 'COMPLETED', now(), now())
-				""");
-	}
-
 	/** Una lectura de solo semana con el porcentaje informado, validada o pendiente. */
 	public static UUID report(JdbcTemplate jdbc, UUID connector, LocalDate week, String percent, boolean validated) {
 		UUID id = UUID.randomUUID();

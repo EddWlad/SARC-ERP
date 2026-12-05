@@ -12,8 +12,8 @@ import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.Priority;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * Una pagina del Registro unificado (contracts/incidents-registry-api.md §5). {@code code} y {@code priority} van
- * vacios en una incidencia sin ticket, que muestra «Sin ticket» como numero.
+ * Una pagina del Registro unificado (contracts/incidents-registry-api.md §5). {@code code} va vacio en una incidencia
+ * sin ticket, que muestra «Sin ticket · » y el comienzo de su identidad como numero.
  */
 public record RegistryPageResponse(List<RegistryItem> items, int page, int size, long totalElements, int totalPages,
 		@Schema(nullable = true) String notice) {

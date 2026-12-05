@@ -65,7 +65,6 @@ import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketListRepos
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketNumberingRepository;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketRelationRepository;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketRepository;
-import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketlessIncidentRepository;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.VisitRepository;
 import com.tidsec.sarc_bakend.shared.catalog.IncidentAsset;
 import com.tidsec.sarc_bakend.shared.catalog.IncidentAssetDirectory;
@@ -84,7 +83,6 @@ import com.tidsec.sarc_bakend.shared.security.IncidentStaffDirectory;
 public class TicketReadService {
 
 	private final TicketRepository tickets;
-	private final TicketlessIncidentRepository ticketless;
 	private final TicketListRepository list;
 	private final TicketEventRepository events;
 	private final TicketRelationRepository relations;
@@ -99,13 +97,12 @@ public class TicketReadService {
 	private final CurrentActor actor;
 	private final Clock clock;
 
-	TicketReadService(TicketRepository tickets, TicketlessIncidentRepository ticketless, TicketListRepository list, TicketEventRepository events,
+	TicketReadService(TicketRepository tickets, TicketListRepository list, TicketEventRepository events,
 			TicketRelationRepository relations, VisitRepository visits, EvidenceRepository evidence,
 			CommunicationRepository communications,
 			TicketNumberingRepository numbering, ReferenceCatalog references, IncidentAssetDirectory assets,
 			IncidentStaffDirectory staff, IncidentReportQuery reportQuery, CurrentActor actor, Clock clock) {
 		this.tickets = tickets;
-		this.ticketless = ticketless;
 		this.list = list;
 		this.events = events;
 		this.relations = relations;
@@ -179,20 +176,7 @@ public class TicketReadService {
 				mapsUrl(ticket, equipment), referenceVersion(ticket), episodes(ticket, timeline),
 				related.stream().map(relation -> relationView(relation, id, otherTickets)).toList(),
 				timeline.stream().map(event -> eventView(event, names)).toList(), visitViews(ticket),
-				evidenceViews(id, timeline, names), communicationViews(id), allowedActions(ticket),
-				sourceTicketless(ticket));
-	}
-
-	/** Si el ticket nacio de una incidencia sin ticket, cuando y quien la registro (FR-112). */
-	private TicketDetailView.SourceTicketlessView sourceTicketless(Ticket ticket) {
-		if (ticket.getSourceTicketlessId() == null) {
-			return null;
-		}
-		return ticketless.findById(ticket.getSourceTicketlessId()).map(incident -> {
-			UUID author = incident.getCreatedBy();
-			String name = author == null ? null : staff.namesOf(Set.of(author)).getOrDefault(author, "Sin nombre");
-			return new TicketDetailView.SourceTicketlessView(incident.getId(), incident.getCreatedAt(), name);
-		}).orElse(null);
+				evidenceViews(id, timeline, names), communicationViews(id), allowedActions(ticket));
 	}
 
 	private List<VisitView> visitViews(Ticket ticket) {
@@ -255,7 +239,7 @@ public class TicketReadService {
 			}
 		};
 		return tickets.findOpenByDuplicateKey(key).stream()
-				.map(ticket -> new OpenMatchView(ticket.getId(), new TicketCode(ticket.getTicketNumber()).text(),
+				.map(ticket -> new OpenMatchView(ticket.getId(), ticket.reference(),
 						IncidentLabels.type(ticket.getIncidentType()), ticket.getPriority(), ticket.getCreatedAt()))
 				.toList();
 	}
@@ -267,12 +251,12 @@ public class TicketReadService {
 		Episode latest = ticket.latestEpisode();
 		Instant t0 = latest.milestone(MilestoneKind.T0).getOccurredAt();
 		String responsibleName = names.getOrDefault(ticket.getCurrentResponsibleId(), ticket.getCurrentResponsibleName());
-		return new TicketSummaryView(ticket.getId(), new TicketCode(ticket.getTicketNumber()).text(), ticket.getState(),
+		return new TicketSummaryView(ticket.getId(), ticket.reference(), ticket.getState(),
 				ticket.getElementClass(), ElementLabelComposer.compose(ticket, currentAssets), ticket.getNetworkAtT0(),
 				ticket.getIncidentType(), IncidentLabels.type(ticket.getIncidentType()), ticket.getPriority(),
 				new ResponsibleView(ticket.getCurrentResponsibleId(), responsibleName), t0, ticket.getLastActivityAt(),
 				TicketCondition.of(latest).orElse(null), ticket.getEpisodes().size(), ticket.getVersion(),
-				stateAtPeriodEnd);
+				stateAtPeriodEnd, ticket.hasTicket());
 	}
 
 	private Map<UUID, IncidentAsset> assetsOf(List<Ticket> ofTickets) {
@@ -387,7 +371,7 @@ public class TicketReadService {
 			return Map.of();
 		}
 		return tickets.findAllById(ids).stream()
-				.collect(Collectors.toMap(Ticket::getId, found -> new TicketCode(found.getTicketNumber()).text()));
+				.collect(Collectors.toMap(Ticket::getId, found -> found.reference()));
 	}
 
 	private static ClosureView closureView(Episode episode, Map<UUID, String> originals) {
@@ -409,7 +393,7 @@ public class TicketReadService {
 	private static RelationView relationView(TicketRelation relation, UUID ticketId, Map<UUID, Ticket> others) {
 		UUID otherId = relation.otherThan(ticketId);
 		Ticket other = others.get(otherId);
-		return new RelationView(otherId, other == null ? null : new TicketCode(other.getTicketNumber()).text(),
+		return new RelationView(otherId, other == null ? null : other.reference(),
 				relation.getKind(), relation.getReason());
 	}
 
@@ -428,12 +412,21 @@ public class TicketReadService {
 		if (!actor.hasAnyRole("ADMINISTRADOR", "ANALISTA")) {
 			return List.of();
 		}
+		List<String> actions = new java.util.ArrayList<>();
 		if (ticket.getState() == TicketState.CLOSED) {
 			boolean reopenable = ticket.latestEpisode().closureResult().map(result -> !result.excludedFromIndicators())
 					.orElse(true);
-			return reopenable ? List.of("REOPEN", "MESSAGE", "RELATE", "CORRECT_MILESTONES") : List.of("MESSAGE", "RELATE");
+			actions.addAll(reopenable ? List.of("REOPEN", "MESSAGE", "RELATE", "CORRECT_MILESTONES")
+					: List.of("MESSAGE", "RELATE"));
 		}
-		return List.of("MILESTONE", "EVENT", "CORRECT", "RECLASSIFY", "PRIORITY", "RESPONSIBLE", "HANDOVER", "VISIT",
-				"EVIDENCE", "COMMUNICATION", "MESSAGE", "RELATE", "CLOSE");
+		else {
+			actions.addAll(List.of("MILESTONE", "EVENT", "CORRECT", "RECLASSIFY", "PRIORITY", "RESPONSIBLE", "HANDOVER",
+					"VISIT", "EVIDENCE", "COMMUNICATION", "MESSAGE", "RELATE", "CLOSE"));
+		}
+		// Una incidencia sin ticket puede recibir numero en cualquier estado (feature 012).
+		if (!ticket.hasTicket()) {
+			actions.add("ASSIGN_NUMBER");
+		}
+		return List.copyOf(actions);
 	}
 }

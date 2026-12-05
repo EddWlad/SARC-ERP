@@ -25,8 +25,13 @@ public enum EventType {
 	TICKET_CLOSED,
 	TICKET_REOPENED,
 	RELATION_ADDED,
-	/** Gestion previa de una incidencia registrada sin ticket y abierta despues como ticket (FR-111, FR-112). */
-	PRIOR_HANDLING;
+	/**
+	 * Gestion previa de una incidencia sin ticket convertida con el modelo anterior de la feature 012; ya no se genera,
+	 * pero los eventos guardados siguen leyendose.
+	 */
+	PRIOR_HANDLING,
+	/** Una incidencia sin ticket recibio su numero de ticket (feature 012). */
+	TICKET_NUMBER_ASSIGNED;
 
 	/**
 	 * Los cuatro tipos que el analista registra con {@code POST /events}; los demas los genera el sistema como efecto

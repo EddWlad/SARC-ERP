@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tidsec.sarc_bakend.modules.uptime.application.command.UptimeFilter;
-import com.tidsec.sarc_bakend.modules.uptime.application.port.WeeklyRecognitionGate;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.OfficialStatus;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.weekly.WeekOption;
 import com.tidsec.sarc_bakend.modules.uptime.domain.policy.UptimeScope;
@@ -59,15 +58,13 @@ public class UptimeWeeksQuery {
 	private final ConnectorDirectory connectors;
 	private final OperatingZone zone;
 	private final Clock clock;
-	private final WeeklyRecognitionGate gate;
 
 	UptimeWeeksQuery(MeasurementRepository measurements, ConnectorDirectory connectors, OperatingZone zone,
-			Clock clock, WeeklyRecognitionGate gate) {
+			Clock clock) {
 		this.measurements = measurements;
 		this.connectors = connectors;
 		this.zone = zone;
 		this.clock = clock;
-		this.gate = gate;
 	}
 
 	@Transactional(readOnly = true)
@@ -75,42 +72,40 @@ public class UptimeWeeksQuery {
 		Set<UUID> scope = scope(filter);
 		Map<LocalDate, WeekPresence> present = measurements.findWeeksWithReadings(scope, zone.zone()).stream()
 				.collect(Collectors.toMap(WeekPresence::weekStart, Function.identity(), (first, second) -> first));
-		boolean official = gate.isEnabled();
-		List<WeekOption> weeks = purpose == Purpose.DASHBOARD ? dashboard(present, official)
-				: capture(present, official);
+		List<WeekOption> weeks = purpose == Purpose.DASHBOARD ? dashboard(present) : capture(present);
 		return new WeeksResult(weeks, weeks.isEmpty() ? null : weeks.get(0).weekStart());
 	}
 
-	private List<WeekOption> dashboard(Map<LocalDate, WeekPresence> present, boolean official) {
+	private List<WeekOption> dashboard(Map<LocalDate, WeekPresence> present) {
 		return present.values().stream().sorted((a, b) -> b.weekStart().compareTo(a.weekStart()))
-				.map(week -> option(week.weekStart(), week, official)).toList();
+				.map(week -> option(week.weekStart(), week)).toList();
 	}
 
-	private List<WeekOption> capture(Map<LocalDate, WeekPresence> present, boolean official) {
+	private List<WeekOption> capture(Map<LocalDate, WeekPresence> present) {
 		LocalDate today = LocalDate.now(clock.withZone(zone.zone()));
 		// Una semana esta cerrada cuando su domingo ya termino: el lunes siguiente es hoy o paso.
 		LocalDate lastClosed = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1);
 		List<WeekOption> weeks = new ArrayList<>();
 		for (int i = 0; i < CAPTURE_WEEKS; i++) {
 			LocalDate monday = lastClosed.minusWeeks(i);
-			weeks.add(option(monday, present.get(monday), official));
+			weeks.add(option(monday, present.get(monday)));
 		}
 		return weeks;
 	}
 
 	/**
 	 * Estado del informe semanal de esa semana: {@code IN_REVIEW} si un conector tiene mas de una lectura (duplicado);
-	 * {@code OFFICIAL} solo con el reconocimiento habilitado y todas las lecturas del informe validadas; en otro caso
+	 * {@code OFFICIAL} con todas las lecturas del informe validadas; en otro caso
 	 * {@code NONE}. La politica completa (casos sin semana, horario incoherente y decisiones) la aplica el informe
 	 * semanal oficial; aqui nunca se afirma «oficial» sin ella.
 	 */
-	private static WeekOption option(LocalDate monday, WeekPresence presence, boolean recognitionEnabled) {
+	private static WeekOption option(LocalDate monday, WeekPresence presence) {
 		OfficialStatus status = OfficialStatus.NONE;
 		if (presence != null && presence.reportReadings() > 0) {
 			if (presence.hasDuplicates()) {
 				status = OfficialStatus.IN_REVIEW;
 			}
-			else if (recognitionEnabled && presence.allReportsValidated()) {
+			else if (presence.allReportsValidated()) {
 				status = OfficialStatus.OFFICIAL;
 			}
 		}

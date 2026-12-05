@@ -33,12 +33,6 @@ class WeeklyReportCaptureApiTest extends UptimeApiSupport {
 		jdbc.update("DELETE FROM upt_weekly_recognition_run");
 	}
 
-	private void enableRecognition() {
-		jdbc.update("""
-				INSERT INTO upt_weekly_recognition_run (id, policy_version, request_key, status, created_at, updated_at)
-				VALUES (gen_random_uuid(), '012-WEEKLY-1', 'clave-qa', 'COMPLETED', now(), now())
-				""");
-	}
 
 	/** El lunes de la ultima semana cerrada: su domingo ya termino. */
 	private LocalDate lastClosedMonday() {
@@ -137,14 +131,8 @@ class WeeklyReportCaptureApiTest extends UptimeApiSupport {
 	}
 
 	@Test
-	void validatingAWeeklyReadingWritesALedgerRowOnlyWhileTheRecognitionIsEnabled() throws Exception {
+	void validatingAWeeklyReadingWritesALedgerRowWithoutAHistoricalRun() throws Exception {
 		LocalDate week = lastClosedMonday().minusWeeks(3);
-		String before = send(analyst, "/measurements", weekly(JAC_1, week, "", "97.68")).andExpect(status().isCreated())
-				.andReturn().getResponse().getContentAsString();
-		validate(com.jayway.jsonpath.JsonPath.read(before, "$.id"));
-		assertThat(ledger()).as("sin ejecucion completada no se escribe nada").isZero();
-
-		enableRecognition();
 		String after = send(analyst, "/measurements", weekly(JAC_2, week, "", "90")).andExpect(status().isCreated())
 				.andReturn().getResponse().getContentAsString();
 		validate(com.jayway.jsonpath.JsonPath.read(after, "$.id"));
@@ -163,7 +151,6 @@ class WeeklyReportCaptureApiTest extends UptimeApiSupport {
 
 	@Test
 	void a24HourReadingNeverWritesALedgerRow() throws Exception {
-		enableRecognition();
 		String created = send(analyst, "/measurements", measurement(JAC_1, "1440", "0")).andExpect(status().isCreated())
 				.andReturn().getResponse().getContentAsString();
 

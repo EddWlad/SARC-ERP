@@ -78,7 +78,6 @@ class ZeroPercentTraceTest extends UptimeReportSupport {
 		validate(register(weekly(C10, first.plusWeeks(2), "0", "10080", "0")));
 		// Semana 4: nada.
 		validate(register(weekly(C10, first.plusWeeks(4), "9576", "504", "95")));
-		WeeklyOfficialFixture.enableRecognition(jdbc);
 	}
 
 	private byte[] report(String format) throws Exception {

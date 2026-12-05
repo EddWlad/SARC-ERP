@@ -18,5 +18,5 @@ import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.TicketState;
 public record TicketSummaryView(UUID id, String code, TicketState state, ElementClass elementClass,
 		String elementLabel, String network, IncidentType incidentType, String incidentTypeLabel, Priority priority,
 		ResponsibleView responsible, Instant t0, Instant lastActivityAt, TicketCondition condition, int episodeCount,
-		long version, TicketState stateAtPeriodEnd) {
+		long version, TicketState stateAtPeriodEnd, boolean withTicket) {
 }

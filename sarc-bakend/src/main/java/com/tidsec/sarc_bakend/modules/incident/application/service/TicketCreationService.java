@@ -13,7 +13,6 @@ import com.tidsec.sarc_bakend.modules.incident.application.command.CreateTicketC
 import com.tidsec.sarc_bakend.modules.incident.application.result.TicketCreation;
 import com.tidsec.sarc_bakend.modules.incident.domain.IncidentErrors;
 import com.tidsec.sarc_bakend.modules.incident.domain.IncidentLabels;
-import com.tidsec.sarc_bakend.modules.incident.domain.model.numbering.TicketCode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.reference.ReportOrigin;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.AffectedElement;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.DuplicateKey;
@@ -21,7 +20,7 @@ import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.Ticket;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketRepository;
 
 /**
- * Crea un ticket en una sola transaccion (FR-010 a FR-019): idempotencia, elemento validado y aviso de duplicado; el
+ * Crea un ticket, o una incidencia sin ticket con el mismo flujo (feature 012), en una sola transaccion (FR-010 a FR-019): idempotencia, elemento validado y aviso de duplicado; el
  * resto (numero consecutivo, prioridad propuesta, T0, version de referencias, evento y auditoria) lo hace
  * {@link TicketOpening}. Si cualquier paso falla, el numero tomado vuelve: no hay huecos.
  */
@@ -66,7 +65,7 @@ public class TicketCreationService {
 		Ticket ticket = opening.open(new TicketOpening.Request(command.clientRequestId(), element,
 				command.incidentType(), command.reportOrigin(), command.reportOriginDetail(), command.description(),
 				command.priority(), command.priorityReason(), command.t0(), command.t0Reason(), duplicateKey, override,
-				null));
+				command.withTicket()));
 		return new TicketCreation(ticket.getId(), true);
 	}
 
@@ -84,7 +83,7 @@ public class TicketCreationService {
 	private Map<String, Object> openMatch(Ticket ticket) {
 		Map<String, Object> match = new HashMap<>();
 		match.put("id", ticket.getId().toString());
-		match.put("code", new TicketCode(ticket.getTicketNumber()).text());
+		match.put("code", ticket.reference());
 		match.put("incidentTypeLabel", IncidentLabels.type(ticket.getIncidentType()));
 		match.put("priority", ticket.getPriority().name());
 		match.put("createdAt", ticket.getCreatedAt() == null ? null : ticket.getCreatedAt().toString());

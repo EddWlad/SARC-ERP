@@ -50,7 +50,6 @@ class Feature012UptimeCoherenceTest extends UptimeReportSupport {
 		WeeklyOfficialFixture.capture(jdbc, JAC_1, first.plusWeeks(1), null);
 		WeeklyOfficialFixture.report(jdbc, JAC_1, first.plusWeeks(3), "90", true);
 		WeeklyOfficialFixture.capture(jdbc, JAC_1, first.plusWeeks(3), "80");
-		WeeklyOfficialFixture.enableRecognition(jdbc);
 		String equipment = Feature005Fixtures.JAC_STATION.toString();
 
 		String summary = mvc.perform(get("/api/v1/uptime/summary").cookie(manager).param("equipmentId", equipment)

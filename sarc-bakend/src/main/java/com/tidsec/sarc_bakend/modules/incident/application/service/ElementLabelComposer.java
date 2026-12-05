@@ -7,7 +7,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.tidsec.sarc_bakend.modules.incident.domain.IncidentLabels;
-import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.AffectedElement;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.Ticket;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.TicketConnector;
 import com.tidsec.sarc_bakend.shared.catalog.IncidentAsset;
@@ -30,21 +29,6 @@ final class ElementLabelComposer {
 			case EQUIPMENT -> equipment(ticket, assets);
 			case CHATBOT_SERVICE -> IncidentLabels.CHATBOT_SERVICE;
 			case SITE_ELEMENT -> siteElement(ticket, assets);
-		};
-	}
-
-	/**
-	 * La etiqueta de un elemento tal como estaba al registrar, con las posiciones de entonces: lo que muestra una
-	 * incidencia sin ticket, que conserva sus fotos {@code *_at_report} (FR-103).
-	 */
-	static String atReport(AffectedElement element, List<Integer> positions) {
-		return switch (element.elementClass()) {
-			case EQUIPMENT -> positions.isEmpty() ? element.equipmentLabelAtT0()
-					: element.equipmentLabelAtT0() + " / " + connectorsText(positions);
-			case CHATBOT_SERVICE -> IncidentLabels.CHATBOT_SERVICE;
-			case SITE_ELEMENT -> element.siteLabelAtT0() + " / "
-					+ (element.elementName() != null && !element.elementName().isBlank() ? element.elementName()
-							: IncidentLabels.siteElementKind(element.siteElementKind()));
 		};
 	}
 

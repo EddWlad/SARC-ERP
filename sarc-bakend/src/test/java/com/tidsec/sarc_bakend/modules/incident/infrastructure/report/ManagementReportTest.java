@@ -80,7 +80,7 @@ class ManagementReportTest {
 		return new ManagementData(CUT_OFF, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), null, null, null, null,
 				IncidentKpiCalculator.compute(facts, List.of(), ZONE), withEpisodes ? 0 : 0, List.of(), lines, List.of(),
 				List.of(), List.of(), withEpisodes ? "V1" : "", new ManagementData.Ticketless(0, 0, 0, java.util.Map.of(),
-						ManagementData.Ticketless.NOTE, List.of()));
+						ManagementData.Ticketless.NOTE));
 	}
 
 	private static String pdfText(byte[] bytes) throws Exception {
@@ -124,7 +124,7 @@ class ManagementReportTest {
 			List<String> names = new ArrayList<>();
 			book.forEach(sheet -> names.add(sheet.getSheetName()));
 			assertThat(names).containsExactly("Resumen", "Tickets", "Episodios", "Bitácora", "Comunicaciones", "Visitas",
-					"Sin ticket", "Metodología");
+					"Metodología");
 			var episodes = book.getSheet("Episodios");
 			var row = episodes.getRow(5);
 			assertThat(row.getCell(0).getStringCellValue()).isEqualTo("TICKET-9001");

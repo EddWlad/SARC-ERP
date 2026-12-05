@@ -26,9 +26,6 @@ public interface TicketRepository {
 	 */
 	List<Ticket> findCreatedUntil(java.time.Instant cutOff);
 
-	/** El ticket abierto desde esa incidencia sin ticket, si existe (FR-113). */
-	Optional<Ticket> findBySourceTicketlessId(UUID ticketlessId);
-
 	/** Tickets abiertos con la misma clave de duplicado (FR-016, research R4), del mas antiguo al mas reciente. */
 	List<Ticket> findOpenByDuplicateKey(String duplicateKey);
 }

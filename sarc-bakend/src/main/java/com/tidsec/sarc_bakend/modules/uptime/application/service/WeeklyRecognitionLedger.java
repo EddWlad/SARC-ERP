@@ -7,7 +7,6 @@ import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
-import com.tidsec.sarc_bakend.modules.uptime.application.port.WeeklyRecognitionGate;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.Measurement;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.MeasurementFact;
 import com.tidsec.sarc_bakend.modules.uptime.domain.model.measurement.MeasurementRevision;
@@ -21,24 +20,21 @@ import com.tidsec.sarc_bakend.shared.security.CurrentActor;
 import com.tidsec.sarc_bakend.shared.time.OperatingZone;
 
 /**
- * Libro diario del reconocimiento (feature 012, FR-121, research R9): cuando la presentacion oficial esta habilitada,
- * cada validacion, correccion, exclusion, restauracion o confirmacion de importacion de una lectura semanal agrega su
- * fila en la misma transaccion, con el criterio aplicado y sin crear una version nueva de la lectura. Antes de la
- * habilitacion no escribe nada. Cada fila evalua la lectura sola: los duplicados entre lecturas del mismo par los
- * decide la politica al clasificar el par y la ejecucion historica.
+ * Libro diario del reconocimiento (feature 012, FR-121, research R9): cada validacion, correccion, exclusion,
+ * restauracion o confirmacion de importacion de una lectura semanal agrega su fila en la misma transaccion, con el
+ * criterio aplicado y sin crear una version nueva de la lectura. Cada fila evalua la lectura sola: los duplicados entre
+ * lecturas del mismo par los decide la politica al clasificar el par y la ejecucion historica.
  */
 @Component
 class WeeklyRecognitionLedger {
 
-	private final WeeklyRecognitionGate gate;
 	private final WeeklyRecognitionLedgerRepository ledger;
 	private final CurrentActor actor;
 	private final Clock clock;
 	private final OperatingZone zone;
 
-	WeeklyRecognitionLedger(WeeklyRecognitionGate gate, WeeklyRecognitionLedgerRepository ledger, CurrentActor actor,
+	WeeklyRecognitionLedger(WeeklyRecognitionLedgerRepository ledger, CurrentActor actor,
 			Clock clock, OperatingZone zone) {
-		this.gate = gate;
 		this.ledger = ledger;
 		this.actor = actor;
 		this.clock = clock;
@@ -47,7 +43,7 @@ class WeeklyRecognitionLedger {
 
 	/** {@code revision} es la que se acaba de validar, corregir o importar; la vigente si la operacion no la cambia. */
 	void record(Measurement measurement, MeasurementRevision revision, RecognitionTrigger trigger) {
-		if (!isWeekly(measurement) || !gate.isEnabled()) {
+		if (!isWeekly(measurement)) {
 			return;
 		}
 		MeasurementFact fact = fact(measurement, revision);

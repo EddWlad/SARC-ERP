@@ -33,7 +33,6 @@ import com.tidsec.sarc_bakend.modules.identity.domain.model.Email;
 import com.tidsec.sarc_bakend.modules.identity.domain.model.Role;
 import com.tidsec.sarc_bakend.modules.identity.domain.model.UserAccount;
 import com.tidsec.sarc_bakend.modules.identity.domain.repository.UserRepository;
-import com.tidsec.sarc_bakend.modules.incident.support.TicketlessFixtures;
 import com.tidsec.sarc_bakend.shared.time.OperatingZone;
 import com.tidsec.sarc_bakend.support.Feature005Fixtures;
 import com.tidsec.sarc_bakend.support.Feature010Fixtures;
@@ -98,7 +97,7 @@ class Feature012PerformanceBench {
 		admin = login(ADMIN, Set.of(Role.ADMINISTRADOR));
 
 		measureRegistry();
-		measureOpenTicket();
+		measureAssignNumber();
 		measureWeeklyOfficial();
 
 		Files.write(Path.of("target/performance012.txt"), report, StandardCharsets.UTF_8);
@@ -109,38 +108,40 @@ class Feature012PerformanceBench {
 
 	private void measureRegistry() throws Exception {
 		long started = System.nanoTime();
-		seedTickets();
-		String template = JsonPath.read(send(analyst, "/api/v1/incidents/ticketless",
-				TicketlessFixtures.chatbotResolved(UUID.randomUUID()), 201), "$.id");
-		cloneTicketless(template, TICKETLESS - 1, "perf-registro");
-		analyze("inc_ticket", "inc_episode", "inc_milestone", "inc_ticketless_incident");
+		seedCases(TICKETS, 0, true, "Ticket de rendimiento");
+		seedCases(TICKETLESS, TICKETS, false, "Chatbot de rendimiento");
+		analyze("inc_ticket", "inc_episode", "inc_milestone");
 		report.add("## Registro unificado: %d tickets y %d sin ticket (siembra %d s)".formatted(
-				count("inc_ticket"), count("inc_ticketless_incident"), seconds(started)));
+				count("inc_ticket WHERE ticket_number IS NOT NULL"), count("inc_ticket WHERE ticket_number IS NULL"),
+				seconds(started)));
 		for (String query : List.of("", "&search=Chatbot", "&record=TICKETLESS", "&page=399")) {
 			probe("Registro" + (query.isEmpty() ? ", apertura" : " " + query), 1_000,
 					round -> get("/api/v1/incidents/registry?size=25" + query).cookie(analyst));
 		}
 	}
 
-	/** Tickets cerrados de la 010 por SQL, cada uno con su episodio y sus hitos T0 a T4. */
-	private void seedTickets() {
+	/**
+	 * Casos cerrados por SQL, cada uno con su episodio y sus hitos T0 a T4. Sin numero son incidencias sin ticket: el
+	 * mismo agregado, con el mismo flujo (correccion del 2026-12-05).
+	 */
+	private void seedCases(int copies, int offset, boolean numbered, String description) {
 		jdbc.execute("DROP TABLE IF EXISTS qa_perf012");
 		jdbc.execute("""
 				CREATE TABLE qa_perf012 AS
 				SELECT g AS n, gen_random_uuid() AS ticket_id, gen_random_uuid() AS episode_id,
 				       timestamptz '2026-01-05 08:00:00-05' + g * interval '83 minutes' AS t0
-				FROM generate_series(1, %d) g
-				""".formatted(TICKETS));
+				FROM generate_series(%d, %d) g
+				""".formatted(offset + 1, offset + copies));
 		jdbc.update("""
 				INSERT INTO inc_ticket (id, ticket_number, client_request_id, state, element_class, equipment_id,
 				    equipment_label_at_t0, network_at_t0, infrastructure_type_at_t0, incident_type, report_origin,
 				    description, priority, current_responsible_id, current_responsible_name, duplicate_key,
 				    last_activity_at, created_at, updated_at, version)
-				SELECT ticket_id, 100000 + n, gen_random_uuid(), 'CLOSED', 'EQUIPMENT', ?, 'Equipo de rendimiento', 'JAC',
-				    'CHARGING_STATION', 'DISCONNECTION', 'PLATFORM', 'Ticket de rendimiento ' || n, 'MEDIUM',
-				    gen_random_uuid(), 'Analista', 'PERF:' || n, t0, t0, t0, 0
+				SELECT ticket_id, CASE WHEN ? THEN 100000 + n END, gen_random_uuid(), 'CLOSED', 'EQUIPMENT', ?,
+				    'Equipo de rendimiento', 'JAC', 'CHARGING_STATION', 'DISCONNECTION', 'PLATFORM', ? || ' ' || n,
+				    'MEDIUM', gen_random_uuid(), 'Analista', 'PERF:' || n, t0, t0, t0, 0
 				FROM qa_perf012
-				""", Feature005Fixtures.JAC_STATION);
+				""", numbered, Feature005Fixtures.JAC_STATION, description);
 		UUID version = jdbc.queryForObject("SELECT id FROM inc_reference_version ORDER BY effective_from LIMIT 1",
 				UUID.class);
 		jdbc.update("""
@@ -160,38 +161,16 @@ class Feature012PerformanceBench {
 		jdbc.execute("DROP TABLE qa_perf012");
 	}
 
-	/** Copias de una incidencia sin ticket registrada por la API, con identidad, solicitud y aviso propios. */
-	private void cloneTicketless(String template, int copies, String tag) {
-		jdbc.update("""
-				INSERT INTO inc_ticketless_incident
-				SELECT (jsonb_populate_record(t, jsonb_build_object(
-				    'id', gen_random_uuid(), 'client_request_id', gen_random_uuid(),
-				    'description', t.description || ' ' || ? || '-' || g,
-				    'reported_at', t.reported_at - g * interval '47 minutes',
-				    'resolved_at', t.resolved_at - g * interval '47 minutes'))).*
-				FROM inc_ticketless_incident t CROSS JOIN generate_series(1, ?) g
-				WHERE t.id = ?::uuid
-				""", tag, copies, template);
-	}
+	// ---------------------------------------------------------------- Numero para una incidencia sin ticket
 
-	// ---------------------------------------------------------------- Apertura de ticket
-
-	private void measureOpenTicket() throws Exception {
-		String template = JsonPath.read(send(analyst, "/api/v1/incidents/ticketless",
-				TicketlessFixtures.chatbotResolved(UUID.randomUUID()), 201), "$.id");
-		cloneTicketless(template, ROUNDS, "perf-apertura");
+	private void measureAssignNumber() throws Exception {
 		List<UUID> candidates = jdbc.queryForList(
-				"SELECT id FROM inc_ticketless_incident WHERE id = ?::uuid OR description LIKE '%perf-apertura-%' ORDER BY id",
-				UUID.class, template);
-		long version = jdbc.queryForObject("SELECT version FROM inc_ticketless_incident WHERE id = ?::uuid", Long.class,
-				template);
-		report.add("## Apertura de ticket desde una incidencia sin ticket (%d candidatas)".formatted(candidates.size()));
-		// Todas son del chatbot: desde la segunda hay un ticket abierto del mismo elemento y la apertura lleva su motivo.
-		probe("Apertura de ticket", 500, round -> post("/api/v1/incidents/ticketless/" + candidates.get(round)
-				+ "/open-ticket").cookie(analyst).with(WebSessions.xsrf()).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"clientRequestId\":\"%s\",\"version\":%d,\"duplicateOverrideReason\":\"Prueba de rendimiento\"}"
-						.formatted(UUID.randomUUID(), version)),
-				201);
+				"SELECT id FROM inc_ticket WHERE ticket_number IS NULL ORDER BY created_at LIMIT ?", UUID.class,
+				ROUNDS + 1);
+		report.add("## Numero para una incidencia sin ticket (%d candidatas)".formatted(candidates.size()));
+		probe("Asignar numero", 500, round -> post("/api/v1/incidents/tickets/" + candidates.get(round)
+				+ "/assign-number").cookie(analyst).with(WebSessions.xsrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"version\":0}"));
 	}
 
 	// ---------------------------------------------------------------- Informe semanal oficial

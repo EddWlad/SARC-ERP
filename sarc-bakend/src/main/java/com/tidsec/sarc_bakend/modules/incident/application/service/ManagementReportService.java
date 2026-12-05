@@ -67,7 +67,6 @@ public class ManagementReportService {
 		details.put("rowsSha256", rowsSha256(data));
 		details.put("cutOff", data.cutOff().toString());
 		details.put("ticketlessCount", String.valueOf(data.ticketless().total()));
-		details.put("ticketlessSha256", ticketlessSha256(data));
 		UUID id = archive.archive(new ReportArchive.IssuedReportFile(KIND, scope(data), file, details,
 				publication(data)));
 		return new GeneratedReport(file, id, data.cutOff());
@@ -75,21 +74,9 @@ public class ManagementReportService {
 
 	/**
 	 * Huella de las filas de episodios: SHA-256 de un CSV canonico con codigo, episodio, estado, instantes y minutos, sin
-	 * nombres visibles ni textos, que pueden cambiar despues (FR-086).
+	 * nombres visibles ni textos, que pueden cambiar despues (FR-086). Las incidencias sin ticket ya son filas de
+	 * episodio.
 	 */
-	/**
-	 * Huella del bloque sin ticket (contracts/reports.md §1.4): va aparte de {@code rowsSha256}, asi que la huella de las
-	 * filas de un informe emitido antes de la feature 012 no cambia. Solo instantes, codigos y resultados.
-	 */
-	public static String ticketlessSha256(ManagementData data) {
-		StringBuilder csv = new StringBuilder("reportedAt,type,resolved,resolvedAt\n");
-		for (ManagementData.TicketlessLine line : data.ticketless().lines()) {
-			csv.append(String.join(",", line.reportedAt().toString(), line.incidentType(), String.valueOf(line.resolved()),
-					text(line.resolvedAt()))).append('\n');
-		}
-		return sha256(csv.toString());
-	}
-
 	public static String rowsSha256(ManagementData data) {
 		StringBuilder csv = new StringBuilder("code,ordinal,state,t0,t1,t2,t3,t4,m1,m2,m3,m4,m43\n");
 		for (ManagementData.EpisodeLine line : data.episodes()) {

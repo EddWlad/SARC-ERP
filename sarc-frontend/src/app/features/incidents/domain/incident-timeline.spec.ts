@@ -95,6 +95,19 @@ describe('eventSummary', () => {
     expect(eventSummary('MILESTONE_RECORDED', {})).toEqual(['Hito: —']);
   });
 
+  it('una incidencia sin ticket lo dice al crearse y, al asignarle numero, muestra el codigo y la referencia previa', () => {
+    expect(eventSummary('TICKET_CREATED', { withTicket: false })).toEqual([
+      'Registrada sin número de ticket',
+    ]);
+    expect(eventSummary('TICKET_CREATED', { withTicket: true })).toEqual([]);
+    expect(
+      eventSummary('TICKET_NUMBER_ASSIGNED', {
+        number: 9001,
+        previousReference: 'Sin ticket · 7807182C',
+      }),
+    ).toEqual(['Número: TICKET-9001', 'Antes: Sin ticket · 7807182C']);
+  });
+
   it('una comunicacion dice el tipo, el canal y, si es otro, cual', () => {
     expect(
       eventSummary('COMMUNICATION_RECORDED', { channel: 'KIA_ELECTROLINERAS', kind: 'INITIAL' }),

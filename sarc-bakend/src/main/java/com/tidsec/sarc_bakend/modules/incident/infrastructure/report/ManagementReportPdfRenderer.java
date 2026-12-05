@@ -141,15 +141,14 @@ class ManagementReportPdfRenderer implements ManagementReportRenderer {
 		return pdf.finish();
 	}
 
-	/** Bloque propio de las incidencias sin ticket, con su nota: no entra en los indicadores de tickets (FR-116). */
+	/** Cuantas de las incidencias del periodo no tienen ticket; ya estan en los indicadores (FR-116). */
 	private static void ticketless(CorporatePdf pdf, ManagementData.Ticketless block) {
 		section(pdf, "7. Incidencias sin ticket");
 		pdf.kpis(List.of(new Kpi(ManagementLabels.TICKETLESS_TOTAL, String.valueOf(block.total())),
-				new Kpi(ManagementLabels.TICKETLESS_RESOLVED, String.valueOf(block.resolved())),
-				new Kpi(ManagementLabels.TICKETLESS_NO_ACTION, String.valueOf(block.noActionRequired()))));
-		pdf.note(ManagementLabels.TICKETLESS_TOTAL + ": " + block.total() + " · " + ManagementLabels.TICKETLESS_RESOLVED
-				+ ": " + block.resolved() + " · " + ManagementLabels.TICKETLESS_NO_ACTION + ": "
-				+ block.noActionRequired());
+				new Kpi(ManagementLabels.TICKETLESS_OPEN, String.valueOf(block.open())),
+				new Kpi(ManagementLabels.TICKETLESS_CLOSED, String.valueOf(block.closed()))));
+		pdf.note(ManagementLabels.TICKETLESS_TOTAL + ": " + block.total() + " · " + ManagementLabels.TICKETLESS_OPEN
+				+ ": " + block.open() + " · " + ManagementLabels.TICKETLESS_CLOSED + ": " + block.closed());
 		if (!block.byType().isEmpty()) {
 			pdf.table(List.of("Tipo", "Incidencias sin ticket"), block.byType().entrySet().stream()
 					.map(entry -> List.of(ManagementLabels.key("type", entry.getKey()), String.valueOf(entry.getValue())))

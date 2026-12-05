@@ -58,3 +58,11 @@ Sin desplazamiento horizontal a 360 px en «Incidencias» (Registro, Tablero, Co
    - **Causa:** el fixture `WeeklyOfficialFixture.enableRecognition` inserta una ejecución `COMPLETED` sin hora de fin, sin conteo y sin huellas. El servicio real nunca deja una ejecución así: al terminar completa los tres datos, como verifican `WeeklyRecognitionApiTest` y `rendimiento.md`.
    - **Efecto:** solo aparece en el sandbox; no es un defecto del producto.
    - **Mejora posible:** que el sandbox aplique el reconocimiento por la API en lugar de insertarlo.
+
+## Corrección del 2026-12-05
+
+Tras este recorrido el responsable corrigió dos puntos (CC-PRD-012, decisiones 11 y 12):
+
+- **A3, A4, A6 y A9 quedan sustituidos.** «Sin ticket» usa el mismo formulario que un ticket y abre el mismo detalle, con T0 a T4; ya no hay resultado, hora del aviso aparte ni «Abrir ticket» con «Gestión previa». El número se asigna después con «Asignar ticket». Lo cubren `TicketlessFlowApiTest`, `IncidentRegistryApiTest` y las pruebas de `ticket-create-dialog`, `ticket-detail-facade` y `tickets-page`.
+- **B5 y la observación 1.** El bloque «Informe semanal oficial» ya no depende de una ejecución `COMPLETED` del reconocimiento; el fixture `enableRecognition` se retiró.
+

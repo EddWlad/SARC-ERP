@@ -43,7 +43,6 @@ import com.tidsec.sarc_bakend.modules.identity.domain.model.Email;
 import com.tidsec.sarc_bakend.modules.identity.domain.model.Role;
 import com.tidsec.sarc_bakend.modules.identity.domain.model.UserAccount;
 import com.tidsec.sarc_bakend.modules.identity.domain.repository.UserRepository;
-import com.tidsec.sarc_bakend.modules.incident.support.TicketlessFixtures;
 import com.tidsec.sarc_bakend.shared.storage.FileStorage;
 import com.tidsec.sarc_bakend.shared.time.OperatingZone;
 import com.tidsec.sarc_bakend.support.Feature004Fixtures;
@@ -54,16 +53,15 @@ import com.tidsec.sarc_bakend.support.WebSessions;
 import com.tidsec.sarc_bakend.support.WeeklyOfficialFixture;
 
 import jakarta.servlet.http.Cookie;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Regresion de la Feature 012 (SC-114, FR-167): Consumo, Inventario, Intermitencias, Uptime (semana exacta y ventanas
  * de captura), las cifras de incidencias de la 010, los informes y los usuarios dan lo mismo antes y despues de
- * registrar incidencias sin ticket, abrir un ticket desde una de ellas, reconocer el historico semanal y emitir
- * informes. Lo unico que puede cambiar es lo que agrega la 012: el bloque {@code weeklyOfficial} del tablero de uptime,
- * las tablas {@code inc_ticketless_*}, el ticket nuevo (con su aviso fuera del rango comparado) y el archivo de informes.
+ * registrar incidencias sin ticket, darle numero a una de ellas, reconocer el historico semanal y emitir informes. Lo
+ * unico que puede cambiar es lo que agrega la 012: los casos nuevos (con su aviso fuera del rango comparado), el libro
+ * del reconocimiento y el archivo de informes. Desde el 2026-12-05 el reconocimiento ya no cambia ninguna cifra: una
+ * lectura semanal validada es oficial al validarse.
  */
 @SpringBootTest(properties = { "sarc.security.bcrypt-strength=4", "spring.docker.compose.enabled=false" })
 @AutoConfigureMockMvc
@@ -112,14 +110,14 @@ class Feature012RegressionBaseline {
 			lines.add("## " + role + " energy XLSX");
 			lines.addAll(excel(fetch(role, "/api/v1/energy/report?format=XLSX&" + RANGE)));
 			lines.add("## " + role + " uptime summary default");
-			lines.add(withoutWeeklyBlocks(fetch(role, "/api/v1/uptime/summary")));
+			lines.add(text(fetch(role, "/api/v1/uptime/summary")));
 			// Captura de 7 dias con semana de referencia, semana calendario exacta y ventanas de captura.
 			for (String query : List.of(
 					"periodType=ROLLING_7D&referenceWeek=" + week.minusWeeks(1) + "&temporalSection=REFERENCE_WEEK",
 					"periodType=EXACT_WEEK&from=" + week.minusWeeks(2) + "&to=" + week.minusWeeks(1),
 					"periodKind=PROVISIONAL&periodType=ROLLING_7D&temporalSection=KNOWN_RANGE")) {
 				lines.add("## " + role + " uptime summary " + query);
-				lines.add(withoutWeeklyBlocks(fetch(role, "/api/v1/uptime/summary?" + query)));
+				lines.add(text(fetch(role, "/api/v1/uptime/summary?" + query)));
 				lines.add("## " + role + " uptime connectors " + query);
 				lines.add(text(fetch(role, "/api/v1/uptime/results/connectors?" + query)));
 			}
@@ -163,26 +161,6 @@ class Feature012RegressionBaseline {
 	private static String text(byte[] body) {
 		return new String(body, StandardCharsets.UTF_8).replaceAll(
 				"\"(cutOff|generatedAt|createdAt|updatedAt|lastLoginAt|calculatedAt)\":\"[^\"]*\"", "\"$1\":\"-\"");
-	}
-
-	/**
-	 * Lo que el reconocimiento cambia por diseño (research R15): el bloque «Informe semanal oficial» y los bloques de la
-	 * vista provisional (cifra, cobertura y composicion), que dejan de contar las capturas ya reconocidas como oficiales.
-	 * Se compara el resto del tablero; el cambio de la vista provisional se comprueba aparte.
-	 */
-	private String withoutWeeklyBlocks(byte[] body) throws Exception {
-		JsonNode tree = json.readTree(body);
-		if (tree instanceof ObjectNode object) {
-			boolean provisionalView = "PROVISIONAL".equals(object.path("resolvedPeriod").path("kind").asString(""));
-			List<String> drop = new ArrayList<>(List.of("weeklyOfficial"));
-			for (var property : object.properties()) {
-				if (property.getKey().startsWith("provisional") || provisionalView && property.getKey().equals("coverage")) {
-					drop.add(property.getKey());
-				}
-			}
-			drop.forEach(object::remove);
-		}
-		return text(json.writeValueAsBytes(tree));
 	}
 
 	private int provisionalConnectors() throws Exception {
@@ -245,16 +223,18 @@ class Feature012RegressionBaseline {
 		WeeklyOfficialFixture.capture(jdbc, second, week.plusWeeks(1), "80");
 	}
 
-	/** Lo que agrega la 012: incidencias sin ticket, un ticket abierto desde una de ellas, reconocimiento e informes. */
+	/** Lo que agrega la 012: incidencias sin ticket con sus hitos, un numero asignado, reconocimiento e informes. */
 	private void addFeature012Data() throws Exception {
-		send(ANALYST, "/api/v1/incidents/ticketless", TicketlessFixtures.chatbotResolved(UUID.randomUUID()), 201);
-		String second = send(ANALYST, "/api/v1/incidents/ticketless",
-				TicketlessFixtures.chatbotResolved(UUID.randomUUID()).replace("Chatbot sin respuesta unos minutos",
-						"Chatbot lento al responder"), 201);
-		String id = JsonPath.read(second, "$.id");
-		long version = jdbc.queryForObject("SELECT version FROM inc_ticketless_incident WHERE id = ?::uuid", Long.class, id);
-		send(ANALYST, "/api/v1/incidents/ticketless/" + id + "/open-ticket",
-				"{\"clientRequestId\":\"%s\",\"version\":%d}".formatted(UUID.randomUUID(), version), 201);
+		send(ANALYST, "/api/v1/incidents/tickets", ("{\"clientRequestId\":\"%s\",\"elementClass\":\"CHATBOT_SERVICE\","
+				+ "\"incidentType\":\"CHATBOT_SERVICE_FAILURE\",\"description\":\"Chatbot sin respuesta unos minutos\","
+				+ "\"withTicket\":false}").formatted(UUID.randomUUID()), 201);
+		String second = send(ANALYST, "/api/v1/incidents/tickets", ("{\"clientRequestId\":\"%s\",\"elementClass\":\"EQUIPMENT\","
+				+ "\"equipmentId\":\"%s\",\"connectorIds\":[],\"incidentType\":\"CONNECTOR_STUCK\","
+				+ "\"description\":\"Reinicio remoto desde la app\",\"withTicket\":false}").formatted(UUID.randomUUID(),
+						Feature008Fixtures.BLOCKED), 201);
+		String id = JsonPath.read(second, "$.summary.id");
+		long version = jdbc.queryForObject("SELECT version FROM inc_ticket WHERE id = ?::uuid", Long.class, id);
+		send(ANALYST, "/api/v1/incidents/tickets/" + id + "/assign-number", "{\"version\":%d}".formatted(version), 200);
 		send(ADMIN, "/api/v1/uptime/weekly-official/recognition", null, 202);
 		for (String role : List.of(MANAGER, ANALYST)) {
 			fetch(role, "/api/v1/incidents/registry?size=50");
@@ -298,14 +278,14 @@ class Feature012RegressionBaseline {
 
 		assertThat(before).as("el snapshot no puede estar vacio").hasSizeGreaterThan(40);
 		assertThat(after).as(() -> differences(before, after)).isEqualTo(before);
-		// La captura reconocida sale del bloque provisional; la del par duplicado sigue alli mientras se revisa.
-		assertThat(provisionalBefore).isEqualTo(2);
+		// La captura validada ya es oficial y no esta en la vista provisional; la del par duplicado sigue alli mientras
+		// se revisa. El reconocimiento no cambia eso.
+		assertThat(provisionalBefore).isEqualTo(1);
 		assertThat(provisionalConnectors()).isEqualTo(1);
 		// Lo agregado por la 012 si existe, y las lecturas siguen intactas tras el reconocimiento.
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM inc_ticketless_incident", Integer.class)).isEqualTo(2);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM inc_ticketless_incident WHERE status = 'CONVERTED'",
-				Integer.class)).isEqualTo(1);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM inc_ticket", Integer.class)).isEqualTo(3);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM inc_ticket", Integer.class)).isEqualTo(4);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM inc_ticket WHERE ticket_number IS NULL", Integer.class))
+				.isEqualTo(1);
 		assertThat(jdbc.queryForObject("SELECT status FROM upt_weekly_recognition_run", String.class))
 				.isEqualTo("COMPLETED");
 		assertThat(measurementsChecksum()).isEqualTo(measurementsBefore);

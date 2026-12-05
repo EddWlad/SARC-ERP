@@ -135,23 +135,13 @@ export class RegistryFacade {
     };
   }
 
-  /** Cambia entre todas, con ticket y sin ticket; vuelve a la primera pagina. */
+  /**
+   * Cambia entre todas, con ticket y sin ticket; vuelve a la primera pagina. Los filtros se conservan: con o sin ticket
+   * el caso sigue el mismo flujo y tiene los mismos datos.
+   */
   showRecord(record: RegistryRecord): void {
     if (this.record() === record) return;
     this.record.set(record);
-    // Un filtro que la nueva vista no ofrece no se puede ver ni cambiar: se quita para no dejar la lista vacia.
-    const ticketStates = ['OPEN', 'CLOSED'];
-    if (
-      this.state() !== '' &&
-      record !== 'ALL' &&
-      ticketStates.includes(this.state()) !== (record === 'TICKET')
-    ) {
-      this.state.set('');
-    }
-    if (record === 'TICKETLESS') {
-      this.priority.set('');
-      this.condition.set('');
-    }
     this.page.set(0);
     void this.load();
   }

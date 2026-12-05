@@ -42,9 +42,9 @@ function withoutTicket(id: string, overrides: Partial<RegistryItem> = {}): Regis
     kind: 'TICKETLESS',
     id,
     code: null,
-    numberLabel: 'Sin ticket',
-    state: 'TICKETLESS_RESOLVED',
-    stateLabel: 'Sin ticket · Resuelta',
+    numberLabel: 'Sin ticket · INC1',
+    state: 'CLOSED',
+    stateLabel: 'Cerrado',
     elementClass: 'EQUIPMENT',
     elementLabel: 'ESTACIÓN 1 / Conector 2',
     network: 'KIA',
@@ -152,26 +152,22 @@ describe('TicketsPage', () => {
       page([
         ticket('TICKET-9001'),
         withoutTicket('inc-1'),
-        withoutTicket('inc-2', {
-          state: 'TICKETLESS_NO_ACTION',
-          stateLabel: 'Sin ticket · Sin acción requerida',
-        }),
+        withoutTicket('inc-2', { state: 'OPEN', stateLabel: 'Abierto', priority: 'MEDIUM' }),
       ]),
     );
 
     const content = text(fixture);
     expect(content).toContain('TICKET-9001');
-    expect(content).toContain('Sin ticket · Resuelta');
-    expect(content).toContain('Sin ticket · Sin acción requerida');
     const rows = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('tr[mat-row]'),
     ) as HTMLElement[];
-    expect(rows[1].querySelector('td')?.textContent?.trim()).toBe('Sin ticket');
-    // Una incidencia sin ticket no tiene prioridad ni responsable.
-    expect(rows[1].textContent).toContain('—');
+    expect(rows[1].querySelector('td')?.textContent?.trim()).toBe('Sin ticket · INC1');
+    // Con o sin ticket, el estado es abierto o cerrado y la prioridad es la del caso.
+    expect(rows[1].textContent).toContain('Cerrado');
+    expect(rows[2].textContent).toContain('Abierto');
   });
 
-  it('el enlace de cada fila va al detalle que le corresponde', async () => {
+  it('con o sin ticket, el enlace de cada fila va al mismo detalle', async () => {
     const fixture = setup(true);
     await load(fixture, page([ticket('TICKET-9001'), withoutTicket('inc-1')]));
 
@@ -179,7 +175,7 @@ describe('TicketsPage', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('tr[mat-row] td:first-child a'),
     ) as HTMLAnchorElement[];
     expect(links[0].getAttribute('href')).toContain('tickets/id-TICKET-9001');
-    expect(links[1].getAttribute('href')).toContain('sin-ticket/inc-1');
+    expect(links[1].getAttribute('href')).toContain('tickets/inc-1');
   });
 
   it('«Todas / Con ticket / Sin ticket» arranca en «Todas» y cambia el caso consultado', async () => {
@@ -201,37 +197,16 @@ describe('TicketsPage', () => {
     request.flush(page([withoutTicket('inc-1')]));
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(text(fixture)).toContain('Sin ticket · Resuelta');
+    expect(text(fixture)).toContain('Sin ticket · INC1');
   });
 
-  it('prioridad y condicion avisan que son solo de tickets', async () => {
-    const fixture = setup(true);
-    await load(fixture, page([]));
-
-    const hints = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('mat-hint'),
-    ).map((hint) => hint.textContent?.trim());
-    expect(hints.filter((hint) => hint === 'Solo tickets').length).toBe(2);
-  });
-
-  it('muestra el aviso del servidor cuando un filtro deja fuera las incidencias sin ticket', async () => {
-    const fixture = setup(true);
-    await load(
-      fixture,
-      page([], { notice: 'Las incidencias sin ticket no tienen prioridad ni responsable' }),
-    );
-    expect(text(fixture)).toContain(
-      'Las incidencias sin ticket no tienen prioridad ni responsable',
-    );
-  });
-
-  it('una incidencia sin ticket no tiene menu de acciones: el mensaje es del ticket', async () => {
+  it('una incidencia sin ticket tiene el mismo menu de acciones que un ticket', async () => {
     const fixture = setup(true);
     await load(fixture, page([withoutTicket('inc-1')]));
 
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('button[aria-label^="Acciones de"]'),
-    ).toBeNull();
+    ).not.toBeNull();
   });
 
   it('un codigo anterior al numero inicial avisa que es de la secuencia anterior', async () => {

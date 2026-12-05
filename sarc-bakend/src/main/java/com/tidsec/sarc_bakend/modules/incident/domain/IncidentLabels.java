@@ -39,18 +39,6 @@ public final class IncidentLabels {
 		};
 	}
 
-	/** Estado visible de una incidencia sin ticket: combina su estado y su resultado (FR-109). */
-	public static String ticketlessState(
-			com.tidsec.sarc_bakend.modules.incident.domain.model.ticketless.TicketlessStatus status,
-			com.tidsec.sarc_bakend.modules.incident.domain.model.ticketless.TicketlessOutcome outcome) {
-		return switch (status) {
-			case ANNULLED -> "Anulada";
-			case CONVERTED -> "Convertida en ticket";
-			case RECORDED -> outcome == com.tidsec.sarc_bakend.modules.incident.domain.model.ticketless.TicketlessOutcome.RESOLVED
-					? "Sin ticket · Resuelta" : "Sin ticket · Sin acción requerida";
-		};
-	}
-
 	public static String type(IncidentType type) {
 		return switch (type) {
 			case WAIT_FOR_CONNECTION -> "Espera de conexión";

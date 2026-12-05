@@ -37,12 +37,6 @@ class WeeklyOfficialSummaryApiTest extends UptimeApiSupport {
 		jdbc.update("DELETE FROM upt_weekly_recognition_run");
 	}
 
-	private void enableRecognition() {
-		jdbc.update("""
-				INSERT INTO upt_weekly_recognition_run (id, policy_version, request_key, status, created_at, updated_at)
-				VALUES (gen_random_uuid(), '012-WEEKLY-1', 'clave-qa', 'COMPLETED', now(), now())
-				""");
-	}
 
 	private LocalDate lastClosedMonday() {
 		LocalDate today = LocalDate.now(clock.withZone(zone.zone()));
@@ -94,11 +88,14 @@ class WeeklyOfficialSummaryApiTest extends UptimeApiSupport {
 	}
 
 	@Test
-	void withoutACompletedRunThereIsNoOfficialBlockAndTheViewIsTheOneOf006() throws Exception {
-		report(JAC_1, lastClosedMonday().minusWeeks(1), "97.68", true);
+	void aValidatedWeeklyReadingIsOfficialWithoutRunningTheHistoricalRecognition() throws Exception {
+		// Decision del responsable (2026-12-05): todo lo que se captura y valida es oficial al momento.
+		LocalDate week = lastClosedMonday().minusWeeks(1);
+		report(JAC_1, week, "97.68", true);
 
-		summary("").andExpect(jsonPath("$.weeklyOfficial").doesNotExist())
-				.andExpect(jsonPath("$.selection").exists());
+		summary("&periodKind=OFFICIAL&from=" + week + "&to=" + week.plusWeeks(1))
+				.andExpect(jsonPath("$.weeklyOfficial.kpi.pairs").value(1))
+				.andExpect(jsonPath("$.weeklyOfficial.weeks[0].value").value("97.68"));
 	}
 
 	@Test
@@ -108,7 +105,6 @@ class WeeklyOfficialSummaryApiTest extends UptimeApiSupport {
 		report(JAC_2, first, "90", true);
 		report(JAC_1, first.plusWeeks(1), "50", true);
 		report(JAC_2, first.plusWeeks(1), "0", true);
-		enableRecognition();
 
 		// Cuatro semanas: la ultima sin lecturas. Pares: 100, 90, 50 y 0 = 60,00; esperados: 3 conectores x 4 semanas.
 		summary("&periodKind=OFFICIAL&from=" + first + "&to=" + first.plusWeeks(4))
@@ -135,7 +131,6 @@ class WeeklyOfficialSummaryApiTest extends UptimeApiSupport {
 		report(JAC_1, first, "100", true);
 		report(JAC_2, first, "90", true);
 		report(JAC_1, first.plusWeeks(1), "50", true);
-		enableRecognition();
 
 		summary("&periodKind=OFFICIAL&from=" + first + "&to=" + first.plusWeeks(2))
 				.andExpect(jsonPath("$.weeklyOfficial.kpi.value").value("80.00"))
@@ -146,7 +141,6 @@ class WeeklyOfficialSummaryApiTest extends UptimeApiSupport {
 	void aFullWeekOfflineIsAMeasuredZeroNotAMissingWeek() throws Exception {
 		LocalDate week = lastClosedMonday().minusWeeks(1);
 		report(JAC_1, week, "0", true);
-		enableRecognition();
 
 		summary("&periodType=ROLLING_7D&periodKind=PROVISIONAL&referenceWeek=" + week)
 				.andExpect(jsonPath("$.weeklyOfficial.weeks[0].value").value("0.00"))
@@ -158,7 +152,6 @@ class WeeklyOfficialSummaryApiTest extends UptimeApiSupport {
 	void aCaptureWithARealWindowShowsItsWindowAndItsRoute() throws Exception {
 		LocalDate week = lastClosedMonday().minusWeeks(2);
 		capture(JAC_1, week, "91.5");
-		enableRecognition();
 
 		summary("").andExpect(jsonPath("$.weeklyOfficial.connectors[0].route").value("CAPTURE"))
 				.andExpect(jsonPath("$.weeklyOfficial.connectors[0].realStart").exists())
@@ -170,7 +163,6 @@ class WeeklyOfficialSummaryApiTest extends UptimeApiSupport {
 		LocalDate week = lastClosedMonday().minusWeeks(2);
 		report(JAC_1, week, "97.68", true);
 		report(JAC_2, week, "90", false);
-		enableRecognition();
 
 		summary("").andExpect(jsonPath("$.weeklyOfficial.weeks.length()").value(1))
 				.andExpect(jsonPath("$.weeklyOfficial.weeks[0].weekStart").value(week.toString()))
@@ -190,7 +182,6 @@ class WeeklyOfficialSummaryApiTest extends UptimeApiSupport {
 		report(JAC_1, week, "97.68", true);
 		capture(JAC_1, week, "90");
 		report(JAC_2, week, "80", true);
-		enableRecognition();
 
 		// Los tres roles de consulta ven el numero de casos en revision.
 		summary("&periodKind=OFFICIAL&from=" + week + "&to=" + week.plusWeeks(1))
@@ -204,7 +195,6 @@ class WeeklyOfficialSummaryApiTest extends UptimeApiSupport {
 	void theOfficialWeeksWithoutARangeRunFromTheFirstOfficialReportToTheLastClosedWeek() throws Exception {
 		LocalDate first = lastClosedMonday().minusWeeks(3);
 		report(JAC_1, first, "99", true);
-		enableRecognition();
 
 		summary("&periodKind=OFFICIAL").andExpect(jsonPath("$.weeklyOfficial.fromWeek").value(first.toString()))
 				.andExpect(jsonPath("$.weeklyOfficial.toWeek").value(lastClosedMonday().toString()))
@@ -220,7 +210,6 @@ class WeeklyOfficialSummaryApiTest extends UptimeApiSupport {
 		report(JAC_1, older, "99", true);
 		report(JAC_1, newer, "95", true);
 		report(JAC_1, lastClosedMonday(), "80", false);
-		enableRecognition();
 
 		summary("").andExpect(jsonPath("$.weeklyOfficial.fromWeek").value(newer.toString()))
 				.andExpect(jsonPath("$.weeklyOfficial.toWeek").value(newer.toString()))
@@ -230,7 +219,6 @@ class WeeklyOfficialSummaryApiTest extends UptimeApiSupport {
 	@Test
 	void everyRoleThatReadsTheDashboardGetsTheBlock() throws Exception {
 		report(JAC_1, lastClosedMonday().minusWeeks(1), "97.68", true);
-		enableRecognition();
 
 		mvc.perform(get(SUMMARY + "?equipmentId=" + Feature005Fixtures.JAC_STATION).cookie(analyst))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.weeklyOfficial.kpi.value").value("97.68"));

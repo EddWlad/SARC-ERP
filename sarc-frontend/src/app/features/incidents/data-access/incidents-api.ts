@@ -4,13 +4,12 @@ import { inject, Service } from '@angular/core';
 import { MessageOptions } from '../domain/incident-message';
 import {
   AddRelationRequest,
+  AssignNumberRequest,
   AnnulRequest,
-  AnnulTicketlessRequest,
   ConfigureNumberingRequest,
   CloseRequest,
   CommunicationRequest,
   CorrectDataRequest,
-  CorrectTicketlessRequest,
   CreateTicketRequest,
   EligibleResponsibleResponse,
   EventRequest,
@@ -22,15 +21,12 @@ import {
   MilestoneRequest,
   NumberingResponse,
   OpenMatchResponse,
-  OpenTicketFromTicketlessRequest,
   PriorityRequest,
-  RegisterTicketlessRequest,
   RegistryPageResponse,
   ReopenRequest,
   ReclassifyRequest,
   ResponsibleRequest,
   TicketDetailResponse,
-  TicketlessDetailResponse,
   TicketPageResponse,
   VisitRequest,
   VisitStageRequest,
@@ -138,14 +134,6 @@ export class IncidentsApi {
     });
   }
 
-  /** Abre el ticket de una incidencia sin ticket: 201 si es nuevo, 200 si el envío se repitió (FR-111, FR-113). */
-  openTicketFromTicketless(id: string, body: OpenTicketFromTicketlessRequest) {
-    return this.http.post<TicketDetailResponse>(
-      `${this.baseUrl}/ticketless/${id}/open-ticket`,
-      body,
-    );
-  }
-
   /** «Control de tickets» en PDF o Excel, con las mismas filas que el listado del mismo periodo (FR-077). */
   downloadControlReport(format: ReportFormat, query: ControlReportQuery) {
     return this.http.get(`${this.baseUrl}/reports/control`, {
@@ -177,37 +165,6 @@ export class IncidentsApi {
 
   createTicket(body: CreateTicketRequest) {
     return this.http.post<TicketDetailResponse>(`${this.baseUrl}/tickets`, body);
-  }
-
-  /** Registra una incidencia sin ticket: 201 si es nueva, 200 si el envío se repitió. No consume número. */
-  registerTicketless(body: RegisterTicketlessRequest) {
-    return this.http.post<TicketlessDetailResponse>(`${this.baseUrl}/ticketless`, body);
-  }
-
-  ticketlessDetail(id: string) {
-    return this.http.get<TicketlessDetailResponse>(`${this.baseUrl}/ticketless/${id}`);
-  }
-
-  correctTicketless(id: string, body: CorrectTicketlessRequest) {
-    return this.http.post<TicketlessDetailResponse>(
-      `${this.baseUrl}/ticketless/${id}/corrections`,
-      body,
-    );
-  }
-
-  annulTicketless(id: string, body: AnnulTicketlessRequest) {
-    return this.http.post<TicketlessDetailResponse>(`${this.baseUrl}/ticketless/${id}/annul`, body);
-  }
-
-  /** Carga una evidencia (imagen o PDF) en una incidencia sin ticket. */
-  uploadTicketlessEvidence(id: string, file: File, description?: string) {
-    const body = new FormData();
-    body.append('file', file, file.name);
-    if (description) body.append('description', description);
-    return this.http.post<TicketlessDetailResponse>(
-      `${this.baseUrl}/ticketless/${id}/evidence`,
-      body,
-    );
   }
 
   /** Tickets abiertos del mismo elemento, para avisar antes de crear otro. Solo editores. */
@@ -292,6 +249,14 @@ export class IncidentsApi {
   }
 
   /** Reabre el ticket con un episodio nuevo (FR-049). */
+  /** Da el siguiente número a una incidencia sin ticket; conserva su flujo y su cronología. */
+  assignTicketNumber(id: string, body: AssignNumberRequest) {
+    return this.http.post<TicketDetailResponse>(
+      `${this.baseUrl}/tickets/${id}/assign-number`,
+      body,
+    );
+  }
+
   reopenTicket(id: string, body: ReopenRequest) {
     return this.http.post<TicketDetailResponse>(`${this.baseUrl}/tickets/${id}/reopen`, body);
   }

@@ -95,12 +95,6 @@ export type MilestoneRequest = {
     orderWarningAck?: boolean | null;
 };
 
-export type SourceTicketless = {
-    id: string;
-    registeredAt: string;
-    registeredBy?: string | null;
-};
-
 export type TicketClosure = {
     result: 'RECOVERED' | 'NO_FAULT_CONFIRMED' | 'DUPLICATE' | 'REGISTERED_IN_ERROR';
     duplicateOfTicketId?: string | null;
@@ -157,7 +151,6 @@ export type TicketDetailResponse = {
     evidence: Array<TicketEvidenceResponse>;
     communications: Array<TicketCommunicationResponse>;
     allowedActions: Array<string>;
-    sourceTicketless?: SourceTicketless;
 };
 
 export type TicketDuration = {
@@ -186,7 +179,7 @@ export type TicketEquipment = {
 
 export type TicketEventResponse = {
     id: string;
-    type: 'TICKET_CREATED' | 'VALIDATION' | 'CORRECTIVE_ACTION' | 'ESCALATED' | 'OBSERVATION' | 'DATA_CORRECTED' | 'PRIORITY_CHANGED' | 'RESPONSIBLE_ASSIGNED' | 'SHIFT_HANDOVER' | 'RECLASSIFIED' | 'VISIT_STAGE' | 'COMMUNICATION_RECORDED' | 'EVIDENCE_ADDED' | 'MILESTONE_RECORDED' | 'MILESTONE_CORRECTED' | 'TICKET_CLOSED' | 'TICKET_REOPENED' | 'RELATION_ADDED' | 'PRIOR_HANDLING';
+    type: 'TICKET_CREATED' | 'VALIDATION' | 'CORRECTIVE_ACTION' | 'ESCALATED' | 'OBSERVATION' | 'DATA_CORRECTED' | 'PRIORITY_CHANGED' | 'RESPONSIBLE_ASSIGNED' | 'SHIFT_HANDOVER' | 'RECLASSIFIED' | 'VISIT_STAGE' | 'COMMUNICATION_RECORDED' | 'EVIDENCE_ADDED' | 'MILESTONE_RECORDED' | 'MILESTONE_CORRECTED' | 'TICKET_CLOSED' | 'TICKET_REOPENED' | 'RELATION_ADDED' | 'PRIOR_HANDLING' | 'TICKET_NUMBER_ASSIGNED';
     occurredAt: string;
     recordedAt: string;
     recordedBy?: string | null;
@@ -278,6 +271,7 @@ export type TicketSummaryResponse = {
     episodeCount: number;
     version: number;
     stateAtPeriodEnd?: 'OPEN' | 'CLOSED';
+    withTicket: boolean;
 };
 
 export type TicketVisitResponse = {
@@ -1061,6 +1055,7 @@ export type CreateTicketRequest = {
     t0?: string | null;
     t0Reason?: string | null;
     duplicateOverrideReason?: string | null;
+    withTicket?: boolean | null;
 };
 
 export type SiteElementRequest = {
@@ -1140,7 +1135,7 @@ export type EvidenceMeta = {
 
 export type EventRequest = {
     version: number;
-    type: 'TICKET_CREATED' | 'VALIDATION' | 'CORRECTIVE_ACTION' | 'ESCALATED' | 'OBSERVATION' | 'DATA_CORRECTED' | 'PRIORITY_CHANGED' | 'RESPONSIBLE_ASSIGNED' | 'SHIFT_HANDOVER' | 'RECLASSIFIED' | 'VISIT_STAGE' | 'COMMUNICATION_RECORDED' | 'EVIDENCE_ADDED' | 'MILESTONE_RECORDED' | 'MILESTONE_CORRECTED' | 'TICKET_CLOSED' | 'TICKET_REOPENED' | 'RELATION_ADDED' | 'PRIOR_HANDLING';
+    type: 'TICKET_CREATED' | 'VALIDATION' | 'CORRECTIVE_ACTION' | 'ESCALATED' | 'OBSERVATION' | 'DATA_CORRECTED' | 'PRIORITY_CHANGED' | 'RESPONSIBLE_ASSIGNED' | 'SHIFT_HANDOVER' | 'RECLASSIFIED' | 'VISIT_STAGE' | 'COMMUNICATION_RECORDED' | 'EVIDENCE_ADDED' | 'MILESTONE_RECORDED' | 'MILESTONE_CORRECTED' | 'TICKET_CLOSED' | 'TICKET_REOPENED' | 'RELATION_ADDED' | 'PRIOR_HANDLING' | 'TICKET_NUMBER_ASSIGNED';
     occurredAt?: string | null;
     text: string;
     targetKind?: 'TECHNICAL' | 'SUPERVISION' | 'PLATFORM_SUPPORT' | 'OTHER';
@@ -1183,127 +1178,8 @@ export type CloseRequest = {
     deviationJustification?: string | null;
 };
 
-export type RegisterTicketlessRequest = {
-    clientRequestId: string;
-    elementClass: 'EQUIPMENT' | 'CHATBOT_SERVICE' | 'SITE_ELEMENT';
-    equipmentId?: string | null;
-    connectorIds?: Array<string> | null;
-    chatbotScope?: 'TOTAL' | 'PARTIAL';
-    siteElement?: SiteElementRequest;
-    incidentType: 'WAIT_FOR_CONNECTION' | 'DISCONNECTION' | 'CONNECTOR_FAILURE' | 'EMERGENCY_STOP' | 'CONNECTOR_STUCK' | 'CANNOT_STOP_CHARGING' | 'KIA_PERSISTENT_OUTAGE' | 'INTERMITTENCY' | 'INSTALLATION_OR_CONNECTIVITY' | 'CHATBOT_SERVICE_FAILURE' | 'SITE_ELEMENT_FAILURE' | 'UNCATALOGED';
-    description: string;
-    reportOrigin?: 'PLATFORM' | 'CHATBOT' | 'SITE_STAFF' | 'CUSTOMER' | 'PROVIDER' | 'OTHER';
-    reportOriginDetail?: string | null;
-    reportedAt: string;
-    outcome: 'RESOLVED' | 'NO_ACTION_REQUIRED';
-    actionTaken?: string | null;
-    resolutionConfirmation?: string | null;
-    resolvedAt?: string | null;
-    noActionReason?: string | null;
-    openTicketOverrideReason?: string | null;
-};
-
-export type Annulment = {
-    annulledAt: string;
-    annulledBy?: string | null;
-    reason: string;
-};
-
-export type ConvertedTicket = {
-    id: string;
-    code: string;
-    openedAt: string;
-    openedBy?: string | null;
-};
-
-export type Element = {
-    elementClass: 'EQUIPMENT' | 'CHATBOT_SERVICE' | 'SITE_ELEMENT';
-    label: string;
-    network?: string | null;
-    connectors: Array<number>;
-};
-
-export type Evidence = {
-    id: string;
-    format: 'JPEG' | 'PNG' | 'WEBP' | 'PDF';
-    originalName: string;
-    description?: string | null;
-    uploadedAt: string;
-    uploadedBy?: string | null;
-};
-
-export type History = {
-    type: 'REGISTERED' | 'DATA_CORRECTED' | 'EVIDENCE_ADDED' | 'ANNULLED' | 'CONVERTED';
-    recordedAt: string;
-    recordedBy?: string | null;
-    justification?: string | null;
-    details?: {
-        [key: string]: unknown;
-    } | null;
-};
-
-export type Permissions = {
-    canEdit: boolean;
-    canOpenTicket: boolean;
-};
-
-export type TicketlessDetailResponse = {
-    id: string;
-    status: 'RECORDED' | 'ANNULLED' | 'CONVERTED';
-    outcome: 'RESOLVED' | 'NO_ACTION_REQUIRED';
-    stateLabel: string;
-    element: Element;
-    incidentType: 'WAIT_FOR_CONNECTION' | 'DISCONNECTION' | 'CONNECTOR_FAILURE' | 'EMERGENCY_STOP' | 'CONNECTOR_STUCK' | 'CANNOT_STOP_CHARGING' | 'KIA_PERSISTENT_OUTAGE' | 'INTERMITTENCY' | 'INSTALLATION_OR_CONNECTIVITY' | 'CHATBOT_SERVICE_FAILURE' | 'SITE_ELEMENT_FAILURE' | 'UNCATALOGED';
-    incidentTypeLabel: string;
-    reportOrigin: 'PLATFORM' | 'CHATBOT' | 'SITE_STAFF' | 'CUSTOMER' | 'PROVIDER' | 'OTHER';
-    reportOriginDetail?: string | null;
-    description: string;
-    reportedAt: string;
-    actionTaken?: string | null;
-    resolutionConfirmation?: string | null;
-    resolvedAt?: string | null;
-    noActionReason?: string | null;
-    openTicketOverrideReason?: string | null;
-    convertedTicket?: ConvertedTicket;
-    annulment?: Annulment;
-    evidence: Array<Evidence>;
-    history: Array<History>;
+export type AssignNumberRequest = {
     version: number;
-    permissions: Permissions;
-};
-
-export type OpenTicketFromTicketlessRequest = {
-    clientRequestId: string;
-    version: number;
-    priority?: 'MEDIUM' | 'HIGH' | 'CRITICAL';
-    priorityReason?: string | null;
-    t0?: string | null;
-    t0Reason?: string | null;
-    duplicateOverrideReason?: string | null;
-};
-
-export type Changes = {
-    description?: string | null;
-    reportOrigin?: 'PLATFORM' | 'CHATBOT' | 'SITE_STAFF' | 'CUSTOMER' | 'PROVIDER' | 'OTHER';
-    reportOriginDetail?: string | null;
-    incidentType?: 'WAIT_FOR_CONNECTION' | 'DISCONNECTION' | 'CONNECTOR_FAILURE' | 'EMERGENCY_STOP' | 'CONNECTOR_STUCK' | 'CANNOT_STOP_CHARGING' | 'KIA_PERSISTENT_OUTAGE' | 'INTERMITTENCY' | 'INSTALLATION_OR_CONNECTIVITY' | 'CHATBOT_SERVICE_FAILURE' | 'SITE_ELEMENT_FAILURE' | 'UNCATALOGED';
-    reportedAt?: string | null;
-    outcome?: 'RESOLVED' | 'NO_ACTION_REQUIRED';
-    actionTaken?: string | null;
-    resolutionConfirmation?: string | null;
-    resolvedAt?: string | null;
-    noActionReason?: string | null;
-};
-
-export type CorrectTicketlessRequest = {
-    version: number;
-    justification?: string | null;
-    changes: Changes;
-};
-
-export type AnnulTicketlessRequest = {
-    version: number;
-    reason?: string | null;
 };
 
 export type ExternalIdentityResponse = {
@@ -2494,8 +2370,8 @@ export type IncidentSummaryResponse = {
 
 export type IncidentTicketless = {
     total: number;
-    resolved: number;
-    noActionRequired: number;
+    open: number;
+    closed: number;
     byType: Array<IncidentCount>;
     note: string;
 };
@@ -4107,97 +3983,23 @@ export type CloseTicketResponses = {
 
 export type CloseTicketResponse = CloseTicketResponses[keyof CloseTicketResponses];
 
-export type Register1Data = {
-    body: RegisterTicketlessRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/incidents/ticketless';
-};
-
-export type Register1Responses = {
-    /**
-     * OK
-     */
-    200: TicketlessDetailResponse;
-};
-
-export type Register1Response = Register1Responses[keyof Register1Responses];
-
-export type OpenTicketData = {
-    body: OpenTicketFromTicketlessRequest;
+export type AssignTicketNumberData = {
+    body: AssignNumberRequest;
     path: {
         id: string;
     };
     query?: never;
-    url: '/api/v1/incidents/ticketless/{id}/open-ticket';
+    url: '/api/v1/incidents/tickets/{id}/assign-number';
 };
 
-export type OpenTicketResponses = {
+export type AssignTicketNumberResponses = {
     /**
      * OK
      */
     200: TicketDetailResponse;
 };
 
-export type OpenTicketResponse = OpenTicketResponses[keyof OpenTicketResponses];
-
-export type AddEvidenceData = {
-    body?: {
-        file: Blob | File;
-    };
-    path: {
-        id: string;
-    };
-    query?: {
-        description?: string;
-    };
-    url: '/api/v1/incidents/ticketless/{id}/evidence';
-};
-
-export type AddEvidenceResponses = {
-    /**
-     * OK
-     */
-    200: TicketlessDetailResponse;
-};
-
-export type AddEvidenceResponse = AddEvidenceResponses[keyof AddEvidenceResponses];
-
-export type Correct1Data = {
-    body: CorrectTicketlessRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/incidents/ticketless/{id}/corrections';
-};
-
-export type Correct1Responses = {
-    /**
-     * OK
-     */
-    200: TicketlessDetailResponse;
-};
-
-export type Correct1Response = Correct1Responses[keyof Correct1Responses];
-
-export type Annul1Data = {
-    body: AnnulTicketlessRequest;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/incidents/ticketless/{id}/annul';
-};
-
-export type Annul1Responses = {
-    /**
-     * OK
-     */
-    200: TicketlessDetailResponse;
-};
-
-export type Annul1Response = Annul1Responses[keyof Annul1Responses];
+export type AssignTicketNumberResponse = AssignTicketNumberResponses[keyof AssignTicketNumberResponses];
 
 export type VerifyData = {
     body: VersionRequest;
@@ -4809,7 +4611,7 @@ export type DetailResponses = {
 
 export type DetailResponse = DetailResponses[keyof DetailResponses];
 
-export type Correct2Data = {
+export type Correct1Data = {
     body: CorrectWindowRequest;
     path: {
         id: string;
@@ -4818,14 +4620,14 @@ export type Correct2Data = {
     url: '/api/v1/intermittency/windows/{id}';
 };
 
-export type Correct2Responses = {
+export type Correct1Responses = {
     /**
      * OK
      */
     200: WindowResponse;
 };
 
-export type Correct2Response = Correct2Responses[keyof Correct2Responses];
+export type Correct1Response = Correct1Responses[keyof Correct1Responses];
 
 export type EditData = {
     body: EditImportRowRequest;
@@ -5761,24 +5563,6 @@ export type OpenMatchesResponses = {
 
 export type OpenMatchesResponse = OpenMatchesResponses[keyof OpenMatchesResponses];
 
-export type Detail3Data = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/incidents/ticketless/{id}';
-};
-
-export type Detail3Responses = {
-    /**
-     * OK
-     */
-    200: TicketlessDetailResponse;
-};
-
-export type Detail3Response = Detail3Responses[keyof Detail3Responses];
-
 export type Summary3Data = {
     body?: never;
     path?: never;
@@ -5869,7 +5653,7 @@ export type List7Data = {
     path?: never;
     query?: {
         record?: 'ALL' | 'TICKET' | 'TICKETLESS';
-        state?: Array<'OPEN' | 'CLOSED' | 'TICKETLESS_RESOLVED' | 'TICKETLESS_NO_ACTION' | 'ANNULLED'>;
+        state?: Array<'OPEN' | 'CLOSED'>;
         elementClass?: 'EQUIPMENT' | 'CHATBOT_SERVICE' | 'SITE_ELEMENT';
         incidentType?: 'WAIT_FOR_CONNECTION' | 'DISCONNECTION' | 'CONNECTOR_FAILURE' | 'EMERGENCY_STOP' | 'CONNECTOR_STUCK' | 'CANNOT_STOP_CHARGING' | 'KIA_PERSISTENT_OUTAGE' | 'INTERMITTENCY' | 'INSTALLATION_OR_CONNECTIVITY' | 'CHATBOT_SERVICE_FAILURE' | 'SITE_ELEMENT_FAILURE' | 'UNCATALOGED';
         network?: string;

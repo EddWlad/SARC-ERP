@@ -14,49 +14,45 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.jayway.jsonpath.JsonPath;
 import com.tidsec.sarc_bakend.modules.identity.domain.model.Role;
 import com.tidsec.sarc_bakend.modules.incident.support.IncidentApiSupport;
-import com.tidsec.sarc_bakend.modules.incident.support.TicketlessFixtures;
 import com.tidsec.sarc_bakend.support.Feature010Fixtures;
 
 import jakarta.servlet.http.Cookie;
 
 /**
- * Registro unificado (FR-108 a FR-110, FR-113, FR-115, escenarios A10 a A12 y A15): tres tickets (dos abiertos y uno
- * cerrado) y tres incidencias sin ticket (dos resueltas y una sin accion requerida).
+ * Registro unificado (FR-108 a FR-110, FR-115): tres tickets (dos abiertos y uno cerrado) y tres incidencias sin ticket
+ * (dos abiertas y una cerrada). Sin ticket el caso sigue el mismo flujo, asi que tiene estado, prioridad y responsable
+ * como cualquier ticket; solo le falta el numero.
  */
 class IncidentRegistryApiTest extends IncidentApiSupport {
 
-	private static final String CHECKS = "\"closureChecks\":{\"platformNormal\":\"CONFIRMED\",\"stabilityChecked\":\"CONFIRMED\","
-			+ "\"noAffectedUser\":\"CONFIRMED\",\"postTest\":\"NOT_APPLICABLE\"}";
-	private static final String WAIVERS = "\"finalEvidenceWaiver\":\"Sin captura disponible\","
-			+ "\"closureCommunicationWaiver\":\"Se aviso por llamada\"";
-	private static final String RESULT = "\"result\":\"RECOVERED\",\"causeKind\":\"CONFIRMED\",\"causeText\":\"Falla del enlace\"";
+	private static final String CLOSE = "\"result\":\"RECOVERED\",\"causeKind\":\"CONFIRMED\",\"causeText\":\"Falla del enlace\","
+			+ "\"closureChecks\":{\"platformNormal\":\"CONFIRMED\",\"stabilityChecked\":\"CONFIRMED\","
+			+ "\"noAffectedUser\":\"CONFIRMED\",\"postTest\":\"NOT_APPLICABLE\"},"
+			+ "\"finalEvidenceWaiver\":\"Sin captura disponible\",\"closureCommunicationWaiver\":\"Se aviso por llamada\"";
 
-	private UUID stationReleased;
-	private UUID wallbox;
-	private UUID noAction;
 	private UUID stationTicket;
 	private UUID chatbotTicket;
 	private UUID closedTicket;
+	private UUID wallbox;
+	private UUID released;
 
 	@BeforeEach
 	void dataset() throws Exception {
-		stationReleased = register(TicketlessFixtures.stationConnectorReleased(UUID.randomUUID()));
-		wallbox = register(TicketlessFixtures.wallboxLoadStopped(UUID.randomUUID()));
-		noAction = register(TicketlessFixtures.noActionRequired(UUID.randomUUID()));
-		stationTicket = createEquipmentTicket(analyst(), Feature010Fixtures.KIA_STATION, "DISCONNECTION");
-		chatbotTicket = createChatbotTicket(analyst());
 		closedTicket = createEquipmentTicket(analyst(), Feature010Fixtures.JAC_POINT, "DISCONNECTION");
 		resolveMilestones(closedTicket);
-		close(analyst(), closedTicket, RESULT + "," + CHECKS + "," + WAIVERS).andExpect(status().isOk());
-	}
+		close(analyst(), closedTicket, CLOSE).andExpect(status().isOk());
+		stationTicket = createEquipmentTicket(analyst(), Feature010Fixtures.KIA_STATION, "DISCONNECTION");
+		chatbotTicket = createChatbotTicket(analyst());
 
-	private UUID register(String body) throws Exception {
-		return UUID.fromString(JsonPath.read(post(analyst(), "/ticketless", body).andExpect(status().isCreated())
-				.andReturn().getResponse().getContentAsString(), "$.id"));
-	}
-
-	private long incidentVersion(UUID id) {
-		return jdbc.queryForObject("SELECT version FROM inc_ticketless_incident WHERE id = ?", Long.class, id);
+		wallbox = createTicketlessEquipment(analyst(), Feature010Fixtures.NO_MAPS, "CONNECTOR_STUCK",
+				"Reset remoto desde la app Wallbox", "");
+		released = createTicketlessEquipment(analyst(), Feature010Fixtures.JAC_POINT, "CONNECTOR_STUCK",
+				"Liberacion remota del conector", "");
+		resolveMilestones(released);
+		close(analyst(), released, CLOSE).andExpect(status().isOk());
+		createTicket(analyst(), siteBody("{\"kind\":\"VEHICLE_BARRIER\",\"referenceEquipmentId\":\"%s\"}"
+				.formatted(Feature010Fixtures.SITE_REFERENCE), "Barrera reiniciada en sitio", ",\"withTicket\":false"))
+				.andExpect(status().isCreated());
 	}
 
 	private ResultActions registry(Cookie session, String query) throws Exception {
@@ -67,116 +63,58 @@ class IncidentRegistryApiTest extends IncidentApiSupport {
 		return JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.items[*].kind");
 	}
 
-	private List<String> ids(ResultActions result) throws Exception {
-		return JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.items[*].id");
-	}
-
 	@Test
 	void theThreeFiltersGiveExactTotals() throws Exception {
 		registry(analyst(), "").andExpect(jsonPath("$.totalElements").value(6)).andExpect(jsonPath("$.size").value(25));
 		registry(analyst(), "record=ALL").andExpect(jsonPath("$.totalElements").value(6));
-		ResultActions tickets = registry(analyst(), "record=TICKET").andExpect(jsonPath("$.totalElements").value(3));
-		assertThat(kinds(tickets)).containsOnly("TICKET");
-		ResultActions withoutTicket = registry(analyst(), "record=TICKETLESS")
-				.andExpect(jsonPath("$.totalElements").value(3));
-		assertThat(kinds(withoutTicket)).containsOnly("TICKETLESS");
+		assertThat(kinds(registry(analyst(), "record=TICKET").andExpect(jsonPath("$.totalElements").value(3))))
+				.containsOnly("TICKET");
+		assertThat(kinds(registry(analyst(), "record=TICKETLESS").andExpect(jsonPath("$.totalElements").value(3))))
+				.containsOnly("TICKETLESS");
 	}
 
 	@Test
-	void eachRowShowsItsNumberOrSinTicketAndItsState() throws Exception {
-		registry(analyst(), "record=TICKETLESS&search=Liberacion").andExpect(jsonPath("$.items.length()").value(1))
-				.andExpect(jsonPath("$.items[0].id").value(stationReleased.toString()))
+	void aTicketlessRowHasNoCodeButTheSameStatePriorityAndResponsibleAsATicket() throws Exception {
+		registry(analyst(), "record=TICKETLESS&search=wallbox").andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.items[0].id").value(wallbox.toString()))
 				.andExpect(jsonPath("$.items[0].code").doesNotExist())
-				.andExpect(jsonPath("$.items[0].numberLabel").value("Sin ticket"))
-				.andExpect(jsonPath("$.items[0].state").value("TICKETLESS_RESOLVED"))
-				.andExpect(jsonPath("$.items[0].stateLabel").value("Sin ticket · Resuelta"))
-				.andExpect(jsonPath("$.items[0].priority").doesNotExist())
-				.andExpect(jsonPath("$.items[0].responsibleName").doesNotExist());
-		registry(analyst(), "record=TICKET&search=TICKET-" + Feature010Fixtures.TEST_START_NUMBER)
-				.andExpect(jsonPath("$.items.length()").value(1))
-				.andExpect(jsonPath("$.items[0].id").value(stationTicket.toString()))
-				.andExpect(jsonPath("$.items[0].numberLabel").value("TICKET-" + Feature010Fixtures.TEST_START_NUMBER))
+				.andExpect(jsonPath("$.items[0].numberLabel").value(
+						"Sin ticket · " + wallbox.toString().substring(0, 8).toUpperCase()))
 				.andExpect(jsonPath("$.items[0].state").value("OPEN"))
 				.andExpect(jsonPath("$.items[0].stateLabel").value("Abierto"))
+				.andExpect(jsonPath("$.items[0].priority").isNotEmpty())
 				.andExpect(jsonPath("$.items[0].responsibleName").isNotEmpty());
+		registry(analyst(), "record=TICKET&search=TICKET-" + Feature010Fixtures.TEST_START_NUMBER)
+				.andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.items[0].id").value(closedTicket.toString()))
+				.andExpect(jsonPath("$.items[0].numberLabel").value("TICKET-" + Feature010Fixtures.TEST_START_NUMBER));
 	}
 
 	@Test
-	void filtersByEachState() throws Exception {
-		registry(analyst(), "state=OPEN").andExpect(jsonPath("$.totalElements").value(2));
-		registry(analyst(), "state=CLOSED").andExpect(jsonPath("$.totalElements").value(1));
-		registry(analyst(), "state=TICKETLESS_RESOLVED").andExpect(jsonPath("$.totalElements").value(2));
-		registry(analyst(), "state=TICKETLESS_NO_ACTION").andExpect(jsonPath("$.totalElements").value(1));
-		registry(analyst(), "state=OPEN,TICKETLESS_NO_ACTION").andExpect(jsonPath("$.totalElements").value(3));
-		registry(analyst(), "record=TICKETLESS&state=OPEN").andExpect(jsonPath("$.totalElements").value(0));
+	void filtersByStateApplyToBothKinds() throws Exception {
+		registry(analyst(), "state=OPEN").andExpect(jsonPath("$.totalElements").value(4));
+		registry(analyst(), "state=CLOSED").andExpect(jsonPath("$.totalElements").value(2));
+		registry(analyst(), "record=TICKETLESS&state=CLOSED").andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.items[0].id").value(released.toString()));
+		get(analyst(), "/registry?state=TICKETLESS_RESOLVED").andExpect(status().isBadRequest());
 	}
 
 	@Test
-	void annulledOnesAreOnlyForEditors() throws Exception {
-		post(analyst(), "/ticketless/" + wallbox + "/annul",
-				"{\"version\":%d,\"reason\":\"Duplicada\"}".formatted(incidentVersion(wallbox)))
-				.andExpect(status().isOk());
-
-		registry(analyst(), "").andExpect(jsonPath("$.totalElements").value(6));
-		registry(analyst(), "state=ANNULLED").andExpect(jsonPath("$.totalElements").value(1))
-				.andExpect(jsonPath("$.items[0].stateLabel").value("Anulada"));
-		registry(admin(), "state=ANNULLED").andExpect(jsonPath("$.totalElements").value(1));
-		for (Cookie reader : readOnlyRoles()) {
-			registry(reader, "").andExpect(jsonPath("$.totalElements").value(5));
-			registry(reader, "state=ANNULLED").andExpect(jsonPath("$.totalElements").value(0));
-			assertThat(ids(registry(reader, ""))).doesNotContain(wallbox.toString());
-		}
-	}
-
-	@Test
-	void aConvertedIncidentAppearsOnlyAsItsTicketAndTheListKeepsItsSize() throws Exception {
-		// Hay un ticket abierto de la estacion: la apertura lleva su motivo para continuar.
-		String body = post(analyst(), "/ticketless/" + noAction + "/open-ticket",
-				"{\"clientRequestId\":\"%s\",\"version\":%d,\"duplicateOverrideReason\":\"Se revisa de nuevo\"}"
-						.formatted(UUID.randomUUID(), incidentVersion(noAction)))
-				.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-		String ticketId = JsonPath.read(body, "$.summary.id");
-
-		registry(analyst(), "").andExpect(jsonPath("$.totalElements").value(6));
-		registry(analyst(), "record=TICKETLESS").andExpect(jsonPath("$.totalElements").value(2));
-		registry(analyst(), "record=TICKET").andExpect(jsonPath("$.totalElements").value(4));
-		assertThat(ids(registry(analyst(), ""))).contains(ticketId).doesNotContain(noAction.toString());
-	}
-
-	@Test
-	void filtersByNetworkClassTypeEquipmentAndText() throws Exception {
-		registry(analyst(), "network=KIA").andExpect(jsonPath("$.totalElements").value(3));
-		registry(analyst(), "network=JAC").andExpect(jsonPath("$.totalElements").value(2));
-		registry(analyst(), "network=NONE").andExpect(jsonPath("$.totalElements").value(1));
+	void filtersByNetworkClassTypeEquipmentResponsibleAndText() throws Exception {
+		registry(analyst(), "network=KIA").andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.items[0].id").value(stationTicket.toString()));
+		registry(analyst(), "network=JAC").andExpect(jsonPath("$.totalElements").value(3));
 		registry(analyst(), "elementClass=CHATBOT_SERVICE").andExpect(jsonPath("$.totalElements").value(1))
 				.andExpect(jsonPath("$.items[0].id").value(chatbotTicket.toString()));
-		registry(analyst(), "incidentType=CONNECTOR_STUCK").andExpect(jsonPath("$.totalElements").value(3));
-		registry(analyst(), "incidentType=CONNECTOR_STUCK&record=TICKETLESS")
-				.andExpect(jsonPath("$.totalElements").value(3));
-		registry(analyst(), "equipmentId=" + Feature010Fixtures.JAC_POINT)
-				.andExpect(jsonPath("$.totalElements").value(2));
-		registry(analyst(), "search=duda").andExpect(jsonPath("$.totalElements").value(1))
-				.andExpect(jsonPath("$.items[0].id").value(noAction.toString()));
-		registry(analyst(), "search=remota").andExpect(jsonPath("$.totalElements").value(2));
-		registry(analyst(), "search=zzz-no-existe").andExpect(jsonPath("$.totalElements").value(0));
-		registry(analyst(), "search=100%25").andExpect(jsonPath("$.totalElements").value(0));
-	}
-
-	@Test
-	void ticketOnlyFiltersLeaveOutTheTicketlessOnesAndSaySo() throws Exception {
-		UUID author = userId(Role.ANALISTA);
-
-		ResultActions byResponsible = registry(analyst(), "responsibleId=" + author)
-				.andExpect(jsonPath("$.totalElements").value(3))
-				.andExpect(jsonPath("$.notice").value("Las incidencias sin ticket no tienen prioridad ni responsable"));
-		assertThat(kinds(byResponsible)).containsOnly("TICKET");
-		registry(analyst(), "record=TICKETLESS&responsibleId=" + author).andExpect(jsonPath("$.totalElements").value(0))
-				.andExpect(jsonPath("$.notice").isNotEmpty());
-		registry(analyst(), "record=TICKET&responsibleId=" + author).andExpect(jsonPath("$.totalElements").value(3))
+		registry(analyst(), "incidentType=CONNECTOR_STUCK").andExpect(jsonPath("$.totalElements").value(2));
+		registry(analyst(), "equipmentId=" + Feature010Fixtures.JAC_POINT).andExpect(jsonPath("$.totalElements").value(2));
+		registry(analyst(), "responsibleId=" + userId(Role.ANALISTA)).andExpect(jsonPath("$.totalElements").value(6))
 				.andExpect(jsonPath("$.notice").doesNotExist());
-		registry(analyst(), "").andExpect(jsonPath("$.notice").doesNotExist());
-		registry(analyst(), "priority=CRITICAL&condition=PENDING_VALIDATION").andExpect(jsonPath("$.notice").isNotEmpty());
-		registry(analyst(), "condition=PENDING_VALIDATION").andExpect(jsonPath("$.notice").isNotEmpty());
+		registry(analyst(), "record=TICKETLESS&condition=PENDING_VALIDATION")
+				.andExpect(jsonPath("$.totalElements").value(2));
+		registry(analyst(), "search=sin ticket").andExpect(jsonPath("$.totalElements").value(3));
+		registry(analyst(), "search=remot").andExpect(jsonPath("$.totalElements").value(2));
+		registry(analyst(), "search=100%25").andExpect(jsonPath("$.totalElements").value(0));
 	}
 
 	@Test
@@ -189,30 +127,23 @@ class IncidentRegistryApiTest extends IncidentApiSupport {
 
 	@Test
 	void datesUseTheNoticeTimeWithAnExclusiveEnd() throws Exception {
-		ResultActions onlyTicketless = registry(analyst(), "from=2026-11-30&to=2026-12-01")
-				.andExpect(jsonPath("$.totalElements").value(3));
-		assertThat(kinds(onlyTicketless)).containsOnly("TICKETLESS");
-		registry(analyst(), "to=2026-11-30").andExpect(jsonPath("$.totalElements").value(0));
-		registry(analyst(), "from=2026-11-29&to=2026-11-30").andExpect(jsonPath("$.totalElements").value(0));
+		registry(analyst(), "from=2000-01-01").andExpect(jsonPath("$.totalElements").value(6));
+		registry(analyst(), "to=2000-01-01").andExpect(jsonPath("$.totalElements").value(0));
 		registry(analyst(), "from=2100-01-01").andExpect(jsonPath("$.totalElements").value(0));
 	}
 
 	@Test
-	void theDefaultOrderIsTheNoticeTimeNewestFirstAndCodeAndPriorityLeaveTheTicketlessAtTheEnd() throws Exception {
-		List<String> newest = kinds(registry(analyst(), ""));
-		assertThat(newest.subList(0, 3)).containsOnly("TICKET");
-
-		for (String sort : List.of("CODE&direction=ASC", "CODE&direction=DESC", "PRIORITY&direction=ASC",
-				"PRIORITY&direction=DESC", "RESPONSIBLE&direction=ASC")) {
+	void sortingByCodeLeavesTheTicketlessAtTheEndInBothDirections() throws Exception {
+		for (String sort : List.of("CODE&direction=ASC", "CODE&direction=DESC")) {
 			List<String> order = kinds(registry(analyst(), "sort=" + sort));
 			assertThat(order.subList(0, 3)).as(sort).containsOnly("TICKET");
 			assertThat(order.subList(3, 6)).as(sort).containsOnly("TICKETLESS");
 		}
-		ResultActions ascending = registry(analyst(), "sort=CODE&direction=ASC");
-		List<String> codes = JsonPath.read(ascending.andReturn().getResponse().getContentAsString(),
-				"$.items[0:3].numberLabel");
+		List<String> codes = JsonPath.read(registry(analyst(), "sort=CODE&direction=ASC").andReturn().getResponse()
+				.getContentAsString(), "$.items[0:3].numberLabel");
 		assertThat(codes).isSorted();
-		for (String sort : List.of("STATE", "TYPE", "NETWORK", "LAST_ACTIVITY", "REPORTED_AT")) {
+		for (String sort : List.of("STATE", "TYPE", "NETWORK", "PRIORITY", "RESPONSIBLE", "LAST_ACTIVITY",
+				"REPORTED_AT")) {
 			registry(analyst(), "sort=" + sort).andExpect(jsonPath("$.totalElements").value(6));
 		}
 	}
@@ -230,12 +161,11 @@ class IncidentRegistryApiTest extends IncidentApiSupport {
 	}
 
 	@Test
-	void everyRoleCanReadAndTicketControlStaysOnlyForTickets() throws Exception {
+	void everyRoleCanReadAndTicketControlListsBothKinds() throws Exception {
 		registry(admin(), "").andExpect(jsonPath("$.totalElements").value(6));
 		for (Cookie reader : readOnlyRoles()) {
 			registry(reader, "").andExpect(jsonPath("$.totalElements").value(6));
 		}
-		// FR-115: el listado de tickets de 010 sigue siendo solo de tickets.
-		get(analyst(), "/tickets").andExpect(status().isOk()).andExpect(jsonPath("$.total").value(3));
+		get(analyst(), "/tickets").andExpect(status().isOk()).andExpect(jsonPath("$.total").value(6));
 	}
 }

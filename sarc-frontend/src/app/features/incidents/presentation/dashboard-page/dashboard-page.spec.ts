@@ -80,10 +80,10 @@ describe('DashboardPage', () => {
     const block = host.querySelector('[aria-labelledby="ticketless-title"]') as HTMLElement;
     const content = block.textContent?.replace(/\s+/g, ' ') ?? '';
     expect(content).toMatch(/Incidencias sin ticket ?3/);
-    expect(content).toMatch(/Resueltas ?2/);
-    expect(content).toMatch(/Sin acción requerida ?1/);
+    expect(content).toMatch(/Abiertas ?1/);
+    expect(content).toMatch(/Cerradas ?2/);
     expect(content).toMatch(/Conector retenido en el vehículo ?2/);
-    expect(content).toContain('no forman parte de los indicadores de tiempo de tickets');
+    expect(content).toContain('siguen el mismo flujo y cuentan en los indicadores de tiempo');
     expect(block.contains(host.querySelector('#times-title'))).toBe(false);
   });
 

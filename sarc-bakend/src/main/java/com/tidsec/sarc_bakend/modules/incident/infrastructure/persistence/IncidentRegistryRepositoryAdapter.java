@@ -17,39 +17,29 @@ import com.tidsec.sarc_bakend.modules.incident.domain.repository.RegistryQuery;
 import com.tidsec.sarc_bakend.modules.incident.domain.repository.TicketListQuery;
 
 /**
- * Registro unificado con SQL nativo (feature 012, research R5): un {@code UNION ALL} de los tickets y de las
- * incidencias sin ticket que siguen registradas o anuladas (las convertidas aparecen solo como su ticket), con las
- * mismas columnas en ambos lados. Todos los valores van como parametros; el unico texto que se concatena al SQL sale
- * de enumeraciones del dominio, nunca del cliente. Solo devuelve las identidades de la pagina y el total.
+ * Registro unificado con SQL nativo (feature 012, research R5): todos los casos de {@code inc_ticket}, con ticket o
+ * sin ticket ({@code ticket_number} nulo). Todos los valores van como parametros; el unico texto que se concatena al
+ * SQL sale de enumeraciones del dominio, nunca del cliente. Solo devuelve las identidades de la pagina y el total.
  */
 @Component
 class IncidentRegistryRepositoryAdapter implements IncidentRegistryRepository {
 
 	private static final String PRIORITY_RANK = "CASE t.priority WHEN 'CRITICAL' THEN 3 WHEN 'HIGH' THEN 2 ELSE 1 END";
 
-	/** Los dos lados con las mismas columnas y el mismo orden. */
-	private static final String UNION = """
-			SELECT 'TICKET' AS kind, t.id AS id, t.ticket_number AS number, t.state AS state,
-			       t.element_class AS element_class, t.incident_type AS incident_type, t.network_at_t0 AS network,
-			       t.equipment_id AS equipment_id, t.reference_equipment_id AS reference_equipment_id,
+	private static final String ROWS = """
+			SELECT CASE WHEN t.ticket_number IS NULL THEN 'TICKETLESS' ELSE 'TICKET' END AS kind, t.id AS id,
+			       t.ticket_number AS number, t.state AS state, t.element_class AS element_class,
+			       t.incident_type AS incident_type, t.network_at_t0 AS network, t.equipment_id AS equipment_id,
+			       t.reference_equipment_id AS reference_equipment_id,
 			       (SELECT m.occurred_at FROM inc_episode e JOIN inc_milestone m ON m.episode_id = e.id AND m.kind = 'T0'
 			         WHERE e.ticket_id = t.id AND e.ordinal = 1) AS reported_at,
-			       t.last_activity_at AS last_activity, %s AS priority_rank, t.priority AS priority,
-			       t.current_responsible_id AS responsible_id, lower(t.current_responsible_name) AS responsible,
-			       lower(coalesce(t.ticket_code, '') || ' ' || t.description || ' ' || coalesce(t.equipment_label_at_t0, '')
-			         || ' ' || coalesce(t.site_label_at_t0, '') || ' ' || coalesce(t.element_name, '')) AS haystack
+			       t.created_at AS created_at, t.last_activity_at AS last_activity, %s AS priority_rank,
+			       t.priority AS priority, t.current_responsible_id AS responsible_id,
+			       lower(t.current_responsible_name) AS responsible,
+			       lower(coalesce(t.ticket_code, 'sin ticket') || ' ' || t.description || ' '
+			         || coalesce(t.equipment_label_at_t0, '') || ' ' || coalesce(t.site_label_at_t0, '') || ' '
+			         || coalesce(t.element_name, '')) AS haystack
 			  FROM inc_ticket t
-			UNION ALL
-			SELECT 'TICKETLESS', i.id, NULL::integer,
-			       CASE WHEN i.status = 'ANNULLED' THEN 'ANNULLED'
-			            WHEN i.outcome = 'RESOLVED' THEN 'TICKETLESS_RESOLVED' ELSE 'TICKETLESS_NO_ACTION' END,
-			       i.element_class, i.incident_type, i.network_at_report, i.equipment_id, i.reference_equipment_id,
-			       i.reported_at, i.updated_at, NULL::integer, NULL::varchar, NULL::uuid, NULL::text,
-			       lower(i.description || ' ' || coalesce(i.equipment_label_at_report, '') || ' '
-			         || coalesce(i.site_label_at_report, '') || ' ' || coalesce(i.element_name, '') || ' '
-			         || coalesce(i.action_taken, '') || ' ' || coalesce(i.no_action_reason, ''))
-			  FROM inc_ticketless_incident i
-			 WHERE i.status <> 'CONVERTED'
 			""".formatted(PRIORITY_RANK);
 
 	private final JdbcTemplate jdbc;
@@ -63,7 +53,7 @@ class IncidentRegistryRepositoryAdapter implements IncidentRegistryRepository {
 	public Page find(RegistryQuery query) {
 		List<Object> params = new ArrayList<>();
 		String where = where(query, params);
-		String from = " FROM (" + UNION + ") r" + where;
+		String from = " FROM (" + ROWS + ") r" + where;
 		Long total = jdbc.queryForObject("SELECT count(*)" + from, Long.class, params.toArray());
 		List<Object> pageParams = new ArrayList<>(params);
 		pageParams.add(query.size());
@@ -76,18 +66,11 @@ class IncidentRegistryRepositoryAdapter implements IncidentRegistryRepository {
 
 	private static String where(RegistryQuery query, List<Object> params) {
 		List<String> clauses = new ArrayList<>();
-		if (query.record() == RegistryQuery.RecordFilter.TICKETLESS && query.ticketOnlyFilter()) {
-			// Prioridad, responsable y condicion no existen sin ticket: no hay nada que listar.
-			clauses.add("1 = 0");
-		}
-		else if (query.record() == RegistryQuery.RecordFilter.TICKET || query.ticketOnlyFilter()) {
+		if (query.record() == RegistryQuery.RecordFilter.TICKET) {
 			clauses.add("r.kind = 'TICKET'");
 		}
 		else if (query.record() == RegistryQuery.RecordFilter.TICKETLESS) {
 			clauses.add("r.kind = 'TICKETLESS'");
-		}
-		if (!query.includeAnnulled()) {
-			clauses.add("r.state <> 'ANNULLED'");
 		}
 		if (query.states() != null && !query.states().isEmpty()) {
 			clauses.add("r.state IN (" + query.states().stream().map(state -> "?").collect(Collectors.joining(", "))
@@ -143,7 +126,7 @@ class IncidentRegistryRepositoryAdapter implements IncidentRegistryRepository {
 		return clauses.isEmpty() ? "" : " WHERE " + String.join(" AND ", clauses);
 	}
 
-	/** Las incidencias sin ticket no tienen numero, prioridad ni responsable: quedan al final en cualquier sentido. */
+	/** Las incidencias sin ticket no tienen numero: al ordenar por codigo quedan al final en cualquier sentido. */
 	private static String orderBy(RegistryQuery.Sort sort) {
 		String direction = sort.descending() ? " DESC" : " ASC";
 		String expression = switch (sort.field()) {
@@ -156,7 +139,7 @@ class IncidentRegistryRepositoryAdapter implements IncidentRegistryRepository {
 			case RESPONSIBLE -> "r.responsible";
 			case LAST_ACTIVITY -> "r.last_activity";
 		};
-		return " ORDER BY " + expression + direction + " NULLS LAST, r.reported_at DESC, r.id";
+		return " ORDER BY " + expression + direction + " NULLS LAST, r.reported_at DESC, r.created_at DESC, r.id";
 	}
 
 	private static String escapeLike(String text) {

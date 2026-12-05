@@ -170,6 +170,11 @@ export class TicketDetailFacade {
     return this.write((id, version) => this.api.closeTicket(id, { ...body, version }));
   }
 
+  /** Da el siguiente número a una incidencia sin ticket; el caso, sus hitos y su cronología se conservan. */
+  assignNumber() {
+    return this.write((id, version) => this.api.assignTicketNumber(id, { version }));
+  }
+
   reopenTicket(body: WithoutVersion<ReopenRequest>) {
     return this.write((id, version) => this.api.reopenTicket(id, { ...body, version }));
   }

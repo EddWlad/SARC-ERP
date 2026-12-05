@@ -48,13 +48,13 @@ export function summaryResponse(
     referenceVersions: 'V1',
     ticketless: {
       total: 3,
-      resolved: 2,
-      noActionRequired: 1,
+      open: 1,
+      closed: 2,
       byType: [
         { key: 'CONNECTOR_STUCK', count: 2 },
         { key: 'CHATBOT_SERVICE_FAILURE', count: 1 },
       ],
-      note: 'Las incidencias sin ticket no forman parte de los indicadores de tiempo de tickets.',
+      note: 'Las incidencias sin ticket siguen el mismo flujo y cuentan en los indicadores de tiempo.',
     },
     ...overrides,
   };

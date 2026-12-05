@@ -134,7 +134,8 @@ class TicketListRepositoryAdapter implements TicketListRepository {
 					+ " AND m.kind = 'T0' WHERE e.ticket_id = t.id ORDER BY e.ordinal DESC LIMIT 1)";
 			case LAST_ACTIVITY -> "t.last_activity_at";
 		};
-		return " ORDER BY " + expression + direction + ", t.ticket_number DESC";
+		// Las incidencias sin ticket no tienen numero: quedan al final al ordenar por codigo, y entre ellas por creacion.
+		return " ORDER BY " + expression + direction + " NULLS LAST, t.ticket_number DESC NULLS LAST, t.created_at DESC";
 	}
 
 	/** El tipo se ordena por su etiqueta en español, no por su codigo (contracts/incidents-api.md). */

@@ -69,7 +69,7 @@ class UptimeReportConsistencyTest extends UptimeReportSupport {
 
 		assertThat(pdfText(report(manager, "PDF"))).doesNotContain("90,00 %");
 	}
-    @Test void weeklyReportHasReferenceMeanAndNoInventedEvaluatedMinutes() throws Exception {
+    @Test void aValidatedWeeklyReportGoesToTheOfficialSectionOfBothFormats() throws Exception {
         java.util.UUID id=java.util.UUID.randomUUID();
         jdbc.update("""
             INSERT INTO upt_measurement(id,connector_id,equipment_id,source,period_zone,latest_revision,effective_revision,
@@ -88,13 +88,15 @@ class UptimeReportConsistencyTest extends UptimeReportSupport {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
                 .andReturn().getResponse();
             java.nio.file.Files.write(java.nio.file.Path.of("target/feature006-report-reference."+format.toLowerCase()),response.getContentAsByteArray());
-            if(format.equals("PDF"))assertThat(pdfText(response.getContentAsByteArray())).contains("Informe sin horario real","97,68 %","REPORT_MEAN");
+            // Lo validado ya es «Informe semanal oficial» (decision del 2026-12-05): no se repite como referencia.
+            if(format.equals("PDF"))assertThat(pdfText(response.getContentAsByteArray()))
+                .contains("Informe semanal oficial · Porcentaje informado por Enerlink","97,68 %");
             else {
-                assertThat(Double.valueOf(indicator(response.getContentAsByteArray(),"Promedio del informe (%)"))).isEqualTo(97.68);
                 try(var book=new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {
-                    assertThat(book.getNumberOfSheets()).isEqualTo(7);
-                    String cells="";var formatter=new DataFormatter();for(var row:book.getSheet("Por conector"))for(var cell:row)cells+=formatter.formatCellValue(cell)+" ";
-                    assertThat(cells).contains("REPORT_MEAN","No informado");
+                    var sheet=book.getSheet("Informe semanal oficial");
+                    assertThat(sheet).isNotNull();
+                    String cells="";var formatter=new DataFormatter();for(var row:sheet)for(var cell:row)cells+=formatter.formatCellValue(cell)+" ";
+                    assertThat(cells).contains("97");
                 }
             }
         }

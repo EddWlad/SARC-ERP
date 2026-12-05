@@ -44,24 +44,13 @@ public record ManagementData(Instant cutOff, LocalDate from, LocalDate to, Strin
 	}
 
 	/**
-	 * Incidencias sin ticket con la hora del aviso en el periodo, segun su estado al corte (FR-116 a FR-118). Es un bloque
-	 * propio: no entra en tickets unicos, episodios ni promedios. {@code byType} va por codigo de tipo, de mayor a menor.
+	 * Incidencias sin ticket con algun episodio en el periodo (FR-116 a FR-118). Siguen el mismo flujo que un ticket, asi
+	 * que tambien estan en tickets unicos, episodios e indicadores; este bloque solo las cuenta aparte, abiertas o
+	 * cerradas al corte. {@code byType} va por codigo de tipo, de mayor a menor.
 	 */
-	public record Ticketless(int total, int resolved, int noActionRequired, Map<String, Integer> byType, String note,
-			List<TicketlessLine> lines) {
+	public record Ticketless(int total, int open, int closed, Map<String, Integer> byType, String note) {
 
-		public static final String NOTE = "Las incidencias sin ticket no forman parte de los indicadores de tiempo de tickets.";
-		public static final String PRIORITY_NOTE = "Las incidencias sin ticket no tienen prioridad";
-
-		/** Con filtro de prioridad el bloque vale cero: una incidencia sin ticket no tiene prioridad. */
-		public static Ticketless withoutPriority() {
-			return new Ticketless(0, 0, 0, Map.of(), PRIORITY_NOTE, List.of());
-		}
-	}
-
-	/** Una fila de la hoja «Sin ticket» del Excel (contracts/reports.md §1.2). */
-	public record TicketlessLine(Instant reportedAt, String element, String network, String incidentType, String origin,
-			boolean resolved, String actionTaken, String confirmationOrReason, Instant resolvedAt, String registeredBy) {
+		public static final String NOTE = "Las incidencias sin ticket siguen el mismo flujo y cuentan en los indicadores de tiempo.";
 	}
 
 	public record VisitLine(String code, String provider, String stage, Instant at, String note, UUID visitId) {

@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tidsec.sarc_bakend.modules.incident.domain.IncidentErrors;
-import com.tidsec.sarc_bakend.modules.incident.domain.model.numbering.TicketCode;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.Communication;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.CommunicationChannel;
 import com.tidsec.sarc_bakend.modules.incident.domain.model.ticket.CommunicationKind;
@@ -88,7 +87,7 @@ public class CommunicationService {
 				now, author, retroactive, retroactive ? why : null, null, null, details, false));
 		ticket.touch(now);
 		audit.record("TICKET_COMMUNICATION_RECORDED", "INCIDENT_TICKET", ticketId, Map.of("code",
-				new TicketCode(ticket.getTicketNumber()).text(), "channel", channel.name(), "kind", kind.name()));
+				ticket.reference(), "channel", channel.name(), "kind", kind.name()));
 	}
 
 	private static String clean(String text, int max, String message) {

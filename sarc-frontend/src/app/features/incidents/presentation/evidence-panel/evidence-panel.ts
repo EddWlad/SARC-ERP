@@ -40,7 +40,7 @@ import { formatInstant } from '../../domain/incident-time';
       </div>
 
       @if (evidence().length === 0) {
-        <p class="muted">Este ticket no tiene evidencias.</p>
+        <p class="muted">Todavía no hay evidencias.</p>
       } @else {
         <ul class="evidence">
           @for (item of evidence(); track item.id) {

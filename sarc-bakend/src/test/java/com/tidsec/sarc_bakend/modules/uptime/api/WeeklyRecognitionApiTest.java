@@ -133,7 +133,7 @@ class WeeklyRecognitionApiTest extends UptimeReportSupport {
 	}
 
 	@Test
-	void revokingTurnsTheViewBackAndAnotherKeyAppliesAgainWithTheSameFiguresKeepingTheOldRows() throws Exception {
+	void revokingKeepsTheFiguresAndAnotherKeyAppliesAgainKeepingTheOldRows() throws Exception {
 		String first = apply(UUID.randomUUID().toString()).andReturn().getResponse().getContentAsString();
 		String runId = JsonPath.read(first, "$.runId");
 		String figure = mvc.perform(get("/api/v1/uptime/summary").cookie(manager)
@@ -142,8 +142,10 @@ class WeeklyRecognitionApiTest extends UptimeReportSupport {
 
 		revoke(runId, "{\"reason\":\"Se vuelve a aplicar con otro alcance\"}").andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("REVOKED"));
+		// Revocar no apaga el bloque: lo validado es oficial con o sin reconocimiento del historico.
 		mvc.perform(get("/api/v1/uptime/summary").cookie(manager).param("equipmentId",
-				Feature005Fixtures.JAC_STATION.toString())).andExpect(jsonPath("$.weeklyOfficial").doesNotExist());
+				Feature005Fixtures.JAC_STATION.toString()).param("periodKind", "OFFICIAL"))
+				.andExpect(jsonPath("$.weeklyOfficial.kpi").value(JsonPath.<Object>read(figure, "$.weeklyOfficial.kpi")));
 		mvc.perform(get(BASE + "/current").cookie(admin)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("REVOKED")).andExpect(jsonPath("$.runId").value(runId));
 

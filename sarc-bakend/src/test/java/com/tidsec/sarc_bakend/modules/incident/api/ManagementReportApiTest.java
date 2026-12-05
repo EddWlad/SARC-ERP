@@ -33,7 +33,6 @@ import com.tidsec.sarc_bakend.modules.incident.application.result.ManagementData
 import com.tidsec.sarc_bakend.modules.incident.application.service.IncidentManagementQuery;
 import com.tidsec.sarc_bakend.modules.incident.application.service.ManagementReportService;
 import com.tidsec.sarc_bakend.modules.incident.support.IncidentReportSupport;
-import com.tidsec.sarc_bakend.modules.incident.support.TicketlessFixtures;
 import com.tidsec.sarc_bakend.support.Feature010Fixtures;
 
 /**
@@ -206,7 +205,7 @@ class ManagementReportApiTest extends IncidentReportSupport {
 			List<String> names = new ArrayList<>();
 			book.forEach(sheet -> names.add(sheet.getSheetName()));
 			assertThat(names).containsExactly("Resumen", "Tickets", "Episodios", "Bitácora", "Comunicaciones", "Visitas",
-					"Sin ticket", "Metodología");
+					"Metodología");
 			Sheet summary = book.getSheet("Resumen");
 			assertThat(summaryRow(summary, "Episodios").get(0)).isEqualTo(String.valueOf(JsonPath.<Integer>read(json, "$.totals.episodes")));
 			assertThat(summaryRow(summary, "Tickets únicos").get(0)).isEqualTo("5");
@@ -304,120 +303,80 @@ class ManagementReportApiTest extends IncidentReportSupport {
 		get(analyst(), "/summary?" + period("")).andExpect(jsonPath("$.totals.episodes").value(5));
 	}
 
-	// ----- Incidencias sin ticket (US6, A16) -----
+	// ----- Incidencias sin ticket (US6, A16; correccion del 2026-12-05) -----
 
 	/**
-	 * Tres incidencias sin ticket que cuentan (dos resueltas y una sin accion requerida) y una anulada, con el aviso
-	 * llevado al dia 11 de M2 para que el escenario no dependa del mes en que corre la prueba.
+	 * Quita el numero a dos casos del fixture, el cerrado 9003 y el abierto 9004: siguen con sus episodios y sus hitos,
+	 * como una incidencia registrada sin ticket.
 	 */
-	private void ticketless() throws Exception {
-		// Un ticket abierto del mismo equipo bloquea el registro (FR-110): se cierra solo mientras se registran.
-		List<UUID> open = jdbc.queryForList("SELECT id FROM inc_ticket WHERE state = 'OPEN'", UUID.class);
-		jdbc.update("UPDATE inc_ticket SET state = 'CLOSED' WHERE state = 'OPEN'");
-		List<UUID> ids = new ArrayList<>();
-		for (String body : List.of(TicketlessFixtures.stationConnectorReleased(UUID.randomUUID()),
-				TicketlessFixtures.chatbotResolved(UUID.randomUUID()),
-				TicketlessFixtures.noActionRequired(UUID.randomUUID()),
-				TicketlessFixtures.wallboxLoadStopped(UUID.randomUUID()))) {
-			ids.add(UUID.fromString(JsonPath.read(post(analyst(), "/ticketless", body).andExpect(status().isCreated())
-					.andReturn().getResponse().getContentAsString(), "$.id")));
-		}
-		open.forEach(id -> jdbc.update("UPDATE inc_ticket SET state = 'OPEN' WHERE id = ?", id));
-		java.sql.Timestamp reported = java.sql.Timestamp.from(at(M2.plusDays(10)).plusSeconds(9 * 3600 + 12 * 60));
-		jdbc.update("UPDATE inc_ticketless_incident SET reported_at = ?, resolved_at = CASE WHEN resolved_at IS NULL"
-				+ " THEN NULL ELSE CAST(? AS timestamptz) + INTERVAL '13 minutes' END", reported, reported);
-		UUID annulled = ids.get(3);
-		long version = jdbc.queryForObject("SELECT version FROM inc_ticketless_incident WHERE id = ?", Long.class, annulled);
-		post(analyst(), "/ticketless/" + annulled + "/annul",
-				"{\"version\":%d,\"reason\":\"Registro duplicado\"}".formatted(version)).andExpect(status().isOk());
-	}
-
-	private static List<List<String>> dataRows(Sheet sheet) {
-		List<List<String>> rows = new ArrayList<>();
-		for (int index = 5; index <= sheet.getLastRowNum(); index++) {
-			Row row = sheet.getRow(index);
-			if (row == null || cell(row, 0).isBlank()) {
-				continue;
-			}
-			List<String> cells = new ArrayList<>();
-			for (int column = 0; column < 10; column++) {
-				cells.add(cell(row, column));
-			}
-			rows.add(cells);
-		}
-		return rows;
+	private List<UUID> withoutNumber() {
+		List<UUID> ids = jdbc.queryForList(
+				"SELECT id FROM inc_ticket WHERE ticket_number IN (9003, 9004) ORDER BY ticket_number", UUID.class);
+		jdbc.update("UPDATE inc_ticket SET ticket_number = NULL WHERE ticket_number IN (9003, 9004)");
+		return ids;
 	}
 
 	@Test
-	void scenarioA16TheTicketlessBlockAgreesEverywhereAndLeavesTheTicketFiguresUnchanged() throws Exception {
+	void scenarioA16TicketlessCasesCountInTheIndicatorsAndTheBlockAgreesEverywhere() throws Exception {
 		fixture();
 		String before = summaryJson("");
-		ticketless();
+		withoutNumber();
 		String json = summaryJson("");
 
 		for (String path : List.of("$.totals", "$.measures", "$.validation", "$.byType", "$.byPriority", "$.byClass",
 				"$.references", "$.visits", "$.openTicketsAtCutOff")) {
-			assertThat(JsonPath.<Object>read(json, path)).as(path).isEqualTo(JsonPath.read(before, path));
+			assertThat(JsonPath.<Object>read(json, path)).as("mismo flujo: " + path).isEqualTo(JsonPath.read(before, path));
 		}
 		assertThat(JsonPath.<Integer>read(before, "$.ticketless.total")).isZero();
-		assertThat(JsonPath.<Integer>read(json, "$.ticketless.total")).isEqualTo(3);
-		assertThat(JsonPath.<Integer>read(json, "$.ticketless.resolved")).isEqualTo(2);
-		assertThat(JsonPath.<Integer>read(json, "$.ticketless.noActionRequired")).isEqualTo(1);
-		assertThat(JsonPath.<String>read(json, "$.ticketless.byType[0].key")).isEqualTo("CONNECTOR_STUCK");
+		assertThat(JsonPath.<Integer>read(json, "$.ticketless.total")).isEqualTo(2);
+		assertThat(JsonPath.<Integer>read(json, "$.ticketless.open")).isEqualTo(1);
+		assertThat(JsonPath.<Integer>read(json, "$.ticketless.closed")).isEqualTo(1);
+		assertThat(JsonPath.<String>read(json, "$.ticketless.byType[0].key")).isEqualTo("DISCONNECTION");
 		assertThat(JsonPath.<Integer>read(json, "$.ticketless.byType[0].count")).isEqualTo(2);
-		assertThat(JsonPath.<String>read(json, "$.ticketless.note"))
-				.isEqualTo("Las incidencias sin ticket no forman parte de los indicadores de tiempo de tickets.");
+		assertThat(JsonPath.<String>read(json, "$.ticketless.note")).isEqualTo(ManagementData.Ticketless.NOTE);
 
 		String pdf = pdfText(report("PDF", "").getResponse().getContentAsByteArray());
-		assertThat(pdf).contains("7. Incidencias sin ticket", "Incidencias sin ticket: 3", "Resueltas: 2",
-				"Sin acción requerida: 1", "Conector retenido en el vehículo",
-				"Las incidencias sin ticket no forman parte de los indicadores de tiempo de tickets.");
+		assertThat(pdf).contains("7. Incidencias sin ticket", "Incidencias sin ticket: 2 · Abiertas: 1 · Cerradas: 1");
+		assertThat(pdf.replaceAll("\\s+", " ")).as("el detalle nombra el caso sin numero").contains("Sin ticket ·");
 
 		MvcResult excel = report("XLSX", "");
 		try (var book = new XSSFWorkbook(new ByteArrayInputStream(excel.getResponse().getContentAsByteArray()))) {
 			Sheet summary = book.getSheet("Resumen");
-			assertThat(summaryRow(summary, "Incidencias sin ticket").get(0)).isEqualTo("3");
-			assertThat(summaryRow(summary, "Resueltas").get(0)).isEqualTo("2");
-			assertThat(summaryRow(summary, "Sin acción requerida").get(0)).isEqualTo("1");
-			assertThat(summaryRow(summary, "Sin ticket · Conector retenido en el vehículo").get(0)).isEqualTo("2");
+			assertThat(summaryRow(summary, "Incidencias sin ticket").get(0)).isEqualTo("2");
+			assertThat(summaryRow(summary, "Sin ticket · Abiertas").get(0)).isEqualTo("1");
+			assertThat(summaryRow(summary, "Sin ticket · Cerradas").get(0)).isEqualTo("1");
 			assertThat(summaryRow(summary, "Tickets únicos").get(0)).isEqualTo("5");
-			List<List<String>> rows = dataRows(book.getSheet("Sin ticket"));
-			assertThat(rows).hasSize(JsonPath.<Integer>read(json, "$.ticketless.total"));
-			List<String> noAction = rows.stream().filter(row -> row.get(5).equals("Sin acción requerida")).findFirst()
-					.orElseThrow();
-			assertThat(noAction.get(7)).isEqualTo(TicketlessFixtures.NO_ACTION_REASON);
-			assertThat(noAction.get(8)).isEqualTo("No aplica");
-			assertThat(noAction.get(9)).isNotBlank();
-			assertThat(rows).extracting(row -> row.get(1)).anyMatch(element -> element.contains("Conector 2"));
+			assertThat(book.getSheet("Sin ticket")).as("ya no hay hoja aparte").isNull();
 		}
 		String id = excel.getResponse().getHeader("X-Report-Id");
 		assertThat(jdbc.queryForObject("SELECT details->>'ticketlessCount' FROM audit_event WHERE entity_id = ?::uuid"
-				+ " AND action = 'INCIDENT_MANAGEMENT_REPORT_GENERATED'", String.class, id)).isEqualTo("3");
+				+ " AND action = 'INCIDENT_MANAGEMENT_REPORT_GENERATED'", String.class, id)).isEqualTo("2");
 	}
 
 	@Test
-	void withAPriorityFilterTheTicketlessBlockIsZeroWithItsNote() throws Exception {
+	void theFiltersApplyToTicketlessCasesLikeToTickets() throws Exception {
 		fixture();
-		ticketless();
+		withoutNumber();
 
-		String json = summaryJson("&priority=HIGH");
-
-		assertThat(JsonPath.<Integer>read(json, "$.ticketless.total")).isZero();
-		assertThat(JsonPath.<String>read(json, "$.ticketless.note")).isEqualTo("Las incidencias sin ticket no tienen prioridad");
+		assertThat(JsonPath.<Integer>read(summaryJson("&priority=HIGH"), "$.ticketless.total")).isEqualTo(2);
+		assertThat(JsonPath.<Integer>read(summaryJson("&priority=MEDIUM"), "$.ticketless.total")).isZero();
+		assertThat(JsonPath.<Integer>read(summaryJson("&network=JAC"), "$.ticketless.total")).isZero();
 	}
 
 	@Test
-	void aReportIssuedBeforeTheTicketlessRecordsKeepsItsFingerprints() throws Exception {
+	void aReportIssuedBeforeAssigningTheNumberKeepsItsFingerprint() throws Exception {
 		fixture();
+		UUID closed = withoutNumber().get(0);
+		// El fixture inserta 9001 a 9005 sin pasar por el contador; el siguiente numero va despues.
+		jdbc.update("UPDATE inc_ticket_numbering SET next_number = 9100 WHERE id = 1");
 		MvcResult first = report("XLSX", "");
 		String id = first.getResponse().getHeader("X-Report-Id");
 		java.time.Instant cutOff = java.time.Instant.parse(first.getResponse().getHeader("X-Report-Cut-Off"));
 		String issuedRows = jdbc.queryForObject("SELECT details->>'rowsSha256' FROM audit_event WHERE entity_id = ?::uuid"
 				+ " AND action = 'INCIDENT_MANAGEMENT_REPORT_GENERATED'", String.class, id);
-		String issuedTicketless = jdbc.queryForObject("SELECT details->>'ticketlessSha256' FROM audit_event"
-				+ " WHERE entity_id = ?::uuid AND action = 'INCIDENT_MANAGEMENT_REPORT_GENERATED'", String.class, id);
 		Thread.sleep(25);
-		ticketless();
+		post(analyst(), "/tickets/" + closed + "/assign-number", "{\"version\":%d}".formatted(versionOf(closed)))
+				.andExpect(status().isOk());
 
 		SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("lector", "x", "ROLE_ANALISTA"));
 		try {
@@ -425,11 +384,11 @@ class ManagementReportApiTest extends IncidentReportSupport {
 			ManagementData rebuilt = new TransactionTemplate(transactions).execute(status -> query.management(selection, cutOff));
 			ManagementData now = new TransactionTemplate(transactions)
 					.execute(status -> query.management(selection, java.time.Instant.now()));
-			assertThat(ManagementReportService.rowsSha256(rebuilt)).isEqualTo(issuedRows);
-			assertThat(ManagementReportService.ticketlessSha256(rebuilt)).isEqualTo(issuedTicketless);
-			assertThat(rebuilt.ticketless().total()).isZero();
-			assertThat(ManagementReportService.rowsSha256(now)).as("los tickets no cambian").isEqualTo(issuedRows);
-			assertThat(ManagementReportService.ticketlessSha256(now)).isNotEqualTo(issuedTicketless);
+			assertThat(ManagementReportService.rowsSha256(rebuilt)).as("el caso sigue «Sin ticket» en su corte")
+					.isEqualTo(issuedRows);
+			assertThat(rebuilt.ticketless().total()).isEqualTo(2);
+			assertThat(now.ticketless().total()).isEqualTo(1);
+			assertThat(ManagementReportService.rowsSha256(now)).isNotEqualTo(issuedRows);
 		}
 		finally {
 			SecurityContextHolder.clearContext();

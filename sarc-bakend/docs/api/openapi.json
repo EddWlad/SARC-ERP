@@ -2851,38 +2851,10 @@
         }
       }
     },
-    "/api/v1/incidents/ticketless" : {
+    "/api/v1/incidents/tickets/{id}/assign-number" : {
       "post" : {
-        "tags" : [ "ticketless-incident-controller" ],
-        "operationId" : "register_1",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/RegisterTicketlessRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/TicketlessDetailResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/incidents/ticketless/{id}/open-ticket" : {
-      "post" : {
-        "tags" : [ "ticketless-incident-controller" ],
-        "operationId" : "openTicket",
+        "tags" : [ "ticket-lifecycle-controller" ],
+        "operationId" : "assignTicketNumber",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -2896,7 +2868,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/OpenTicketFromTicketlessRequest"
+                "$ref" : "#/components/schemas/AssignNumberRequest"
               }
             }
           },
@@ -2909,130 +2881,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TicketDetailResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/incidents/ticketless/{id}/evidence" : {
-      "post" : {
-        "tags" : [ "ticketless-incident-controller" ],
-        "operationId" : "addEvidence",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "name" : "description",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "multipart/form-data" : {
-              "schema" : {
-                "type" : "object",
-                "properties" : {
-                  "file" : {
-                    "type" : "string",
-                    "format" : "binary"
-                  }
-                },
-                "required" : [ "file" ]
-              }
-            }
-          }
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/TicketlessDetailResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/incidents/ticketless/{id}/corrections" : {
-      "post" : {
-        "tags" : [ "ticketless-incident-controller" ],
-        "operationId" : "correct_1",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/CorrectTicketlessRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/TicketlessDetailResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/incidents/ticketless/{id}/annul" : {
-      "post" : {
-        "tags" : [ "ticketless-incident-controller" ],
-        "operationId" : "annul_1",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/AnnulTicketlessRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/TicketlessDetailResponse"
                 }
               }
             }
@@ -4253,7 +4101,7 @@
       },
       "patch" : {
         "tags" : [ "intermittency-window-controller" ],
-        "operationId" : "correct_2",
+        "operationId" : "correct_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -6832,33 +6680,6 @@
         }
       }
     },
-    "/api/v1/incidents/ticketless/{id}" : {
-      "get" : {
-        "tags" : [ "ticketless-incident-controller" ],
-        "operationId" : "detail_3",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/TicketlessDetailResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/incidents/summary" : {
       "get" : {
         "tags" : [ "incident-report-controller" ],
@@ -7148,7 +6969,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "OPEN", "CLOSED", "TICKETLESS_RESOLVED", "TICKETLESS_NO_ACTION", "ANNULLED" ]
+              "enum" : [ "OPEN", "CLOSED" ]
             },
             "uniqueItems" : true
           }
@@ -8388,23 +8209,6 @@
         },
         "required" : [ "status", "version" ]
       },
-      "SourceTicketless" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "registeredAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "registeredBy" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "id", "registeredAt" ]
-      },
       "TicketClosure" : {
         "type" : "object",
         "properties" : {
@@ -8601,10 +8405,6 @@
             "items" : {
               "type" : "string"
             }
-          },
-          "sourceTicketless" : {
-            "type" : "null",
-            "$ref" : "#/components/schemas/SourceTicketless"
           }
         },
         "required" : [ "allowedActions", "communications", "connectors", "description", "episodes", "evidence", "relations", "reportOrigin", "summary", "timeline", "visits" ]
@@ -8700,7 +8500,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "TICKET_CREATED", "VALIDATION", "CORRECTIVE_ACTION", "ESCALATED", "OBSERVATION", "DATA_CORRECTED", "PRIORITY_CHANGED", "RESPONSIBLE_ASSIGNED", "SHIFT_HANDOVER", "RECLASSIFIED", "VISIT_STAGE", "COMMUNICATION_RECORDED", "EVIDENCE_ADDED", "MILESTONE_RECORDED", "MILESTONE_CORRECTED", "TICKET_CLOSED", "TICKET_REOPENED", "RELATION_ADDED", "PRIOR_HANDLING" ]
+            "enum" : [ "TICKET_CREATED", "VALIDATION", "CORRECTIVE_ACTION", "ESCALATED", "OBSERVATION", "DATA_CORRECTED", "PRIORITY_CHANGED", "RESPONSIBLE_ASSIGNED", "SHIFT_HANDOVER", "RECLASSIFIED", "VISIT_STAGE", "COMMUNICATION_RECORDED", "EVIDENCE_ADDED", "MILESTONE_RECORDED", "MILESTONE_CORRECTED", "TICKET_CLOSED", "TICKET_REOPENED", "RELATION_ADDED", "PRIOR_HANDLING", "TICKET_NUMBER_ASSIGNED" ]
           },
           "occurredAt" : {
             "type" : "string",
@@ -8980,9 +8780,12 @@
           "stateAtPeriodEnd" : {
             "type" : [ "string", "null" ],
             "enum" : [ "OPEN", "CLOSED" ]
+          },
+          "withTicket" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "code", "elementClass", "elementLabel", "episodeCount", "id", "incidentType", "incidentTypeLabel", "lastActivityAt", "priority", "responsible", "state", "t0", "version" ]
+        "required" : [ "code", "elementClass", "elementLabel", "episodeCount", "id", "incidentType", "incidentTypeLabel", "lastActivityAt", "priority", "responsible", "state", "t0", "version", "withTicket" ]
       },
       "TicketVisitResponse" : {
         "type" : "object",
@@ -11575,6 +11378,9 @@
             "type" : [ "string", "null" ],
             "maxLength" : 300,
             "minLength" : 0
+          },
+          "withTicket" : {
+            "type" : [ "boolean", "null" ]
           }
         },
         "required" : [ "clientRequestId", "description", "elementClass", "incidentType" ]
@@ -11848,7 +11654,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "TICKET_CREATED", "VALIDATION", "CORRECTIVE_ACTION", "ESCALATED", "OBSERVATION", "DATA_CORRECTED", "PRIORITY_CHANGED", "RESPONSIBLE_ASSIGNED", "SHIFT_HANDOVER", "RECLASSIFIED", "VISIT_STAGE", "COMMUNICATION_RECORDED", "EVIDENCE_ADDED", "MILESTONE_RECORDED", "MILESTONE_CORRECTED", "TICKET_CLOSED", "TICKET_REOPENED", "RELATION_ADDED", "PRIOR_HANDLING" ]
+            "enum" : [ "TICKET_CREATED", "VALIDATION", "CORRECTIVE_ACTION", "ESCALATED", "OBSERVATION", "DATA_CORRECTED", "PRIORITY_CHANGED", "RESPONSIBLE_ASSIGNED", "SHIFT_HANDOVER", "RECLASSIFIED", "VISIT_STAGE", "COMMUNICATION_RECORDED", "EVIDENCE_ADDED", "MILESTONE_RECORDED", "MILESTONE_CORRECTED", "TICKET_CLOSED", "TICKET_REOPENED", "RELATION_ADDED", "PRIOR_HANDLING", "TICKET_NUMBER_ASSIGNED" ]
           },
           "occurredAt" : {
             "type" : [ "string", "null" ],
@@ -11999,417 +11805,12 @@
         },
         "required" : [ "version" ]
       },
-      "RegisterTicketlessRequest" : {
-        "type" : "object",
-        "properties" : {
-          "clientRequestId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "elementClass" : {
-            "type" : "string",
-            "enum" : [ "EQUIPMENT", "CHATBOT_SERVICE", "SITE_ELEMENT" ]
-          },
-          "equipmentId" : {
-            "type" : [ "string", "null" ],
-            "format" : "uuid"
-          },
-          "connectorIds" : {
-            "type" : [ "array", "null" ],
-            "items" : {
-              "type" : "string",
-              "format" : "uuid"
-            },
-            "maxItems" : 3,
-            "minItems" : 0
-          },
-          "chatbotScope" : {
-            "type" : [ "string", "null" ],
-            "enum" : [ "TOTAL", "PARTIAL" ]
-          },
-          "siteElement" : {
-            "type" : "null",
-            "$ref" : "#/components/schemas/SiteElementRequest"
-          },
-          "incidentType" : {
-            "type" : "string",
-            "enum" : [ "WAIT_FOR_CONNECTION", "DISCONNECTION", "CONNECTOR_FAILURE", "EMERGENCY_STOP", "CONNECTOR_STUCK", "CANNOT_STOP_CHARGING", "KIA_PERSISTENT_OUTAGE", "INTERMITTENCY", "INSTALLATION_OR_CONNECTIVITY", "CHATBOT_SERVICE_FAILURE", "SITE_ELEMENT_FAILURE", "UNCATALOGED" ]
-          },
-          "description" : {
-            "type" : "string",
-            "maxLength" : 500,
-            "minLength" : 0
-          },
-          "reportOrigin" : {
-            "type" : [ "string", "null" ],
-            "enum" : [ "PLATFORM", "CHATBOT", "SITE_STAFF", "CUSTOMER", "PROVIDER", "OTHER" ]
-          },
-          "reportOriginDetail" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 200,
-            "minLength" : 0
-          },
-          "reportedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "outcome" : {
-            "type" : "string",
-            "enum" : [ "RESOLVED", "NO_ACTION_REQUIRED" ]
-          },
-          "actionTaken" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 500,
-            "minLength" : 0
-          },
-          "resolutionConfirmation" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 300,
-            "minLength" : 0
-          },
-          "resolvedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
-          },
-          "noActionReason" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 500,
-            "minLength" : 0
-          },
-          "openTicketOverrideReason" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 300,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "clientRequestId", "description", "elementClass", "incidentType", "outcome", "reportedAt" ]
-      },
-      "Annulment" : {
-        "type" : "object",
-        "properties" : {
-          "annulledAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "annulledBy" : {
-            "type" : [ "string", "null" ]
-          },
-          "reason" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "annulledAt", "reason" ]
-      },
-      "ConvertedTicket" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "code" : {
-            "type" : "string"
-          },
-          "openedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "openedBy" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "code", "id", "openedAt" ]
-      },
-      "Element" : {
-        "type" : "object",
-        "properties" : {
-          "elementClass" : {
-            "type" : "string",
-            "enum" : [ "EQUIPMENT", "CHATBOT_SERVICE", "SITE_ELEMENT" ]
-          },
-          "label" : {
-            "type" : "string"
-          },
-          "network" : {
-            "type" : [ "string", "null" ]
-          },
-          "connectors" : {
-            "type" : "array",
-            "items" : {
-              "type" : "integer",
-              "format" : "int32"
-            }
-          }
-        },
-        "required" : [ "connectors", "elementClass", "label" ]
-      },
-      "Evidence" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "format" : {
-            "type" : "string",
-            "enum" : [ "JPEG", "PNG", "WEBP", "PDF" ]
-          },
-          "originalName" : {
-            "type" : "string"
-          },
-          "description" : {
-            "type" : [ "string", "null" ]
-          },
-          "uploadedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "uploadedBy" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "format", "id", "originalName", "uploadedAt" ]
-      },
-      "History" : {
-        "type" : "object",
-        "properties" : {
-          "type" : {
-            "type" : "string",
-            "enum" : [ "REGISTERED", "DATA_CORRECTED", "EVIDENCE_ADDED", "ANNULLED", "CONVERTED" ]
-          },
-          "recordedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "recordedBy" : {
-            "type" : [ "string", "null" ]
-          },
-          "justification" : {
-            "type" : [ "string", "null" ]
-          },
-          "details" : {
-            "type" : [ "object", "null" ],
-            "additionalProperties" : { }
-          }
-        },
-        "required" : [ "recordedAt", "type" ]
-      },
-      "Permissions" : {
-        "type" : "object",
-        "properties" : {
-          "canEdit" : {
-            "type" : "boolean"
-          },
-          "canOpenTicket" : {
-            "type" : "boolean"
-          }
-        },
-        "required" : [ "canEdit", "canOpenTicket" ]
-      },
-      "TicketlessDetailResponse" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "status" : {
-            "type" : "string",
-            "enum" : [ "RECORDED", "ANNULLED", "CONVERTED" ]
-          },
-          "outcome" : {
-            "type" : "string",
-            "enum" : [ "RESOLVED", "NO_ACTION_REQUIRED" ]
-          },
-          "stateLabel" : {
-            "type" : "string"
-          },
-          "element" : {
-            "$ref" : "#/components/schemas/Element"
-          },
-          "incidentType" : {
-            "type" : "string",
-            "enum" : [ "WAIT_FOR_CONNECTION", "DISCONNECTION", "CONNECTOR_FAILURE", "EMERGENCY_STOP", "CONNECTOR_STUCK", "CANNOT_STOP_CHARGING", "KIA_PERSISTENT_OUTAGE", "INTERMITTENCY", "INSTALLATION_OR_CONNECTIVITY", "CHATBOT_SERVICE_FAILURE", "SITE_ELEMENT_FAILURE", "UNCATALOGED" ]
-          },
-          "incidentTypeLabel" : {
-            "type" : "string"
-          },
-          "reportOrigin" : {
-            "type" : "string",
-            "enum" : [ "PLATFORM", "CHATBOT", "SITE_STAFF", "CUSTOMER", "PROVIDER", "OTHER" ]
-          },
-          "reportOriginDetail" : {
-            "type" : [ "string", "null" ]
-          },
-          "description" : {
-            "type" : "string"
-          },
-          "reportedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "actionTaken" : {
-            "type" : [ "string", "null" ]
-          },
-          "resolutionConfirmation" : {
-            "type" : [ "string", "null" ]
-          },
-          "resolvedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
-          },
-          "noActionReason" : {
-            "type" : [ "string", "null" ]
-          },
-          "openTicketOverrideReason" : {
-            "type" : [ "string", "null" ]
-          },
-          "convertedTicket" : {
-            "type" : "null",
-            "$ref" : "#/components/schemas/ConvertedTicket"
-          },
-          "annulment" : {
-            "type" : "null",
-            "$ref" : "#/components/schemas/Annulment"
-          },
-          "evidence" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Evidence"
-            }
-          },
-          "history" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/History"
-            }
-          },
-          "version" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "permissions" : {
-            "$ref" : "#/components/schemas/Permissions"
-          }
-        },
-        "required" : [ "description", "element", "evidence", "history", "id", "incidentType", "incidentTypeLabel", "outcome", "permissions", "reportOrigin", "reportedAt", "stateLabel", "status", "version" ]
-      },
-      "OpenTicketFromTicketlessRequest" : {
-        "type" : "object",
-        "properties" : {
-          "clientRequestId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "version" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "priority" : {
-            "type" : [ "string", "null" ],
-            "enum" : [ "MEDIUM", "HIGH", "CRITICAL" ]
-          },
-          "priorityReason" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 500,
-            "minLength" : 0
-          },
-          "t0" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
-          },
-          "t0Reason" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 500,
-            "minLength" : 0
-          },
-          "duplicateOverrideReason" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 300,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "clientRequestId", "version" ]
-      },
-      "Changes" : {
-        "type" : "object",
-        "properties" : {
-          "description" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 500,
-            "minLength" : 0
-          },
-          "reportOrigin" : {
-            "type" : [ "string", "null" ],
-            "enum" : [ "PLATFORM", "CHATBOT", "SITE_STAFF", "CUSTOMER", "PROVIDER", "OTHER" ]
-          },
-          "reportOriginDetail" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 200,
-            "minLength" : 0
-          },
-          "incidentType" : {
-            "type" : [ "string", "null" ],
-            "enum" : [ "WAIT_FOR_CONNECTION", "DISCONNECTION", "CONNECTOR_FAILURE", "EMERGENCY_STOP", "CONNECTOR_STUCK", "CANNOT_STOP_CHARGING", "KIA_PERSISTENT_OUTAGE", "INTERMITTENCY", "INSTALLATION_OR_CONNECTIVITY", "CHATBOT_SERVICE_FAILURE", "SITE_ELEMENT_FAILURE", "UNCATALOGED" ]
-          },
-          "reportedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
-          },
-          "outcome" : {
-            "type" : [ "string", "null" ],
-            "enum" : [ "RESOLVED", "NO_ACTION_REQUIRED" ]
-          },
-          "actionTaken" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 500,
-            "minLength" : 0
-          },
-          "resolutionConfirmation" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 300,
-            "minLength" : 0
-          },
-          "resolvedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
-          },
-          "noActionReason" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 500,
-            "minLength" : 0
-          }
-        }
-      },
-      "CorrectTicketlessRequest" : {
+      "AssignNumberRequest" : {
         "type" : "object",
         "properties" : {
           "version" : {
             "type" : "integer",
             "format" : "int64"
-          },
-          "justification" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 500,
-            "minLength" : 0
-          },
-          "changes" : {
-            "$ref" : "#/components/schemas/Changes"
-          }
-        },
-        "required" : [ "changes", "version" ]
-      },
-      "AnnulTicketlessRequest" : {
-        "type" : "object",
-        "properties" : {
-          "version" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "reason" : {
-            "type" : [ "string", "null" ],
-            "maxLength" : 500,
-            "minLength" : 0
           }
         },
         "required" : [ "version" ]
@@ -16225,11 +15626,11 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "resolved" : {
+          "open" : {
             "type" : "integer",
             "format" : "int32"
           },
-          "noActionRequired" : {
+          "closed" : {
             "type" : "integer",
             "format" : "int32"
           },
@@ -16243,7 +15644,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "byType", "noActionRequired", "note", "resolved", "total" ]
+        "required" : [ "byType", "closed", "note", "open", "total" ]
       },
       "IncidentTimeMeasure" : {
         "type" : "object",
