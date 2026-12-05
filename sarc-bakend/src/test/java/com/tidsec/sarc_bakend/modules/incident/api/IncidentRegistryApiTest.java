@@ -118,6 +118,18 @@ class IncidentRegistryApiTest extends IncidentApiSupport {
 	}
 
 	@Test
+	void aTicketlessCaseIsFoundByTheReferenceShownOnScreen() throws Exception {
+		String shown = "Sin ticket · " + wallbox.toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
+
+		registry(analyst(), "search=" + shown).andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.items[0].id").value(wallbox.toString()))
+				.andExpect(jsonPath("$.items[0].numberLabel").value(shown));
+		get(analyst(), "/tickets?search=" + wallbox.toString().substring(0, 8)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.items[0].id").value(wallbox.toString()));
+	}
+
+	@Test
 	void aCodeBeforeTheStartNumberSaysItBelongsToThePreviousSequence() throws Exception {
 		registry(analyst(), "search=TICKET-0001").andExpect(jsonPath("$.totalElements").value(0))
 				.andExpect(jsonPath("$.notice").value("TICKET_BEFORE_START"));

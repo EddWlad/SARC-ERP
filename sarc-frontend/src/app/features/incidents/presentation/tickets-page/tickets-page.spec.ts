@@ -9,6 +9,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { SessionStore } from '../../../../core/auth/session-store';
+import { axeViolations } from '../../../../shared/testing/axe';
 import { MessageDialog } from '../message-dialog/message-dialog';
 import { TicketCreateDialog } from '../ticket-create-dialog/ticket-create-dialog';
 import { TicketsPage } from './tickets-page';
@@ -166,6 +167,13 @@ describe('TicketsPage', () => {
     expect(rows[1].textContent).toContain('Cerrado');
     expect(rows[2].textContent).toContain('Abierto');
   });
+
+  it('el Registro con casos con y sin ticket no tiene violaciones de axe', async () => {
+    const fixture = setup(true);
+    await load(fixture, page([ticket('TICKET-9001'), withoutTicket('inc-1')]));
+
+    expect(await axeViolations(fixture.nativeElement as HTMLElement)).toEqual([]);
+  }, 30_000);
 
   it('con o sin ticket, el enlace de cada fila va al mismo detalle', async () => {
     const fixture = setup(true);

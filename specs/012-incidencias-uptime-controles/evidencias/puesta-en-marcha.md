@@ -1,4 +1,4 @@
-# Puesta en marcha de la Feature 012 (T119, preparada y sin ejecutar)
+# Puesta en marcha de la Feature 012 (T119, preparada; ensayo T012 hecho)
 
 Este procedimiento está preparado y no se ha ejecutado. Publicar y operar en producción requiere la autorización explícita del responsable. Cada paso marcado con «Autorización» espera su visto bueno.
 
@@ -7,10 +7,8 @@ Este procedimiento está preparado y no se ha ejecutado. Publicar y operar en pr
 - Rama `012-incidencias-uptime-controles`, solo local, sin publicar en `origin`. Ya integra `origin/main`, con la V023 de Enerlink.
 - Migraciones nuevas: `V024__incidencias_sin_ticket.sql`, `V025__uptime_informe_semanal_oficial.sql`, `V026__incidencias_sin_ticket_con_hitos.sql` y `V027__retirar_tablas_sin_ticket_v024.sql`. No escriben en `upt_measurement*` ni en filas existentes de `inc_ticket*` (V026 solo quita el `NOT NULL` del número y agrega una columna nula). V027 retira las tablas `inc_ticketless_*` y la columna `inc_ticket.source_ticketless_id` que creó V024: en producción nacen y se retiran en el mismo despliegue, sin datos.
 - Puertas locales en verde (T117) y rendimiento dentro de las metas (T113, ver `rendimiento.md`). El tablero con 52 semanas oficiales va justo.
-- Pendientes antes de publicar:
-  - T012: ensayo sobre una copia restaurada de producción.
-  - T120: sesión cronometrada.
-  - Cierre de US2 (T050).
+- Ensayo sobre una copia restaurada de producción (T012) hecho el 2026-12-05: ver [`ensayo-migraciones.md`](ensayo-migraciones.md). El paso 1 queda cumplido.
+- Pendiente antes de publicar: la sesión cronometrada (T120), con una persona.
 
 ## 1. Ensayo previo sobre copia (B2 del quickstart) — Autorización
 
@@ -68,4 +66,6 @@ Este procedimiento está preparado y no se ha ejecutado. Publicar y operar en pr
 ## Vuelta atrás
 
 - **El reconocimiento sale mal:** revocar. Las cifras no cambian: el reconocimiento solo escribe el libro, no `upt_measurement*`.
-- **La versión falla:** volver a la versión anterior con el flujo vigente. La versión anterior ignora las tablas y columnas nuevas de V024 a V027. Ojo: una incidencia sin ticket registrada con la versión nueva tiene el número nulo, y la versión anterior lo espera siempre; antes de volver atrás, asignar número a esas incidencias. No se editan ni se borran migraciones aplicadas.
+- **La versión falla antes de que alguien registre una incidencia sin ticket:** volver a la versión anterior con el flujo vigente. El ensayo T012 lo comprobó: la versión publicada arranca sobre la base en V027 e ignora las tablas y columnas nuevas ([`ensayo-migraciones.md`](ensayo-migraciones.md)).
+- **La versión falla después de registrar incidencias sin ticket:** **no volver atrás**, corregir hacia adelante. Con un número nulo, el listado y el detalle de tickets de la versión anterior dan HTTP 500. Asignar número devuelve el listado a 200, pero el detalle de esos casos sigue en 500 por el evento `TICKET_NUMBER_ASSIGNED`. Para saber si ya ocurrió: `SELECT count(*) FROM inc_ticket WHERE ticket_number IS NULL OR number_assigned_at IS NOT NULL;` debe dar 0 para volver atrás.
+- No se editan ni se borran migraciones aplicadas.

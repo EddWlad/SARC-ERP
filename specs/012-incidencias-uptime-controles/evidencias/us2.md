@@ -45,3 +45,15 @@ Base desechable de Testcontainers (`Feature012BrowserSandbox`), usuario Analista
 - `notice` también devuelve `TICKET_BEFORE_START` cuando se busca un código anterior al número inicial, para conservar el aviso de 010 en el Registro.
 - La respuesta del Registro agrega `incidentTypeLabel` a cada fila.
 - La pantalla no ofrece filtro por responsable (no existía en 010); el parámetro `responsibleId` sí está en la API.
+
+## Cierre de US2 tras la corrección del 2026-12-05 (T050)
+
+La corrección del responsable (decisión 11 de CC-PRD-012) cambió esta historia. Ya no se «abre un ticket» desde una incidencia: la incidencia sin ticket es el mismo caso, con el mismo flujo, y «Asignar ticket» le da el siguiente número. Por eso A15 cambia a propósito: «Control de tickets» incluye ahora los casos sin ticket con su referencia al corte. `TicketlessConversionApiTest`, `TicketlessConversionConcurrencyTest` y la conversión con «Gestión previa sin ticket» se retiraron junto con la pila aparte.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas de 010 y del Registro | Verdes en la suite completa del backend (1.587 pruebas, 0 fallos). Incluye `IncidentRegistryApiTest`, `TicketlessFlowApiTest` (asignar número una sola vez, versión vieja y ya numerado con 409), `ManagementReportApiTest` (huella de un informe emitido antes de asignar el número) e `IncidentSecurityTest` |
+| Revisión de código (corrección y V027) | Un hallazgo corregido: la referencia «Sin ticket · XXXXXXXX» que muestra la pantalla no se podía buscar, porque el Registro y el listado solo indexaban «sin ticket». Ahora indexan la referencia completa; lo prueba `aTicketlessCaseIsFoundByTheReferenceShownOnScreen`. Sin otros hallazgos: no se desempaqueta el número nulo en ningún uso, los informes ordenan por la referencia (texto) y el CSV deja vacío el número nulo |
+| Accesibilidad | El Registro con casos con y sin ticket pasa axe (WCAG 2.2 AA, sin contraste, que se revisa en el navegador): nueva prueba en `tickets-page.spec.ts`. El diálogo de registro ya tenía la suya (`ticket-create-dialog.spec.ts`) |
+| Navegador (sandbox QA012, 2026-12-05) | Registro sin ticket con hitos T0 a T4; T1 registrado; aviso de caso abierto del mismo elemento con «Registrar de todos modos» y motivo; «Asignar ticket» pasó el caso a TICKET-9001 conservando hitos y cronología; filtro «Sin ticket» del Registro |
+| Ensayo sobre copia de producción | Ver [`ensayo-migraciones.md`](ensayo-migraciones.md): Registro p95 88 ms y resumen de gestión p95 101 ms con los datos reales |

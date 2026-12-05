@@ -36,7 +36,7 @@ class IncidentRegistryRepositoryAdapter implements IncidentRegistryRepository {
 			       t.created_at AS created_at, t.last_activity_at AS last_activity, %s AS priority_rank,
 			       t.priority AS priority, t.current_responsible_id AS responsible_id,
 			       lower(t.current_responsible_name) AS responsible,
-			       lower(coalesce(t.ticket_code, 'sin ticket') || ' ' || t.description || ' '
+			       lower(coalesce(t.ticket_code, 'sin ticket · ' || substr(t.id::text, 1, 8)) || ' ' || t.description || ' '
 			         || coalesce(t.equipment_label_at_t0, '') || ' ' || coalesce(t.site_label_at_t0, '') || ' '
 			         || coalesce(t.element_name, '')) AS haystack
 			  FROM inc_ticket t

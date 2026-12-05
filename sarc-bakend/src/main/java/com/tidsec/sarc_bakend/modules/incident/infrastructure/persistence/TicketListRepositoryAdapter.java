@@ -96,7 +96,7 @@ class TicketListRepositoryAdapter implements TicketListRepository {
 		}
 		if (query.search() != null && !query.search().isBlank()) {
 			String like = "%" + escapeLike(query.search().strip().toLowerCase(Locale.ROOT)) + "%";
-			clauses.add("(lower(t.ticket_code) LIKE ? ESCAPE '\\' OR lower(t.description) LIKE ? ESCAPE '\\'"
+			clauses.add("(lower(coalesce(t.ticket_code, 'sin ticket · ' || substr(t.id::text, 1, 8))) LIKE ? ESCAPE '\\' OR lower(t.description) LIKE ? ESCAPE '\\'"
 					+ " OR lower(t.current_responsible_name) LIKE ? ESCAPE '\\'"
 					+ " OR lower(coalesce(t.equipment_label_at_t0, '')) LIKE ? ESCAPE '\\')");
 			for (int i = 0; i < 4; i++) {
