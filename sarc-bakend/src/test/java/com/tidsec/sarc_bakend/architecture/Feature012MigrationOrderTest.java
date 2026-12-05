@@ -23,8 +23,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Orden de migraciones de la Feature 012 sobre la version publicada (2026-12-04): la base de produccion
- * ya tiene la V023 de Enerlink (Feature 014). Una base en V023 con datos sinteticos se migra a V024 y
- * V025 de la 012, la aplicacion arranca con {@code ddl-auto=validate} y ninguna tabla previa cambia
+ * ya tiene la V023 de Enerlink (Feature 014). Una base en V023 con datos sinteticos se migra a V024
+ * a V027 de la 012, la aplicacion arranca con {@code ddl-auto=validate} y ninguna tabla previa cambia
  * (conteo y huella md5 de las columnas previas). Contenedor propio y desechable.
  */
 @SpringBootTest
@@ -57,16 +57,29 @@ class Feature012MigrationOrderTest {
 	@Autowired JdbcTemplate jdbc;
 
 	@Test
-	void appliesV024AndV025AfterTheEnerlinkV023() {
+	void appliesTheFeature012MigrationsAfterTheEnerlinkV023() {
 		List<Map<String, Object>> history = jdbc.queryForList("""
 				SELECT version, description, success FROM flyway_schema_history
-				WHERE version IN ('023', '024', '025') ORDER BY installed_rank""");
+				WHERE version IN ('023', '024', '025', '026', '027') ORDER BY installed_rank""");
 		assertThat(history).extracting(row -> row.get("version") + " " + row.get("description") + " "
 				+ row.get("success")).containsExactly(
 						"023 consumo enerlink instancias true",
 						"024 incidencias sin ticket true",
-						"025 uptime informe semanal oficial true");
+						"025 uptime informe semanal oficial true",
+						"026 incidencias sin ticket con hitos true",
+						"027 retirar tablas sin ticket v024 true");
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE NOT success",
+				Integer.class)).isZero();
+	}
+
+	@Test
+	void theSeparateTicketlessTablesOfV024AreGone() {
+		assertThat(jdbc.queryForObject("""
+				SELECT count(*) FROM information_schema.tables
+				WHERE table_schema = 'public' AND table_name LIKE 'inc\\_ticketless%'""", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("""
+				SELECT count(*) FROM information_schema.columns
+				WHERE table_schema = 'public' AND table_name = 'inc_ticket' AND column_name = 'source_ticketless_id'""",
 				Integer.class)).isZero();
 	}
 

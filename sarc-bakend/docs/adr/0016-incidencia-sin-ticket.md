@@ -1,6 +1,8 @@
 # ADR 0016: Incidencia sin ticket
 
-- Estado: aceptada (Feature 012, 2026-12-01)
+- Estado: sustituida el 2026-12-05. El responsable aclaró que la incidencia sin ticket sigue el mismo flujo que un
+  ticket; se modela como `inc_ticket` con `ticket_number` nulo (V026) y «Asignar ticket» le da número después. V027
+  retira las tablas `inc_ticketless_*` y `inc_ticket.source_ticketless_id`. Lo que sigue queda como registro histórico.
 - Contexto: `specs/012-incidencias-uptime-controles/` (spec FR-101 a FR-119, research R1 a R7, data-model §1)
 
 ## Decisión

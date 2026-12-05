@@ -10,6 +10,8 @@ Convenciones heredadas de V021 y V013: identificadores `UUID` generados en la ap
 
 ## 1. Incidencias (V024)
 
+> **Sustituido el 2026-12-05.** La incidencia sin ticket es un `inc_ticket` con `ticket_number` nulo y `number_assigned_at` (V026), con el mismo flujo que un ticket. V027 retira las tablas `inc_ticketless_*` y `inc_ticket.source_ticketless_id` descritas abajo; esta sección queda como registro histórico.
+
 ### 1.1 `inc_ticketless_incident` — Incidencia sin ticket
 
 | Columna | Tipo | Nulo | Regla |
