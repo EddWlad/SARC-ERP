@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { WeekOption } from '../../../../shared/ui/week-select/week-option';
 import { UptimeFilters } from '../../application/dashboard-facade';
 import { UptimeFilterBar } from './uptime-filter-bar';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 const WEEKS: WeekOption[] = [
   {
@@ -174,4 +175,14 @@ describe('UptimeFilterBar', () => {
     expect([bar.officialFrom(), bar.officialTo()]).toEqual([null, null]);
     fixture.nativeElement.remove();
   });
+
+  it('sin violaciones de axe con «Últimos 7 días» y con «Semanas oficiales» (FR-163)', async () => {
+    const { fixture, host, choose } = setup();
+    expect(await axeViolations(host)).toEqual([]);
+
+    await choose('Semanas oficiales');
+
+    expect(await axeViolations(host)).toEqual([]);
+    fixture.nativeElement.remove();
+  }, 30_000);
 });

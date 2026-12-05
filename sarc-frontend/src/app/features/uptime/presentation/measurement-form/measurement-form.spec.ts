@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { EMPTY } from 'rxjs';
 
 import { ObservationDetailResponse } from '../../../../core/api/generated';
+import { axeViolations } from '../../../../shared/testing/axe';
 import { MeasurementForm } from './measurement-form';
 
 describe('MeasurementForm', () => {
@@ -315,4 +316,25 @@ describe('MeasurementForm', () => {
     });
     fixture.nativeElement.remove();
   });
+
+  it('sin violaciones de axe, con datos y con los errores de un guardado vacío (FR-163)', async () => {
+    const { fixture, host } = setup();
+    expect(await axeViolations(host)).toEqual([]);
+
+    const facade = TestBed.inject<{
+      draft: { update: (fn: (value: typeof blank) => typeof blank) => void };
+    }>(MAT_DIALOG_DATA);
+    facade.draft.update(() => ({ ...blank }));
+    fixture.detectChanges();
+    (
+      Array.from(host.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Guardar',
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(await axeViolations(host)).toEqual([]);
+    fixture.nativeElement.remove();
+  }, 30_000);
 });

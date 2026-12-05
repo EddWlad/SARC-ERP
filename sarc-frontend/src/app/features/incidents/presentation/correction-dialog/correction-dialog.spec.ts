@@ -9,6 +9,7 @@ import {
   typeInto,
 } from '../../testing/dialog-fixtures';
 import { CorrectionDialog } from './correction-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 function data(save = vi.fn().mockResolvedValue(undefined)) {
   return {
@@ -79,4 +80,14 @@ describe('CorrectionDialog', () => {
     expect(save).not.toHaveBeenCalled();
     expect(errors(harness.element)).toContain('Indique el detalle del origen');
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const save = vi.fn();
+    const harness = await openDialog(CorrectionDialog, data(save));
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

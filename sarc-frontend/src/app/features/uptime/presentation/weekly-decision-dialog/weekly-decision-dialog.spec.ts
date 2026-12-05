@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { WeeklyDecisionData, WeeklyDecisionDialog } from './weekly-decision-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 describe('WeeklyDecisionDialog', () => {
   const close = vi.fn();
@@ -81,4 +82,13 @@ describe('WeeklyDecisionDialog', () => {
     expect(close).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Máximo 500 caracteres');
   });
+
+  it('sin violaciones de axe al abrir y con los errores de un envío vacío (FR-163)', async () => {
+    const fixture = await render({ title: 'Asignar semana', action: 'Asignar', withWeek: true });
+    expect(await axeViolations(fixture.nativeElement)).toEqual([]);
+
+    await submit(fixture);
+
+    expect(await axeViolations(fixture.nativeElement)).toEqual([]);
+  }, 30_000);
 });

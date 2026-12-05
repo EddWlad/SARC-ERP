@@ -87,6 +87,21 @@ describe('DashboardPage', () => {
     expect(block.contains(host.querySelector('#times-title'))).toBe(false);
   });
 
+  it('las tablas desplazables se alcanzan con el teclado y tienen nombre (FR-163)', async () => {
+    const fixture = setup();
+    await load(fixture, summaryResponse());
+    const regions = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.table-wrap'),
+    );
+
+    expect(regions.length).toBeGreaterThan(0);
+    for (const region of regions) {
+      expect(region.getAttribute('tabindex')).toBe('0');
+      expect(region.getAttribute('role')).toBe('region');
+      expect(region.getAttribute('aria-labelledby')).toMatch(/-title$/);
+    }
+  });
+
   it('cada promedio lleva su denominador y un periodo sin datos no se muestra como cero', async () => {
     const fixture = setup();
     await load(

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { isClosedMonday, weekLabel, weekOptionOf, WeekOption } from './week-option';
 import { WeekSelect } from './week-select';
+import { axeViolations } from '../../../shared/testing/axe';
 
 const WEEKS: WeekOption[] = [
   {
@@ -166,4 +167,10 @@ describe('week-option', () => {
     // Un domingo la semana anterior todavía no terminó.
     expect(isClosedMonday(new Date(2026, 10, 23), new Date(2026, 10, 29, 20))).toBe(false);
   });
+
+  it('sin violaciones de axe, cerrado y deshabilitado sin semanas (FR-163)', async () => {
+    expect(await axeViolations(create(WEEKS).nativeElement)).toEqual([]);
+    TestBed.resetTestingModule();
+    expect(await axeViolations(create([]).nativeElement)).toEqual([]);
+  }, 30_000);
 });

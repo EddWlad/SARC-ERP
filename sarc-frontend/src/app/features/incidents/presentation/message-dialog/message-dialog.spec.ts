@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MessageResponse } from '../../../../core/api/generated';
 import { alertText, openDialog } from '../../testing/dialog-fixtures';
 import { MessageDialog } from './message-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 const BASE_TEXT = '*TICKET-9001*\nCargador/Electrolinera: KIA Norte\nEstado: Abierto';
 
@@ -209,4 +210,11 @@ describe('MessageDialog', () => {
     expect(alertText(harness.element)).toBeDefined();
     expect(button(harness.element, 'Copiar')?.disabled).toBe(true);
   });
+
+  it('sin violaciones de axe con el mensaje cargado (FR-163)', async () => {
+    const load = vi.fn().mockResolvedValue(response());
+    const harness = await openDialog(MessageDialog, { load });
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

@@ -225,6 +225,15 @@ describe('DashboardPage · informe semanal oficial', () => {
     expect(text()).toContain('Sin medición');
   });
 
+  it('la tabla desplazable de conectores se alcanza con el teclado y tiene nombre (FR-163)', () => {
+    setup(summary({ weeklyOfficial: WEEKLY }));
+    const region = (fixture.nativeElement as HTMLElement).querySelector('.weekly-scroll');
+
+    expect(region?.getAttribute('tabindex')).toBe('0');
+    expect(region?.getAttribute('role')).toBe('region');
+    expect(region?.getAttribute('aria-labelledby')).toBe('weekly-connectors-title');
+  });
+
   it('la tabla de conectores trae Procedencia y Vía, el horario con segundos y «No informado»', () => {
     setup(summary({ weeklyOfficial: WEEKLY }));
 

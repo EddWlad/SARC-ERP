@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { PeriodSelection } from '../period-selection';
 import { PeriodFilter } from './period-filter';
+import { axeViolations } from '../../../testing/axe';
 
 describe('PeriodFilter', () => {
   const today = signal(new Date(2026, 9, 23));
@@ -61,5 +62,32 @@ describe('PeriodFilter', () => {
     const current = (fixture.nativeElement as HTMLElement).querySelector('.current');
     expect(current?.textContent).toContain('2026');
     expect(period.allHistory()).toBe(false);
+  });
+
+  it('el chip activo se anuncia como seleccionado y no hay violaciones de axe (FR-163)', async () => {
+    const { fixture } = render(false);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const selected = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('[role="option"]'),
+    ).filter((option) => option.getAttribute('aria-selected') === 'true');
+
+    expect(selected.map((option) => option.textContent?.trim())).toEqual(['Este mes']);
+    expect(await axeViolations(fixture.nativeElement)).toEqual([]);
+  }, 30_000);
+
+  it('pulsar otra vez el chip activo no lo deselecciona ni cambia el periodo', async () => {
+    const { fixture, period } = render(false);
+    const active = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="option"]'),
+    ).find((option) => option.textContent?.trim() === 'Este mes') as HTMLElement;
+
+    active.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(period.preset()).toBe('thisMonth');
+    expect(active.getAttribute('aria-selected')).toBe('true');
   });
 });

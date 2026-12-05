@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { EMPTY } from 'rxjs';
 
 import { CorrectionForm } from './correction-form';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 describe('CorrectionForm (uptime)', () => {
   function setup(detail: Record<string, unknown>) {
@@ -108,4 +109,20 @@ describe('CorrectionForm (uptime)', () => {
     fixture.detectChanges();
     expect(host.querySelector('mat-error')).toBeNull();
   });
+
+  it('sin violaciones de axe al abrir y con los errores de un envío vacío (FR-163)', async () => {
+    const { fixture, host } = setup({
+      periodType: 'EXACT_WEEK',
+      uptimeBasis: 'REPORTED_PERCENT',
+      statesReported: false,
+      reportedPercent: '0',
+    });
+    expect(await axeViolations(host)).toEqual([]);
+
+    (host.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(await axeViolations(host)).toEqual([]);
+  }, 30_000);
 });

@@ -113,18 +113,18 @@ Leyenda:
 | Autenticación: cambio de contraseña | ✓ | ✓ | ✓ | ✓ | pend. | pend. | pend. | pend. | pend. |
 | Usuarios: listado y diálogo | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Inventario: listado, detalle, «Nuevo equipo», «Editar», «Horario», «Nueva identidad externa» | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Consumo: tablero, sesiones, coincidencias, importaciones | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Consumo: tablero, sesiones, coincidencias, importaciones | ✓ | ✓ tras corregir (11) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Consumo: diálogos de sesión y de revisión de energía | sin datos | | | | | | | | |
 | Intermitencias: tablero, registrar, ventanas, revisión, días revisados, importaciones | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Intermitencias: diálogos de ventanas y prueba de punto | sin datos | | | | | | | | |
-| Uptime: Tablero, barra de filtros (US7) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Uptime: Tablero, barra de filtros (US7) y tabla semanal | ✓ | ✓ | ✓ (12) | ✓ | ✓ | ✓ tras corregir (9) | ✓ | ✓ | ✓ |
 | Uptime: Captura y «Registrar medición» | ✓ | ✓ | ✓ | ✓ tras corregir (1, 4) | ✓ tras corregir (1) | ✓ | ✓ | ✓ | ✓ |
 | Uptime: Corrección | ✓ | ✓ | ✓ | ✓ tras corregir (1, 5) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Uptime: Revisión, «Casos semanales» y su diálogo, «Reconocimiento del histórico» | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Incidencias: Registro y «Registrar incidencia» | ✓ | ✓ | ✓ (6) | ✓ | ✓ tras corregir (3) | ✓ tras corregir (3) | ✓ tras corregir (2) | ✓ | ✓ |
 | Incidencias: detalle de ticket y sus diálogos | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ tras corregir (7) | ✓ | ✓ |
 | Incidencias: detalle sin ticket, «Corregir datos», «Anular», «Abrir ticket» | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ tras corregir (7) | ✓ | ✓ |
-| Incidencias: Tablero, Control, Numeración | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ (8) | ✓ | ✓ |
+| Incidencias: Tablero, Control, Numeración | ✓ | ✓ tras corregir (11) | ✓ | ✓ | ✓ | ✓ tras corregir (10) | ✓ (8) | ✓ | ✓ |
 | Informes: emitidos | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Informes: «Informe gerencial» | sin datos | | | | | | | | |
 
@@ -142,8 +142,29 @@ Leyenda:
 - **Contraste**: barrido del texto visible a 1440 px, en tema claro y oscuro.
 - **Diálogos**: se abre cada uno con el foco en su botón y se audita igual. Después se envía vacío y se comprueba que cada `mat-error` visible esté en el `aria-describedby` de su control. Al final se cierra con Esc y se comprueba que el foco vuelve al botón de origen.
 - **Teclado real**: en «Registrar incidencia», Enter abre el diálogo y el foco cae en la primera opción. Las flechas eligen «Sin ticket» y Tab avanza con un anillo de foco visible. Esc pide confirmar si hay cambios.
-- **Capturas**: `registrar-incidencia-sin-ticket-390-oscuro.jpg` y `captura-medicion-errores-1440-oscuro.jpg`.
-- **Sin axe-core**: no está instalado en el proyecto y no se agregó la dependencia. Las comprobaciones anteriores cubren las reglas de etiquetas, nombres, errores asociados, contraste y tamaño de objetivo.
+- **axe-core 4.14.1** (dependencia de desarrollo; reglas WCAG 2.0, 2.1 y 2.2 A y AA):
+  - **Navegador**: las 28 rutas a 1440 px en tema claro y oscuro, y a 360 px.
+  - **Diálogos en el navegador**, en tema oscuro y una muestra en claro: cada uno al abrir y tras un envío vacío.
+    - Incidencias: «Registrar incidencia» con y sin «Sin ticket», los diálogos del detalle sin ticket y los del ticket.
+    - Uptime: «Registrar medición» y el diálogo de «Casos semanales».
+    - Inventario y Usuarios: sus diálogos de alta y edición.
+    - Las cuatro «Nueva importación».
+  - **Ingreso**: limpio con y sin errores.
+  - **Resultado**: tres violaciones `scrollable-region-focusable`, hallazgos 9 y 10, ya corregidas. Al repetir, 0 violaciones.
+  - **Pruebas de componente**: el ayudante `shared/testing/axe.ts` corre en jsdom, sin la regla de contraste, que se mide en el navegador.
+    - Lo usan los 12 diálogos de ticket, «Registrar incidencia», el detalle sin ticket, «Registrar medición» y Corrección de uptime.
+    - También «Casos semanales», su diálogo, «Reconocimiento del histórico», la barra de filtros de Uptime, `week-select` y `period-filter`.
+    - `axe.spec.ts` comprueba que el ayudante sí detecta un botón sin nombre y un campo sin etiqueta.
+- **Revisión de diseño**: la crítica de `impeccable` se hizo antes en esta historia sobre «Casos semanales», su diálogo y «Reconocimiento del histórico».
+  - Sus correcciones están en esos componentes.
+  - La revisión de accesibilidad se hizo con axe y las comprobaciones manuales de esta sección.
+- **Capturas** (una por pantalla principal de la feature, en anchos y temas que se alternan):
+  - `registrar-incidencia-sin-ticket-390-oscuro.jpg`
+  - `captura-medicion-errores-1440-oscuro.jpg`
+  - `uptime-revision-casos-semanales-1440-oscuro.jpg`
+  - `ticket-detalle-1440-oscuro.jpg`
+  - `incidencias-tablero-360-claro.jpg`
+  - `uptime-tablero-360-claro.jpg`
 
 ### Decisiones
 
@@ -163,3 +184,7 @@ Leyenda:
 | 6 | Incidencias: «Registrar incidencia», «Equipo afectado» | Ay | El `placeholder` «Nombre o código del equipo» es un ejemplo y el campo tiene etiqueta, así que se acepta. En tema oscuro, el color de Material M3 para el `placeholder` (`on-surface-variant`) casi no se distingue del valor (`on-surface`). Es un estilo global, fuera del alcance de US8. | Sin cambio. Queda como observación para Polish. |
 | 7 | Detalle de ticket y detalle sin ticket | Re | Los enlaces de vuelta «Tickets» y «Registro» medían 21 px de alto. | `min-height: 24px`. Prueba en `ticket-detail-page.spec.ts` y `ticketless-detail-page.spec.ts`. |
 | 8 | Tablero, Registro y Control de incidencias | Re | Tres enlaces miden menos de 24 px de alto: «Ver el listado» (19 px) y los códigos de ticket de las tablas (21 px). | Sin cambio. «Ver el listado» está dentro de una frase. Los códigos tienen uno por celda en filas de 48 px o más. Ambos caen en las excepciones de WCAG 2.5.8 (en línea y espaciado). |
+| 9 | Uptime: Tablero, tabla «Informe semanal oficial · conectores» | Te | axe (`scrollable-region-focusable`): la tabla se desplaza a lo ancho, pero no se alcanzaba con el teclado. | `tabindex="0"`, `role="region"` y `aria-labelledby` con el título de la sección. Prueba en `dashboard-page.spec.ts` (Uptime). |
+| 10 | Incidencias: Tablero, «Indicadores de tiempo» y «Referencias operativas» | Te | axe a 360 px: las dos tablas se desplazan a lo ancho sin alcanzarse con el teclado. | Mismo patrón que el hallazgo 9. Prueba en `dashboard-page.spec.ts` (Incidencias). |
+| 11 | Selector de período compartido (Consumo, Tablero y Control de incidencias) | Et | El chip activo no tenía `aria-selected="true"`: el lector de pantalla no anunciaba el período elegido. Es el mismo defecto que US7 corrigió en Uptime. | El chip sigue seleccionable y, si se pulsa otra vez, la lista lo vuelve a marcar. El período no cambia. Pruebas en `period-filter.spec.ts`. |
+| 12 | Uptime: Tablero a 360 px, filtro «Equipo» | Ay | El `placeholder` «Nombre o código del equipo» se corta en la columna angosta; la etiqueta se lee completa. | Sin cambio: es una ayuda de ejemplo y la etiqueta nombra el campo. Queda como observación para Polish. |

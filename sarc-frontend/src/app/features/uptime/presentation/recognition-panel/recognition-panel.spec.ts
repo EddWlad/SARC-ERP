@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { RecognitionPreview, RecognitionRun } from '../../../../core/api/generated';
 import { provideUptimeApiStub } from '../../testing/uptime-api-stub';
 import { RecognitionPanel } from './recognition-panel';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 const run = (overrides: Partial<RecognitionRun> = {}): RecognitionRun => ({
   runId: 'run-1',
@@ -145,4 +146,16 @@ describe('RecognitionPanel', () => {
       'La vista volverá a la presentación anterior; ninguna lectura cambia.',
     );
   });
+
+  it('sin violaciones de axe sin ejecución y con el resumen abierto (FR-163)', async () => {
+    const fixture = await render(null);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(await axeViolations(root)).toEqual([]);
+
+    button(root, 'Ver resumen')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(await axeViolations(root)).toEqual([]);
+  }, 30_000);
 });

@@ -10,6 +10,7 @@ import { OpenTicketDialog } from '../open-ticket-dialog/open-ticket-dialog';
 import { TicketlessDetailResponse } from '../../../../core/api/generated';
 import { Notifier } from '../../../../core/notifications/notifier';
 import { TicketlessDetailPage } from './ticketless-detail-page';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 const BASE = '/api/v1/incidents/ticketless';
 
@@ -227,4 +228,10 @@ describe('TicketlessDetailPage', () => {
 
     expect(open).toHaveBeenCalledTimes(2);
   });
+
+  it('sin violaciones de axe en el detalle (FR-163)', async () => {
+    await show();
+
+    expect(await axeViolations(root())).toEqual([]);
+  }, 30_000);
 });

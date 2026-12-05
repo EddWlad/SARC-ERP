@@ -11,6 +11,7 @@ import {
   typeInto,
 } from '../../testing/dialog-fixtures';
 import { MilestoneDialog } from './milestone-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 function milestone(overrides: Partial<TicketMilestone> = {}): TicketMilestone {
   return {
@@ -170,4 +171,14 @@ describe('MilestoneDialog', () => {
     expect(save).not.toHaveBeenCalled();
     expect(errors(harness.element)).toContain('Una corrección exige una justificación');
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const harness = await openDialog(MilestoneDialog, { kind: 'T1', current: milestone(), save });
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

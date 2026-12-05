@@ -10,6 +10,7 @@ import {
   typeInto,
 } from '../../testing/dialog-fixtures';
 import { ReopenDialog } from './reopen-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 describe('ReopenDialog', () => {
   it('nombra el ticket y explica que conserva su número y sus episodios', async () => {
@@ -80,4 +81,13 @@ describe('ReopenDialog', () => {
     expect(alertText(harness.element)).toContain('no se reabre');
     expect(harness.close).not.toHaveBeenCalled();
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const harness = await openDialog(ReopenDialog, { code: 'TICKET-9001', save: vi.fn() });
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

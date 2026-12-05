@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { WeeklyCaseItem } from '../../../../core/api/generated';
 import { provideUptimeApiStub } from '../../testing/uptime-api-stub';
 import { WeeklyCasesSection } from './weekly-cases-section';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 const candidates = (percent: number) => [
   { measurementId: 'm1', validatedRevisionId: 'r1', route: 'CAPTURE' as const, percent },
@@ -194,4 +195,10 @@ describe('WeeklyCasesSection', () => {
     const root = (await render([])).nativeElement as HTMLElement;
     expect(root.textContent).toContain('No hay casos semanales por revisar.');
   });
+
+  it('sin violaciones de axe en la lista de casos (FR-163)', async () => {
+    const root = (await render()).nativeElement as HTMLElement;
+
+    expect(await axeViolations(root)).toEqual([]);
+  }, 30_000);
 });

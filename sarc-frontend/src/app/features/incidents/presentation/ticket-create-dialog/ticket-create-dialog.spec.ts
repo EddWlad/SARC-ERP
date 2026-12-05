@@ -10,6 +10,7 @@ import { SessionStore } from '../../../../core/auth/session-store';
 import { Notifier } from '../../../../core/notifications/notifier';
 import { TicketCreateFacade } from '../../application/ticket-create-facade';
 import { operatingInstant, TicketCreateDialog } from './ticket-create-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 const BASE = '/api/v1/incidents';
 
@@ -482,4 +483,16 @@ describe('TicketCreateDialog', () => {
     expect(root().textContent).toContain('Todavía no se configuró el número inicial');
     expect(root().querySelector('a[href*="numeracion"]')).not.toBeNull();
   });
+
+  it('sin violaciones de axe, con «Sin ticket» elegido y tras un envío vacío (FR-163)', async () => {
+    expect(await axeViolations(root())).toEqual([]);
+
+    pick('TICKETLESS');
+    const actions = Array.from(root().querySelectorAll('mat-dialog-actions button'));
+    (actions.at(-1) as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(await axeViolations(root())).toEqual([]);
+  }, 30_000);
 });

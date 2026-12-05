@@ -10,6 +10,7 @@ import {
   typeInto,
 } from '../../testing/dialog-fixtures';
 import { OpenTicketDialog } from './open-ticket-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 const SUMMARY = {
   elementLabel: 'EST-SINT-01 / Conector 2',
@@ -146,4 +147,13 @@ describe('OpenTicketDialog', () => {
     const submit = harness.element.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const harness = await openDialog(OpenTicketDialog, data());
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

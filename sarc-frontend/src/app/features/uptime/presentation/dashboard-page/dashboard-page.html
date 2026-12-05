@@ -314,7 +314,8 @@
     @if (weekly.connectors.length > 0) {
       <section class="panel" aria-labelledby="weekly-connectors-title">
         <h2 id="weekly-connectors-title">{{ labels.officialReport }} · conectores</h2>
-        <div class="weekly-scroll">
+        <!-- La tabla puede desplazarse a lo ancho: se alcanza con Tab para moverla con las flechas. -->
+        <div class="weekly-scroll" tabindex="0" role="region" aria-labelledby="weekly-connectors-title">
           <table class="weekly-table">
             <thead>
               <tr>

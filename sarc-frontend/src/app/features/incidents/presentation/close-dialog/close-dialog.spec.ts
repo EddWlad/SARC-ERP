@@ -15,6 +15,7 @@ import {
   typeInto,
 } from '../../testing/dialog-fixtures';
 import { CloseDialog } from './close-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 type Harness = Awaited<ReturnType<typeof openDialog<CloseDialog>>>;
 
@@ -359,4 +360,13 @@ describe('CloseDialog', () => {
     );
     expect(harness.close).not.toHaveBeenCalled();
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const harness = await openDialog(CloseDialog, data());
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

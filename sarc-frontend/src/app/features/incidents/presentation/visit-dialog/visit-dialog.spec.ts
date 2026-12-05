@@ -9,6 +9,7 @@ import {
   typeInto,
 } from '../../testing/dialog-fixtures';
 import { VisitDialog } from './visit-dialog';
+import { axeViolations } from '../../../../shared/testing/axe';
 
 function visit(overrides: Partial<TicketVisitResponse> = {}): TicketVisitResponse {
   return {
@@ -127,4 +128,14 @@ describe('VisitDialog', () => {
     const submit = harness.element.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
   });
+
+  it('sin violaciones de axe al abrir y tras un envío vacío (FR-163)', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const harness = await openDialog(VisitDialog, { providers, save });
+    expect(await axeViolations(harness.element)).toEqual([]);
+
+    await submitDialog(harness);
+
+    expect(await axeViolations(harness.element)).toEqual([]);
+  }, 30_000);
 });

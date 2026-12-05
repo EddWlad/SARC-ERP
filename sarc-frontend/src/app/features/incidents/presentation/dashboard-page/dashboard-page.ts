@@ -248,7 +248,8 @@ type Dimension = 'type' | 'priority' | 'class' | 'origin' | 'network' | 'equipme
 
       <section class="panel" aria-labelledby="times-title">
         <h2 id="times-title">Indicadores de tiempo</h2>
-        <div class="table-wrap">
+        <!-- Las tablas pueden desplazarse a lo ancho: se alcanzan con Tab para moverlas con las flechas. -->
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="times-title">
           <table class="plain">
             <caption class="sr-only">
               Promedios por medida, con su denominador y los episodios que no entran
@@ -293,7 +294,7 @@ type Dimension = 'type' | 'priority' | 'class' | 'origin' | 'network' | 'equipme
         @if (summary.references.length === 0) {
           <p class="dashboard-note">Ningún episodio con referencia evaluable en el período.</p>
         } @else {
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-labelledby="references-title">
             <table class="plain">
               <thead>
                 <tr>
