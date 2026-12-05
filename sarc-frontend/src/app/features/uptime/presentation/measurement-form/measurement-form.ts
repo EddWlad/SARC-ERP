@@ -93,10 +93,16 @@ import { fieldError, ObservedField, readingKey } from '../../domain/observation-
             <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
               <mat-label>Desde (fecha)</mat-label>
               <input matInput type="date" [formField]="measurement.periodStart" />
+              @for (error of measurement.periodStart().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
             </mat-form-field>
             <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
               <mat-label>Hasta (fecha, inclusive)</mat-label>
               <input matInput type="date" [formField]="measurement.periodEnd" />
+              @for (error of measurement.periodEnd().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
             </mat-form-field>
           }
           @if (!(weekly() && percentOnly())) {
@@ -306,15 +312,15 @@ export class MeasurementForm {
   readonly model = linkedSignal(() => this.facade.draft());
   readonly measurement = form(this.model, (path) => {
     // El informe semanal oficial lleva el horario real solo si Enerlink lo entrego (FR-127).
-    required(path.periodStart, { when: () => !this.weekly(), message: 'Indique el inicio real' });
-    required(path.periodEnd, { when: () => !this.weekly(), message: 'Indique el fin real' });
+    required(path.periodStart, { when: () => !this.weekly(), message: 'Indique la fecha Desde' });
+    required(path.periodEnd, { when: () => !this.weekly(), message: 'Indique la fecha Hasta' });
     // Con «Enerlink solo informó el porcentaje» los estados no se piden y el porcentaje sí (FR-145).
     const states = () => !(this.weekly() && this.percentOnly());
-    required(path.available, { message: 'Requerido', when: states });
-    required(path.occupied, { message: 'Requerido', when: states });
-    required(path.fault, { message: 'Requerido', when: states });
-    required(path.offline, { message: 'Requerido', when: states });
-    required(path.reportedPercent, { message: 'Requerido', when: () => !states() });
+    required(path.available, { message: 'Ingrese los minutos disponibles', when: states });
+    required(path.occupied, { message: 'Ingrese los minutos ocupados', when: states });
+    required(path.fault, { message: 'Ingrese los minutos con falla', when: states });
+    required(path.offline, { message: 'Ingrese los minutos fuera de línea', when: states });
+    required(path.reportedPercent, { message: 'Ingrese el porcentaje informado', when: () => !states() });
     // Lo que el servidor observó se señala bajo cada campo mientras conserve ese valor (FR-146).
     validate(path.available, ({ value }) => this.observedError('availableMinutes', value()));
     validate(path.occupied, ({ value }) => this.observedError('occupiedMinutes', value()));
@@ -358,6 +364,17 @@ export class MeasurementForm {
     return message ? { kind: 'observed', message } : undefined;
   }
 
+  /** Al guardar con campos vacíos o inválidos, el foco va al primero de ellos (FR-163, FR-164). */
+  private focusFirstInvalid(): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('.mat-form-field-invalid input, .mat-form-field-invalid mat-select')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
   /** Tras una observación, el foco va al primer campo señalado o, si no hay, al resumen. */
   private focusFirstObserved(): void {
     if (this.facade.observed().length === 0) return;
@@ -396,6 +413,7 @@ export class MeasurementForm {
   onSubmit(event: Event, advance: boolean): void {
     event.preventDefault();
     if (this.nonNumeric()) return;
+    if (this.measurement().invalid()) this.focusFirstInvalid();
     void submit(this.measurement, async () => {
       this.facade.updateDraft(this.model());
       const saved = await this.facade.save(advance);

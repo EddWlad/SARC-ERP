@@ -60,6 +60,25 @@ describe('CorrectionForm (uptime)', () => {
     );
   });
 
+  it('sin justificación lo dice bajo el campo y no corrige (FR-164)', async () => {
+    const { fixture, facade, host } = setup({
+      periodType: 'EXACT_WEEK',
+      uptimeBasis: 'REPORTED_PERCENT',
+      statesReported: false,
+      reportedPercent: '0',
+    });
+
+    (host.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(facade.correct).not.toHaveBeenCalled();
+    const field = host.querySelector('textarea')?.closest('mat-form-field');
+    expect(field?.querySelector('mat-error')?.textContent?.trim()).toBe(
+      'Escriba la justificación de la corrección',
+    );
+  });
+
   it('señala bajo el campo lo que impide validar mientras conserve ese valor', () => {
     const { fixture, host } = setup({
       periodType: 'EXACT_WEEK',

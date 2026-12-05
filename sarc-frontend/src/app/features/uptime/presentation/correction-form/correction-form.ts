@@ -126,6 +126,9 @@ interface CorrectionModel {
           >
             <mat-label>Justificación</mat-label>
             <textarea matInput rows="2" [formField]="correction.justification"></textarea>
+            @for (error of correction.justification().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
           </mat-form-field>
         </div>
         @if (nonNumeric()) {
@@ -203,15 +206,15 @@ export class CorrectionForm {
   private readonly observedReading = readingKey(this.model());
   readonly correction = form(this.model, (path) => {
     const states = () => !this.percentOnly;
-    required(path.available, { message: 'Requerido', when: states });
-    required(path.occupied, { message: 'Requerido', when: () => states() && !this.reported });
-    required(path.fault, { message: 'Requerido', when: states });
-    required(path.offline, { message: 'Requerido', when: states });
+    required(path.available, { message: 'Ingrese los minutos disponibles', when: states });
+    required(path.occupied, { message: 'Ingrese los minutos ocupados', when: () => states() && !this.reported });
+    required(path.fault, { message: 'Ingrese los minutos con falla', when: states });
+    required(path.offline, { message: 'Ingrese los minutos fuera de línea', when: states });
     validate(path.available, ({ value }) => this.observedError('availableMinutes', value()));
     validate(path.occupied, ({ value }) => this.observedError('occupiedMinutes', value()));
     validate(path.fault, ({ value }) => this.observedError('faultMinutes', value()));
     validate(path.offline, ({ value }) => this.observedError('offlineMinutes', value()));
-    required(path.justification, { message: 'Requerida' });
+    required(path.justification, { message: 'Escriba la justificación de la corrección' });
     maxLength(path.justification, 500, { message: 'Máximo 500 caracteres' });
   });
   protected readonly unsaved = guardUnsavedChanges(() => this.correction().dirty());

@@ -410,8 +410,10 @@ export { operatingInstant };
       }
     }
 
+    /* En la columna flexible del diálogo se encogía a 20 px; conserva su alto de botón (FR-165). */
     .more-toggle {
       align-self: flex-start;
+      flex: none;
     }
 
     .choice {

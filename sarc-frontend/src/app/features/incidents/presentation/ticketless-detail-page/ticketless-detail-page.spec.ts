@@ -107,6 +107,13 @@ describe('TicketlessDetailPage', () => {
     expect(text).toContain('Descripción: Antes → Después');
   });
 
+  it('el enlace de vuelta al Registro mide al menos 24 px de alto (FR-165)', async () => {
+    await show();
+    const back = root().querySelector<HTMLElement>('a.back');
+    expect(back?.textContent?.trim()).toBe('Registro');
+    expect(getComputedStyle(back!).minHeight).toBe('24px');
+  });
+
   it('quien puede editar ve Corregir, Anular y Agregar evidencia', async () => {
     await show();
 

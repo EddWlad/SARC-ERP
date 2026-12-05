@@ -259,6 +259,8 @@ import { TicketlessCorrectionDialog } from '../ticketless-correction-dialog/tick
       display: inline-flex;
       align-items: center;
       gap: var(--sarc-space-1);
+      /* Objetivo táctil de al menos 24 px (FR-165). */
+      min-height: 24px;
       margin-bottom: var(--sarc-space-2);
       color: var(--mat-sys-primary);
     }

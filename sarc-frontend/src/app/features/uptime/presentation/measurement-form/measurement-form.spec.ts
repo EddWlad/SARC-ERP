@@ -200,6 +200,63 @@ describe('MeasurementForm', () => {
       fixture.nativeElement.remove();
     });
 
+    it('sin estados dice qué falta junto a cada campo y enfoca el primero (FR-164)', async () => {
+      const { fixture, host } = setup(true);
+      const facade = TestBed.inject<{
+        save: ReturnType<typeof vi.fn>;
+        draft: { update: (fn: (value: typeof blank) => typeof blank) => void };
+      }>(MAT_DIALOG_DATA);
+      facade.draft.update((value) => ({ ...value, available: '', occupied: '', fault: '', offline: '' }));
+      fixture.detectChanges();
+      const save = Array.from(host.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Guardar',
+      ) as HTMLButtonElement;
+
+      save.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(facade.save).not.toHaveBeenCalled();
+      for (const message of [
+        'Ingrese los minutos disponibles',
+        'Ingrese los minutos ocupados',
+        'Ingrese los minutos con falla',
+        'Ingrese los minutos fuera de línea',
+      ]) {
+        expect(host.textContent).toContain(message);
+      }
+      expect(host.textContent).not.toContain('Requerido');
+      expect(document.activeElement?.closest('mat-form-field')?.textContent).toContain('Disponible (min)');
+      fixture.nativeElement.remove();
+    });
+
+    it('sin fechas dice cuál falta junto a Desde y Hasta y enfoca Desde (FR-164)', async () => {
+      const { fixture, host } = setup();
+      const facade = TestBed.inject<{
+        save: ReturnType<typeof vi.fn>;
+        draft: { update: (fn: (value: typeof blank) => typeof blank) => void };
+      }>(MAT_DIALOG_DATA);
+      facade.draft.update((value) => ({ ...value, periodStart: '', periodEnd: '' }));
+      fixture.detectChanges();
+      const save = Array.from(host.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Guardar',
+      ) as HTMLButtonElement;
+
+      save.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(facade.save).not.toHaveBeenCalled();
+      const fieldText = (label: string) =>
+        Array.from(host.querySelectorAll('mat-form-field')).find((field) =>
+          field.querySelector('mat-label')?.textContent?.includes(label),
+        )?.textContent;
+      expect(fieldText('Desde (fecha)')).toContain('Indique la fecha Desde');
+      expect(fieldText('Hasta (fecha')).toContain('Indique la fecha Hasta');
+      expect(document.activeElement?.closest('mat-form-field')?.textContent).toContain('Desde (fecha)');
+      fixture.nativeElement.remove();
+    });
+
     it('guarda sin horario real: no exige Desde ni Hasta', async () => {
       const { fixture, host } = setup(true);
       const facade = TestBed.inject<{ save: ReturnType<typeof vi.fn> }>(MAT_DIALOG_DATA);
@@ -211,7 +268,7 @@ describe('MeasurementForm', () => {
       await fixture.whenStable();
 
       expect(facade.save).toHaveBeenCalledWith(false);
-      expect(host.textContent).not.toContain('Indique el inicio real');
+      expect(host.textContent).not.toContain('Indique la fecha Desde');
       fixture.nativeElement.remove();
     });
   });

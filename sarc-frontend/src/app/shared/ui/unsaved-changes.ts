@@ -15,6 +15,8 @@ const DISCARD: ConfirmDialogData = {
   title: 'Descartar cambios',
   message: 'Hay cambios sin guardar en el formulario. ¿Desea descartarlos?',
   confirmLabel: 'Descartar',
+  /* Esc seguido de Enter no debe borrar lo digitado: el foco inicial queda en «Cancelar». */
+  focusCancel: true,
 };
 
 /**

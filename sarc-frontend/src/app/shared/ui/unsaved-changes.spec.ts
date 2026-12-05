@@ -53,4 +53,14 @@ describe('guardUnsavedChanges', () => {
     expect(open).toHaveBeenCalledTimes(2);
     expect(close).toHaveBeenCalled();
   });
+
+  it('la confirmación deja el foco en «Cancelar» para no perder lo digitado con Enter (FR-164)', async () => {
+    answer = false;
+    await guard(true).cancel();
+
+    expect(open).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ data: expect.objectContaining({ focusCancel: true }) }),
+    );
+  });
 });
