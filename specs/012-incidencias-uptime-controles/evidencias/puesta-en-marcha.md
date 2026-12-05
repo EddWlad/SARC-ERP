@@ -1,6 +1,8 @@
-# Puesta en marcha de la Feature 012 (T119, preparada; ensayo T012 hecho)
+# Puesta en marcha de la Feature 012 (T119; publicada el 2026-12-05)
 
-Este procedimiento está preparado y no se ha ejecutado. Publicar y operar en producción requiere la autorización explícita del responsable. Cada paso marcado con «Autorización» espera su visto bueno.
+**Publicada el 2026-12-05** con la versión `2026.12.05-65-e7ac123`, por autorización del responsable. Pasos 1 y 3 hechos; los pasos 2 y 4 y el *issue* de restauración siguen abiertos. Ver [Resultado de la publicación](#resultado-de-la-publicación).
+
+Cada paso marcado con «Autorización» requiere el visto bueno explícito del responsable.
 
 ## 0. Estado de partida
 
@@ -56,6 +58,23 @@ Este procedimiento está preparado y no se ha ejecutado. Publicar y operar en pr
    - los pares con el mismo porcentaje, en lote con una justificación;
    - los pares con porcentajes distintos, uno por uno.
 7. Avisar a los analistas de que ya pueden seguir trabajando.
+
+## Resultado de la publicación
+
+El 2026-12-05, por orden del responsable («te doy autorizacion de fusionar ejecutar y publicar»):
+
+1. **Antes de publicar.** Ensayo de restauración de la copia nocturna `sarc-20261205T0700Z-nocturna`: APROBADO, 7 de 7 comprobaciones, en un PostgreSQL desechable que se destruyó al terminar. Con ese ensayo se cerraron el *issue* #19, con la etiqueta `aprobado`, y la alerta #24. Publicar exige una copia local de menos de 24 h; esta lo cumplía.
+2. **PR #29.** Los seis controles de CI pasaron. El control «Dependencias» falló primero por GHSA-w3gc-668g-rf8f (`cross-spawn` 7.1.0) y se corrigió con `cross-spawn` 7.1.2. El PR se fusionó en `main` como `e7ac123`. «Versión candidata» generó `2026.12.05-65-e7ac123`.
+3. **Publicar #11** ([ejecución 47573136266](https://github.com/EddWlad/SARC-ERP/actions/runs/47573136266)). Modo `normal`; el responsable aprobó el entorno `production`. Resultado: **COMPLETADA** en 2 min 22 s, con la copia previa, las migraciones V024 a V027 y las comprobaciones posteriores en verde. Queda registrada en `/var/lib/sarc/deploy-history.jsonl` del VPS. Al aplicar migraciones, el flujo abrió el *issue* #30 de ensayo de restauración pendiente.
+4. **Comprobación externa.** La página de ingreso carga y la API responde 401 sin sesión, como corresponde. No se ingresó con credenciales de producción. La revisión con sesión queda en el paso 3.4: Uptime y Consumo.
+
+Queda abierto:
+
+- **#30, ensayo de restauración con una copia posterior a V027.** La copia nocturna de las 02:00 del 2026-12-06 se descarga a las 03:30 de ese día, siempre que el equipo esté con la sesión iniciada. Después se ensaya con `Ensayar-Restauracion.ps1` y se cierra con `aprobado`. Plazo de alerta: 7 días.
+- **Paso 2:** revisión humana de la observación 2 de `sesion-cronometrada.md`.
+- **Paso 4:** reconocimiento del histórico. Es opcional y lo hace un Administrador.
+- **Cronómetro con un analista** en el primer uso real (SC-101 y SC-108).
+- **Vuelta atrás.** Solo es segura mientras no exista ninguna incidencia sin ticket. Ver la sección «Vuelta atrás» más abajo.
 
 ## 5. Cierre
 
